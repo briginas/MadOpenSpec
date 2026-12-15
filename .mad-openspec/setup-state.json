@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "settings": {
+    "userName": "Developer",
+    "communicationLanguage": "Russian",
+    "documentOutputLanguage": "English",
+    "openspecRoot": ".",
+    "bmadProfile": "planning"
+  },
+  "steps": [
+    {
+      "id": "bmad",
+      "expected": "6.12.4",
+      "profile": "planning",
+      "actual": "6.12.4",
+      "action": "install",
+      "result": "completed"
+    },
+    {
+      "id": "openspec",
+      "expected": "2.1.1",
+      "actual": "2.1.1",
+      "action": "skip",
+      "result": "skipped"
+    },
+    {
+      "id": "mad-openspec-skills",
+      "expected": "0.4.0",
+      "actual": "0.4.0",
+      "action": "install",
+      "result": "completed"
+    }
+  ]
+}

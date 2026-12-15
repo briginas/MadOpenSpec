@@ -1,0 +1,2 @@
+[workflow]
+persistent_facts = ["file:{project-root}/.mad-openspec/bmad-planning.md"]
