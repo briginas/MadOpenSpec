@@ -12,6 +12,7 @@ inputDocuments:
   - openspec/specs/story-change-preparation/spec.md
   - openspec/specs/change-completion/spec.md
   - openspec/specs/agent-workflow/spec.md
+  - openspec/specs/cli-distribution/spec.md
 ---
 
 # MadOpenSpec — BMAD 7 Support
@@ -33,9 +34,18 @@ Teams adopting BMAD 7 should be able to take a local story through the same Open
 
 ### Accepted baseline and proposed changes
 
-- [Project integration](../../openspec/specs/project-integration/spec.md) and [toolchain setup](../../openspec/specs/toolchain-setup/spec.md) currently require BMAD 6.12.4. Extend version detection, source discovery and installation for BMAD 7.2.1 while preserving explicit connection, project boundaries, reproducibility and conflict checks.
-- [Workflow status](../../openspec/specs/workflow-status/spec.md) and [story dependencies](../../openspec/specs/story-dependencies/spec.md) use Markdown fields and sprint YAML. Map the [BMAD 7 ticket tree](https://docs.bmad-method.org/reference/ticket-tree/) into the same readiness checks. Keep MadOpenSpec's stricter completion rules.
-- [Story preparation](../../openspec/specs/story-change-preparation/spec.md), [agent workflow](../../openspec/specs/agent-workflow/spec.md) and [change completion](../../openspec/specs/change-completion/spec.md) already cover approval, one change per story, archive verification and retries. Preserve those guarantees when the story source and status destination change.
+The linked OpenSpec requirements and scenarios define accepted behavior. FR1–FR6 describe the work to support BMAD 7.2.1 and its [ticket tree](https://docs.bmad-method.org/reference/ticket-tree/). Recheck the relevant specs when preparing each story, since earlier stories may have changed them.
+
+| OpenSpec capability | Accepted behavior to preserve | Work in this epic |
+| --- | --- | --- |
+| [Project integration](../../openspec/specs/project-integration/spec.md) | Explicitly connect a local BMAD 6.12.4 backlog and OpenSpec 2.1.1. Protect story identities and links across retries. | Isolate BMAD 6 handling (1.1), identify tickets across initiatives (1.2) and preserve links during explicit migration (1.5). |
+| [Workflow status](../../openspec/specs/workflow-status/spec.md) | Report stories, links and blockers without creating changes. | Preserve existing reports (1.1) and read tickets with or without plans (1.2). |
+| [Story dependencies](../../openspec/specs/story-dependencies/spec.md) | Require `done` and verify closure for linked prerequisites. Unknown dependencies block implementation. | Apply these checks to `after` references (1.2) and verify equivalent decisions after migration (1.5). |
+| [Story preparation](../../openspec/specs/story-change-preparation/spec.md) | Reuse the linked change and preserve manual edits. | Resolve the source and requirements from the selected ticket (1.3). |
+| [Agent workflow](../../openspec/specs/agent-workflow/spec.md) | Compare plans with accepted specs, plan only outstanding work and require approval before implementation. | Preserve approval and readiness checks for tickets (1.3) and deliver planning guidance to BMAD 7 agents (1.4). |
+| [Change completion](../../openspec/specs/change-completion/spec.md) | Confirm the archive before marking a story done. Resume interrupted writes without reapplying the delta. | Update the selected ticket's plan (1.3) and preserve closure evidence during migration (1.5). |
+| [Toolchain setup](../../openspec/specs/toolchain-setup/spec.md) | Install pinned versions, preview changes, preserve compatible installations and keep setup separate from connection. | Offer BMAD 7 explicitly (1.4), keep migration opt-in (1.5) and change the default for fresh projects (1.6). |
+| [CLI distribution](../../openspec/specs/cli-distribution/spec.md) | Publish the tested npm tarball from a matching tag before announcing the GitHub release. | Exercise both BMAD versions with the packaged CLI (1.6). The publication process stays unchanged. |
 
 ### Delivery and release sequence
 
