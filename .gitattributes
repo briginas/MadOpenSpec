@@ -1,0 +1,2 @@
+# Preserve the line endings of the BMAD asset verified by MadOpenSpec.
+.agents/skills/bmad-brainstorming/assets/brain-methods.csv text eol=crlf
