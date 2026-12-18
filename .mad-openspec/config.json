@@ -1,15 +1,25 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "madOpenSpecVersion": "0.5.0",
   "bmad": {
-    "version": "6.12.4",
-    "manifest": "_bmad/_config/manifest.yaml",
-    "epics": "_bmad-output/planning-artifacts/epics.md",
-    "sprintStatus": "_bmad-output/implementation-artifacts/sprint-status.yaml"
+    "version": "7.2.1",
+    "manifest": ".agents/skills/bmod-method/bmod.toml",
+    "initiative": "_bmad-output/initiative-madopenspec"
   },
   "openspec": {
     "version": "2.1.1",
     "root": ".",
     "schema": "spec-driven"
+  },
+  "migration": {
+    "initiative": "_bmad-output/initiative-madopenspec",
+    "links": {
+      "1.1": "76db733a31a464902bc8fc19b0f78cdd8ca851111a64bb3fcbb6706e1751d0b5",
+      "1.2": "e65cc9aa949fb76974cb00b3f29e5dec75868d4da4e28adf7bf88ab7d1397e31",
+      "1.3": "3653f6f27c9d681ffde5f3997acdf29a2b6327be15518f7f5d2f0e1352eb3e2a",
+      "1.4": "76a4b00e9c2f2b97a21c51227a6b1270549758a1c98c4cfdd4b9a1cd5f3c8bbf",
+      "1.5": "4a342c9b6751128294197199519b8383ca954e5f60c1e1132f6f342df3c4201a",
+      "1.6": "5e45144491164fa092edeae001356b1ab6a26721296f68fe2c339123ceb13e83"
+    }
   }
 }

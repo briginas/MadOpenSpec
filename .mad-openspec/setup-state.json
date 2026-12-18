@@ -5,16 +5,22 @@
     "communicationLanguage": "Russian",
     "documentOutputLanguage": "English",
     "openspecRoot": ".",
-    "bmadProfile": "planning"
+    "bmadProfile": "planning",
+    "bmadVersion": "7.2.1"
   },
   "steps": [
     {
       "id": "bmad",
-      "expected": "6.12.4",
+      "expected": "7.2.1",
       "profile": "planning",
-      "actual": "6.12.4",
-      "action": "install",
-      "result": "completed"
+      "actual": "7.2.1",
+      "action": "skip",
+      "result": "skipped",
+      "installer": "bmad-method@7.2.1",
+      "modules": {
+        "core-tools": "7.2.1",
+        "method": "7.2.1"
+      }
     },
     {
       "id": "openspec",

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "stories": {
     "1.1": {
-      "source": "_bmad-output/planning-artifacts/epics.md",
-      "statusKey": "1-1-extract-the-bmad-6-adapter",
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-support/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#1.1",
       "storyFile": null,
       "changeId": "story-1-1",
       "inputHash": "8fec8b735b498d08b31b54d6b958b354b753111f165d647be52daf2ec8525626",
@@ -39,11 +39,19 @@
           "completed": 5,
           "remaining": 0
         }
+      },
+      "original": {
+        "source": "_bmad-output/planning-artifacts/epics.md",
+        "statusKey": "1-1-extract-the-bmad-6-adapter",
+        "storyFile": null,
+        "hashes": {
+          "_bmad-output/planning-artifacts/epics.md": "8082fda5f1a03cc3b3270ddedda39038d9a58a12de27ebdf0056cc8876189c91"
+        }
       }
     },
     "1.2": {
-      "source": "_bmad-output/planning-artifacts/epics.md",
-      "statusKey": "1-2-connect-and-inspect-a-bmad-7-backlog",
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-support/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#1.2",
       "storyFile": null,
       "changeId": "story-1-2",
       "inputHash": "919ff71c017b243d281ea709cdb19369b1ea327868b15d4f5191b54924434633",
@@ -83,11 +91,19 @@
           "completed": 10,
           "remaining": 0
         }
+      },
+      "original": {
+        "source": "_bmad-output/planning-artifacts/epics.md",
+        "statusKey": "1-2-connect-and-inspect-a-bmad-7-backlog",
+        "storyFile": null,
+        "hashes": {
+          "_bmad-output/planning-artifacts/epics.md": "8082fda5f1a03cc3b3270ddedda39038d9a58a12de27ebdf0056cc8876189c91"
+        }
       }
     },
     "1.3": {
-      "source": "_bmad-output/planning-artifacts/epics.md",
-      "statusKey": "1-3-complete-a-bmad-7-story-through-openspec",
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-support/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#1.3",
       "storyFile": null,
       "changeId": "story-1-3",
       "inputHash": "da6192990a2d2f3deba7135b753588853ac4497b90a887ac6bb563e20d4bd4e9",
@@ -127,11 +143,19 @@
           "completed": 10,
           "remaining": 0
         }
+      },
+      "original": {
+        "source": "_bmad-output/planning-artifacts/epics.md",
+        "statusKey": "1-3-complete-a-bmad-7-story-through-openspec",
+        "storyFile": null,
+        "hashes": {
+          "_bmad-output/planning-artifacts/epics.md": "8082fda5f1a03cc3b3270ddedda39038d9a58a12de27ebdf0056cc8876189c91"
+        }
       }
     },
     "1.4": {
-      "source": "_bmad-output/planning-artifacts/epics.md",
-      "statusKey": "1-4-install-bmad-7-and-configure-planning",
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-support/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#1.4",
       "storyFile": null,
       "changeId": "story-1-4",
       "inputHash": "f4fdad61d251b5ab848ad8c08b72908b1b219d61241ade6e2f51ba595384bf64",
@@ -169,11 +193,19 @@
           "completed": 11,
           "remaining": 0
         }
+      },
+      "original": {
+        "source": "_bmad-output/planning-artifacts/epics.md",
+        "statusKey": "1-4-install-bmad-7-and-configure-planning",
+        "storyFile": null,
+        "hashes": {
+          "_bmad-output/planning-artifacts/epics.md": "8082fda5f1a03cc3b3270ddedda39038d9a58a12de27ebdf0056cc8876189c91"
+        }
       }
     },
     "1.5": {
-      "source": "_bmad-output/planning-artifacts/epics.md",
-      "statusKey": "1-5-migrate-a-connected-bmad-6-project",
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-support/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#1.5",
       "storyFile": null,
       "changeId": "story-1-5",
       "inputHash": "acf7925b1f9b4c7e545675e52b7875784e8f1d2b0de84c9397848a8d9ece9f19",
@@ -215,11 +247,19 @@
           "completed": 11,
           "remaining": 0
         }
+      },
+      "original": {
+        "source": "_bmad-output/planning-artifacts/epics.md",
+        "statusKey": "1-5-migrate-a-connected-bmad-6-project",
+        "storyFile": null,
+        "hashes": {
+          "_bmad-output/planning-artifacts/epics.md": "8082fda5f1a03cc3b3270ddedda39038d9a58a12de27ebdf0056cc8876189c91"
+        }
       }
     },
     "1.6": {
-      "source": "_bmad-output/planning-artifacts/epics.md",
-      "statusKey": "1-6-default-new-projects-to-bmad-7",
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-support/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#1.6",
       "storyFile": null,
       "changeId": "story-1-6",
       "inputHash": "f46bef9cc04fcef8977b516e926f4f65ffe154d1238609218e43c4c4cecec6e6",
@@ -256,6 +296,14 @@
           "total": 8,
           "completed": 8,
           "remaining": 0
+        }
+      },
+      "original": {
+        "source": "_bmad-output/planning-artifacts/epics.md",
+        "statusKey": "1-6-default-new-projects-to-bmad-7",
+        "storyFile": null,
+        "hashes": {
+          "_bmad-output/planning-artifacts/epics.md": "8082fda5f1a03cc3b3270ddedda39038d9a58a12de27ebdf0056cc8876189c91"
         }
       }
     }

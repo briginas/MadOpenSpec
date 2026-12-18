@@ -1,15 +1,11 @@
-# Planning changes to an existing product
+# Planning BMAD 7 requirements and stories
 
-Once you know which product behavior the request affects, locate the current capability specifications under `openspec/specs/`. Resolve this directory relative to the connected project's `openspec.root` in `.mad-openspec/config.json`, or the setup receipt's `settings.openspecRoot` in `.mad-openspec/setup-state.json` before connection. The default root is the project directory.
+Before proposing work, locate the accepted capability specifications in `openspec/specs/`. Resolve this path from `openspec.root` in `.mad-openspec/config.json`, or from `settings.openspecRoot` in `.mad-openspec/setup-state.json` before connection. Both paths are relative to the project root. Default to the project root. If no relevant main specifications exist, continue normal planning.
 
-Read the requirements and scenarios for the affected capabilities, including behavior accepted directly through OpenSpec. Compare them with the request and the current BMAD SPEC or PRD. Use the main specs as the accepted baseline. If the directory is missing, empty, or contains no relevant requirements, continue the ordinary workflow.
+Compare the request, current PRD and relevant ticket requirements with the affected main requirements and scenarios, including changes made directly through OpenSpec. Cite the sources and distinguish accepted behavior, the remaining change and constraints to preserve. Refresh the comparison when the scope or sources change.
 
-Summarize the comparison with references to the relevant capability requirements and the affected BMAD statements. Identify behavior already covered, the requested additions or changes, and existing constraints that must still hold. A previous comparison can be reused after checking that it covers the current request and still reflects the relevant main specs and planning document. Refresh the affected part when the scope or sources change.
+- As PM, compare before creating or revising requirements. Pass the comparison and both language preferences to bmad-facilitate when delegating document work.
+- As PO, compare before creating, splitting or refining tickets and before replanning, including direct requests based on older documents. Have the document owner correct stale requirements and reread the result before drafting affected stories. Plan only outstanding work. Preserve applicable constraints in acceptance criteria.
+- During validation, report discrepancies without editing sources. If conflicting statements would lead to materially different plans, cite them and ask the user to resolve the ambiguity before proceeding. Keep detailed scenarios in OpenSpec.
 
-Apply the comparison at the following points in the active workflow.
-
-- **bmad-spec and bmad-prd** — Compare before committing new or updated product requirements. In validation mode, report discrepancies only. Leave the product requirements as they are.
-- **bmad-correct-course** — Compare before drafting the sprint change proposal. Base the proposed work on the outstanding change.
-- **bmad-create-epics-and-stories** — Compare during requirements extraction, including direct invocation with existing documents and resumed planning before drafting affected stories. If a source requirement is stale, have its owner update it and read the corrected source before forming those stories. Count accepted capabilities as already covered in requirements coverage. Create stories only for outstanding work. Carry applicable constraints into their acceptance criteria.
-
-If a conflict affects the plan and leaves the intended behavior ambiguous, show the specific OpenSpec requirement and BMAD statement, explain which decision changes the plan, and ask the user to resolve it. Hold the affected planning decision until answered. Route agreed changes to SPEC through bmad-spec and to PRD through bmad-prd using the owner's normal update workflow. Keep the product-level decision and references in BMAD and the detailed scenarios in OpenSpec.
+Address "Developer" in "Russian". Write BMAD documents and tickets in "English".
