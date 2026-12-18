@@ -26,7 +26,7 @@ Choose the focus in this order:
 
 ## Recommend the next step
 
-Check the source data, selected link and pending operations first. Report unrelated branch errors separately from the selected story's readiness. Use exact story and change IDs in the response.
+Check the source data, selected link and pending operations first. When `inputs.initiative` is present, use the BMAD 7 ticket index and scoped identity. Sprint status and BMAD 6 discovery steps do not apply. If disconnected, offer `mad-openspec connect` or ask which reported `--initiative <path>` to select. A missing plan is normal. Use the linked change and its tasks to guide implementation. Report unrelated branch errors separately from the selected story's readiness. Use exact story and change IDs in the response.
 
 | Reported state | Recommended action |
 | --- | --- |

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "madOpenSpecVersion": "0.4.0",
+  "madOpenSpecVersion": "0.5.0",
   "bmad": {
     "version": "6.12.4",
     "manifest": "_bmad/_config/manifest.yaml",

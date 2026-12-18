@@ -11,6 +11,8 @@ Confirm the exact change ID from the user's request and `mad-openspec status --j
 mad-openspec change close story-1-2
 ```
 
+For BMAD 7, confirm the saved initiative and linked ticket in status. Let the CLI update only the selected plan after verifying the archive. For a pending update, resolve the reported problem and retry the same close command. Never run a separate ticket status write or repeat an uncertain archive.
+
 Close verifies the story link, required artifacts, a nonempty checklist with every task complete, and strict OpenSpec validation. It then archives the change and updates BMAD. Report tests, lint, type checks and build results only if they ran during implementation. Close neither runs those checks nor requires an agent report.
 
 | Outcome | What to report or do |

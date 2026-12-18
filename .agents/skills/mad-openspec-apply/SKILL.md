@@ -22,6 +22,8 @@ Run `mad-openspec status --json` with the installed CLI. For a local npm install
 
 Tell the user the story ID and change ID. A submitted apply choice for this plan from prepare counts as approval. If approval is missing or unclear, ask the user to approve the change before implementation.
 
+For BMAD 7, confirm that the selected row's `ticket.initiative`, index and entry belong to the saved connection and approved change. Stop on missing evidence, a conflicting link or a changed outcome. Confirm approval on every start or resume and obtain renewed approval after revising the same change. The BMAD ready list cannot replace the targeted check. Keep implementation tasks in OpenSpec and leave ticket files and plans untouched.
+
 ## Check readiness immediately before implementation
 
 After confirming the link, phase and approval, run the following command before calling the OpenSpec skill, editing code or updating task checkboxes. Substitute the exact `storyId` from the selected status record, including when selection began with a change ID.
