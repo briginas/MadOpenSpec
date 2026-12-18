@@ -55,3 +55,67 @@ The CLI MUST retain enough information to distinguish the archive step from the 
 #### Scenario: Change already closed
 - **WHEN** the user retries close and the archive and `done` status are consistent
 - **THEN** the CLI reports the completed operation without modifying files
+
+### Requirement: Complete only the archived BMAD 7 ticket
+
+Close SHALL verify the selected ticket and the standard close preconditions. Only after persisting verified archive and synchronization evidence SHALL it set the selected plan status to `done`, preserving other plan content and all other BMAD records. It MUST confirm the resulting ticket state before recording `closed`.
+
+#### Scenario: Close cannot be confirmed
+- **GIVEN** an unfinished ticket with a linked change
+- **WHEN** tasks are incomplete, strict validation fails or archive synchronization is unconfirmed
+- **THEN** close leaves the ticket tree unchanged
+- **AND** failed preconditions prevent archiving and an uncertain archive outcome requires recovery
+
+#### Scenario: Complete an existing plan
+- **GIVEN** the selected ticket owns a plan with metadata and review notes
+- **WHEN** close confirms the archive and main spec synchronization
+- **THEN** only the status of that plan changes to `done`
+- **AND** the registry retains the verified archive path, hashes and completed task counts for that link
+
+#### Scenario: Complete a ticket without a plan
+- **GIVEN** the selected ticket has no plan and its destination is unoccupied
+- **WHEN** close has persisted the verified receipt
+- **THEN** the CLI creates one minimal plan for the selected entry and verifies `done`
+- **AND** the index, optional story file, epic and other tickets remain unchanged
+
+#### Scenario: Concurrent plan change
+- **GIVEN** the plan changes or an unexpected file appears at its destination during close
+- **WHEN** the CLI rechecks the target before writing
+- **THEN** it reports the conflict and preserves the newer content
+- **AND** a confirmed archive remains recorded for retry
+
+### Requirement: Resume BMAD 7 completion from a verified receipt
+
+A retry after a confirmed archive MUST verify the receipt and ticket ownership, finish only pending writes and never archive the change again. Unverifiable evidence MUST prevent completion.
+
+#### Scenario: Interrupted before or after the plan write
+- **GIVEN** the registry has an archived receipt and the final registry update did not finish
+- **WHEN** the developer retries close with valid evidence
+- **THEN** the CLI completes a pending plan update once or preserves an already completed plan without rewriting it
+- **AND** it records `closed` without reapplying the delta and subsequent consistent retries write nothing
+
+#### Scenario: Evidence no longer matches
+- **GIVEN** an archived change has pending completion
+- **WHEN** the archive, required main spec hashes or selected ticket identity cannot be verified
+- **THEN** the CLI reports the discrepancy without changing the plan, declaring closure or repeating the archive
+
+### Requirement: Verify migrated links against original change evidence
+
+Migration SHALL preserve each change ID, input hash, phase, marker and task progress. It MUST keep archive paths, archived bytes and receipts intact and verify original marker ownership separately from the live BMAD 7 ticket identity.
+
+#### Scenario: Resume an active change
+- **GIVEN** an active link has manual edits and partially completed tasks
+- **WHEN** the owner migrates and resumes the approved change after a fresh successful check
+- **THEN** the same change and task list are available without regeneration
+- **AND** normal close verifies the archive and completes only the selected BMAD 7 plan
+
+#### Scenario: Verify a closed change
+- **GIVEN** a story was closed before migration and later changes updated its main specs
+- **WHEN** the owner migrates, checks a dependent story and retries close
+- **THEN** the original archive, marker, receipt, task counts and current done plan confirm completion
+- **AND** the retry does not rewrite files or repeat the archive
+
+#### Scenario: Damaged evidence
+- **GIVEN** a marker, receipt, archive or ticket identity cannot be verified
+- **WHEN** migration checks the project
+- **THEN** the CLI reports the discrepancy and preserves all links without accepting the damaged evidence

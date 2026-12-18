@@ -204,9 +204,9 @@ test('connect-rejects-custom-spec-driven-before-writing', async t => {
 test('setup installs real BMAD/OpenSpec without backlog then explicit connect connects it',async t=>{
   const {mkdtemp,realpath,rm,stat}=await import('node:fs/promises');const os=await import('node:os');
   const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'Mad setup smoke пробел ')));t.after(()=>rm(root,{recursive:true,force:true}));
-  const dry=JSON.parse((await success(root,cli,['setup','--dry-run','--json'])).stdout);assert.equal(dry.toolchain,'planned');assert.deepEqual(await readdir(root),[]);
+  const dry=JSON.parse((await success(root,cli,['setup','--bmad-version','6.12.4','--dry-run','--json'])).stdout);assert.equal(dry.toolchain,'planned');assert.deepEqual(await readdir(root),[]);
   const legacyInstructions='User instructions\n<!-- OPENSPEC:START -->\nlegacy instructions\n<!-- OPENSPEC:END -->\n';await writeFile(path.join(root,'AGENTS.md'),legacyInstructions);
-  const installed=JSON.parse((await success(root,cli,['setup','--json'])).stdout);assert.equal(await readFile(path.join(root,'AGENTS.md'),'utf8'),legacyInstructions);assert.equal(installed.toolchain,'ready');assert.deepEqual(installed.issues,[]);
+  const installed=JSON.parse((await success(root,cli,['setup','--bmad-version','6.12.4','--json'])).stdout);assert.equal(await readFile(path.join(root,'AGENTS.md'),'utf8'),legacyInstructions);assert.equal(installed.toolchain,'ready');assert.deepEqual(installed.issues,[]);
   assert.equal(dry.steps[0].profile, 'planning');
   assert.deepEqual((await readdir(path.join(root, '.agents/skills'))).filter(id => id.startsWith('bmad-')).sort(), [...planningSkillIds].sort());
   const runtime = path.join(root, '_bmad');
@@ -271,7 +271,7 @@ test('connect auto-discovery uses BMAD overrides without setup and preserves sav
 test('real full setup retains all BMAD skills and reuses the profile after a failed OpenSpec step',async t=>{
   const {mkdtemp,realpath,rm}=await import('node:fs/promises');const os=await import('node:os');const {setupProject}=await import('../src/setup.ts');const {makeInstallers}=await import('../src/installers.ts');
   const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'Mad partial setup ')));t.after(()=>rm(root,{recursive:true,force:true}));
-  const actual=makeInstallers();const first=await setupProject(root,{bmadProfile:'full'}, {installers:{...actual,openspec:async()=>{throw new Error('forced OpenSpec failure');}}});assert.equal(first.toolchain,'failed');assert.equal(first.steps[0].result,'completed');
+  const actual=makeInstallers();const first=await setupProject(root,{bmadVersion:'6.12.4',bmadProfile:'full'}, {installers:{...actual,openspec:async()=>{throw new Error('forced OpenSpec failure');}}});assert.equal(first.toolchain,'failed');assert.equal(first.steps[0].result,'completed');
   await access(path.join(root, '.agents/skills/bmad-build/SKILL.md'));
   const retry=await setupProject(root,{}, {installers:{...actual,bmad:async()=>{throw new Error('must skip already installed BMAD');}}});assert.equal(retry.toolchain,'ready');assert.equal(retry.steps[0].action,'skip');
   assert.equal(retry.steps[0].profile, 'full');

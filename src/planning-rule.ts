@@ -1,3 +1,5 @@
+import type {SetupOptions} from './types.ts';
+import {version7} from './bmad7-install.ts';
 import {lstat, readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {parse as parseToml} from 'smol-toml';
@@ -28,36 +30,36 @@ async function readOptional(root: string, relative: string) {
   }
 }
 
-function factsIn(text: string) {
-  const {workflow} = parseToml(text, {integersAsBigInt: 'asNeeded'});
-  if (workflow === undefined) return [];
-  if (!workflow || typeof workflow !== 'object' || Array.isArray(workflow) || workflow instanceof Date) {
-    throw new Error('workflow должна быть таблицей TOML');
+function factsIn(text: string, surface: string) {
+  const section = parseToml(text, {integersAsBigInt: 'asNeeded'})[surface];
+  if (section === undefined) return [];
+  if (!section || typeof section !== 'object' || Array.isArray(section) || section instanceof Date) {
+    throw new Error(`${surface} должна быть таблицей TOML`);
   }
-  const facts = workflow.persistent_facts;
+  const facts = section.persistent_facts;
   if (facts === undefined) return [];
   if (!Array.isArray(facts) || !facts.every(entry => typeof entry === 'string')) {
-    throw new Error('workflow.persistent_facts должен быть массивом строк');
+    throw new Error(`${surface}.persistent_facts должен быть массивом строк`);
   }
   return facts;
 }
 
 // Use source ranges so that comments, dates, numeric literals and personal formatting survive.
-function insertReference(text: string) {
+function insertReference(text: string, surface: string) {
   const newline = text.includes('\r\n') ? '\r\n' : '\n';
   const field = `persistent_facts = [${fact}]`;
-  if (!text.trim()) return `${text}[workflow]${newline}${field}${newline}`;
+  if (!text.trim()) return `${text}[${surface}]${newline}${field}${newline}`;
   const entries = parseTOML(text, {tomlVersion: '1.0'}).body[0].body;
   const table = entries.find((node): node is AST.TOMLTable =>
-    node.type === 'TOMLTable' && node.resolvedKey.length === 1 && node.resolvedKey[0] === 'workflow');
+    node.type === 'TOMLTable' && node.resolvedKey.length === 1 && node.resolvedKey[0] === surface);
   const keys = entries.filter((node): node is AST.TOMLKeyValue => node.type === 'TOMLKeyValue');
   const find = (pairs: AST.TOMLKeyValue[], ...wanted: string[]) => pairs.find(pair => {
     const parts = getStaticTOMLValue(pair.key);
     return parts.length === wanted.length && parts.every((part, i) => part === wanted[i]);
   })?.value;
-  const inline = find(keys, 'workflow');
+  const inline = find(keys, surface);
   const facts = table ? find(table.body, 'persistent_facts') : inline?.type === 'TOMLInlineTable'
-    ? find(inline.body, 'persistent_facts') : find(keys, 'workflow', 'persistent_facts');
+    ? find(inline.body, 'persistent_facts') : find(keys, surface, 'persistent_facts');
   const insert = (offset: number, addition: string) => text.slice(0, offset) + addition + text.slice(offset);
   if (facts?.type === 'TOMLArray') {
     const first = facts.elements[0];
@@ -71,17 +73,28 @@ function insertReference(text: string) {
     const end = text.indexOf('\n', table.key.range[1]);
     return end < 0 ? text + newline + field + newline : insert(end + 1, field + newline);
   }
-  return `workflow.${field}${newline}${text}`;
+  return `${surface}.${field}${newline}${text}`;
 }
 
-export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLICT' | 'UPDATE_CONFLICT') {
+export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLICT' | 'UPDATE_CONFLICT',
+  settings: SetupOptions = {}, resolved?: Record<string, string[]>, migrateFrom6 = false) {
+  const seven = settings.bmadVersion === version7;
+  const surface = seven ? 'agent' : 'workflow';
   const writes = new Map<string, string>();
-  const rule = await readFile(new URL('../assets/bmad-planning.md', import.meta.url), 'utf8');
+  const asset = seven ? 'bmad7-planning.md' : 'bmad-planning.md';
+  let rule = await readFile(new URL('../assets/'+asset, import.meta.url), 'utf8');
+  if (seven) {
+    const user = JSON.stringify(settings.userName ?? 'Developer');
+    const chat = JSON.stringify(settings.communicationLanguage ?? 'Russian');
+    const docs = JSON.stringify(settings.documentOutputLanguage ?? 'Russian');
+    rule += `\nAddress ${user} in ${chat}. Write BMAD documents and tickets in ${docs}.\n`;
+  }
   const existing = await readOptional(root, ruleFile);
-  if (existing === undefined) writes.set(ruleFile, rule);
+  if (existing === undefined || (seven && migrateFrom6 &&
+      existing === await readFile(new URL('../assets/bmad-planning.md',import.meta.url),'utf8'))) writes.set(ruleFile, rule);
   else if (existing !== rule) throw new CliError(conflictCode, `Локальные изменения в ${ruleFile}`, {path: ruleFile});
 
-  for (const skill of planningSkills) {
+  for (const skill of seven ? ['bmad-agent-pm','bmad-agent-po'] : planningSkills) {
     const base = `_bmad/custom/${skill}`;
     const teamFile = base + '.toml';
     let team = '';
@@ -90,15 +103,17 @@ export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLI
       const text = await readOptional(root, file) ?? '';
       if (file === teamFile) team = text;
       try {
-        count += factsIn(text).filter(entry => entry === reference).length;
+        count += factsIn(text,surface).filter(entry => entry === reference).length;
       } catch (error) {
         throw new CliError(conflictCode, `Неверная настройка BMAD в ${file}: ${asError(error).message}`, {path: file});
       }
     }
+    // The pinned resolver also applies matching team and personal cross-skill rules.
+    if (resolved) count = resolved[skill].filter(entry => entry === reference).length;
     if (count > 1) throw new CliError(conflictCode, `Правило подключено несколько раз для ${skill}`, {path: teamFile});
     if (count === 0) {
       try {
-        writes.set(teamFile, insertReference(team));
+        writes.set(teamFile, insertReference(team,surface));
       } catch (error) {
         throw new CliError(conflictCode, `Не удалось добавить правило в ${teamFile}: ${asError(error).message}`, {path: teamFile});
       }

@@ -18,7 +18,11 @@ test('one-story-only', async t => {
   const {root, link, changeDir} = await createdFixture(t);
   assert.equal(link.phase, 'active');
   assert.equal(link.changeId, 'story-1-2');
-  assert.deepEqual(Object.keys((await readRegistry(root)).stories), ['1.2']);
+  const registry = await readRegistry(root);
+  assert.equal(registry.schemaVersion, 1);
+  assert.deepEqual(Object.keys(registry.stories), ['1.2']);
+  assert.equal(registry.stories['1.2'].source, 'planning/epics.md');
+  assert.equal(registry.stories['1.2'].statusKey, '1-2-invite-member');
   assert.match(await readFile(path.join(changeDir, 'proposal.md'), 'utf8'), /Story 1.2/);
   await assert.rejects(access(path.join(root, 'openspec/changes/story-1-1')));
 });

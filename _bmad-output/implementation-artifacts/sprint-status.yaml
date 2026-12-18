@@ -29,17 +29,17 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-15-2026 12:56
-last_updated: 12-15-2026 12:56
+last_updated: 2026-12-18
 project: MadOpenSpec
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: backlog
-  1-1-extract-the-bmad-6-adapter: backlog
-  1-2-connect-and-inspect-a-bmad-7-backlog: backlog
-  1-3-complete-a-bmad-7-story-through-openspec: backlog
-  1-4-install-bmad-7-and-configure-planning: backlog
-  1-5-migrate-a-connected-bmad-6-project: backlog
-  1-6-default-new-projects-to-bmad-7: backlog
+  epic-1: done
+  1-1-extract-the-bmad-6-adapter: done
+  1-2-connect-and-inspect-a-bmad-7-backlog: done
+  1-3-complete-a-bmad-7-story-through-openspec: done
+  1-4-install-bmad-7-and-configure-planning: done
+  1-5-migrate-a-connected-bmad-6-project: done
+  1-6-default-new-projects-to-bmad-7: done
   epic-1-retrospective: optional

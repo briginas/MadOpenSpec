@@ -1,42 +1,16 @@
 import {asError} from './errors.ts';
 import type {Project, ProjectConfig, ProjectPaths, OpenSpec} from './types.ts';
 import path from 'node:path';
-import {realpath, readFile, lstat} from 'node:fs/promises';
+import {realpath, readFile} from 'node:fs/promises';
 import {CliError} from './errors.ts';
 import {parseDocument} from 'yaml';
 import {atomicWrite, withProjectLock, canonicalHash} from './state.ts';
 import {checkSetupVersion, checkVersion, cliVersion, openSpecVersion, legacyOpenSpecVersion} from './version.ts';
-import {readBacklog, readSprint} from './bmad.ts';
+import {methodManifest, object, version7} from './bmad7-install.ts';
+import {bmad} from './bmad-adapter.ts';
 
-export function isWithin(root: string, target: string) {
-  const relative = path.relative(root, target);
-  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
-}
-
-// Check the closest existing ancestor, including symlink targets of missing leaves.
-export async function assertWritablePath(root: string, target: string) {
-  const base = path.resolve(root);
-  const absolute = path.resolve(base, target);
-  const fail = () => {throw new CliError('UNSAFE_PATH', `Путь выходит из проекта: ${target}`, {path: target});};
-  if (!isWithin(base, absolute)) fail();
-  const physicalRoot = await realpath(base);
-  let ancestor = absolute;
-  while (true) {
-    try {
-      await lstat(ancestor);
-      if (!isWithin(physicalRoot, await realpath(ancestor))) fail();
-      break;
-    } catch (caught) {const error = asError(caught);
-      if (error.code !== 'ENOENT') throw error;
-      // A dangling symlink is not a nonexistent leaf to be filled in.
-      try { if ((await lstat(ancestor)).isSymbolicLink()) fail(); } catch (caught) {const e = asError(caught); if (e.code !== 'ENOENT') throw e; }
-      const parent = path.dirname(ancestor);
-      if (parent === ancestor) fail();
-      ancestor = parent;
-    }
-  }
-  return absolute;
-}
+import {assertWritablePath} from './paths.ts';
+export {isWithin, assertWritablePath} from './paths.ts';
 
 export async function readProjectConfig(root: string): Promise<ProjectConfig> {
   root = await realpath(root);
@@ -44,8 +18,16 @@ export async function readProjectConfig(root: string): Promise<ProjectConfig> {
   let value;
   try {value = JSON.parse(await readFile(file, 'utf8'));}
   catch (caught) {const error = asError(caught);throw new CliError(error.code === 'ENOENT' ? 'PROJECT_NOT_INITIALIZED' : 'INVALID_CONFIG', `Не удалось прочитать конфигурацию: ${file}`, {path: file});}
-  const strings = [value?.bmad?.manifest, value?.bmad?.epics, value?.bmad?.sprintStatus, value?.openspec?.root];
-  if (![1, 2].includes(value?.schemaVersion) || (value?.madOpenSpecVersion !== undefined && (typeof value.madOpenSpecVersion !== 'string' || !value.madOpenSpecVersion.trim())) || strings.some(x => typeof x !== 'string' || !x) || value.bmad.version !== '6.12.4' || ![openSpecVersion, legacyOpenSpecVersion].includes(value.openspec.version) || value.openspec.schema !== 'spec-driven') {
+  const source = value?.bmad;
+  const tickets = source?.version === version7 && value.schemaVersion === 3 && source.manifest === methodManifest && !('epics' in source || 'sprintStatus' in source);
+  const documents = source?.version === bmad.version && [1, 2].includes(value?.schemaVersion) && !('initiative' in source);
+  const migration = value?.migration;
+  if (migration !== undefined && (!tickets || !object(migration) || migration.initiative !== source.initiative ||
+      !object(migration.links) || Object.entries(migration.links).some(([id,hash]) =>
+        !/^[1-9]\d*\.[1-9]\d*$/.test(id) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))))
+    throw new CliError('INVALID_CONFIG', 'Повреждены сведения о перенесённых связях', {path:file});
+  const strings = [source?.manifest, value?.openspec?.root, ...(tickets ? [source.initiative] : [source?.epics, source?.sprintStatus])];
+  if ((!documents && !tickets) || (value?.madOpenSpecVersion !== undefined && (typeof value.madOpenSpecVersion !== 'string' || !value.madOpenSpecVersion.trim())) || strings.some(x => typeof x !== 'string' || !x) || ![openSpecVersion, legacyOpenSpecVersion].includes(value.openspec.version) || value.openspec.schema !== 'spec-driven') {
     throw new CliError('INVALID_CONFIG', 'Неверная конфигурация MadOpenSpec', {path: file});
   }
   for (const rel of strings) {
@@ -67,10 +49,20 @@ export async function loadConfig(root: string): Promise<ProjectConfig> {
 
 async function checkProject(project: Project, openspec: OpenSpec) {
   const {root, config} = project;
-  for (const file of [config.bmad.manifest, config.bmad.epics, config.bmad.sprintStatus]) await assertWritablePath(root, file);
-  const manifestDoc = parseDocument(await readFile(path.resolve(root, config.bmad.manifest), 'utf8'));
-  if (manifestDoc.errors.length) throw new CliError('INVALID_BMAD_MANIFEST', 'Неверный YAML manifest BMAD');
-  if (manifestDoc.getIn(['installation', 'version']) !== '6.12.4') throw new CliError('UNSUPPORTED_VERSION', 'Требуется BMAD v6.12.4');
+  if (config.bmad.initiative) {
+    await checkOpenSpec(project, openspec);
+    return project;
+  }
+  const {manifest, backlog, status} = bmad.sources(project);
+  for (const file of [manifest, backlog, status]) await assertWritablePath(root, file);
+  bmad.validateManifest(await readFile(path.resolve(root, manifest), 'utf8'));
+  await checkOpenSpec(project, openspec);
+  await bmad.readBacklog(path.resolve(root, backlog));
+  await bmad.readStatuses(path.resolve(root, status));
+  return project;
+}
+
+export async function checkOpenSpec({root, config}: Project, openspec: OpenSpec) {
   if (await openspec.version() !== openSpecVersion) throw new CliError('UNSUPPORTED_VERSION', `Требуется OpenSpec ${openSpecVersion}`);
   const expected = await realpath(path.resolve(root, config.openspec.root));
   const context = await openspec.context();
@@ -79,9 +71,6 @@ async function checkProject(project: Project, openspec: OpenSpec) {
   const doc = parseDocument(await readFile(path.join(expected, 'openspec/config.yaml'), 'utf8'));
   if (doc.errors.length || doc.has('store') || (doc.get('schema') ?? 'spec-driven') !== 'spec-driven') throw new CliError('UNSUPPORTED_SCHEMA', 'Требуется локальная spec-driven schema без store');
   await openspec.schema();
-  await readBacklog(path.resolve(root, config.bmad.epics));
-  await readSprint(path.resolve(root, config.bmad.sprintStatus));
-  return project;
 }
 
 export async function initProject(root: string, options: ProjectPaths, openspec: OpenSpec) {
@@ -92,7 +81,7 @@ export async function initProject(root: string, options: ProjectPaths, openspec:
     if (key === 'openspecRoot') return path.relative(await realpath(root), await realpath(file)) || '.';
     return path.relative(root, file) || '.';
   };
-  const config = {schemaVersion: 2, madOpenSpecVersion: cliVersion, bmad: {version: '6.12.4', manifest: await relative('manifest'), epics: await relative('epics'), sprintStatus: await relative('sprintStatus')}, openspec: {version: openSpecVersion, root: await relative('openspecRoot'), schema: 'spec-driven'}};
+  const config = {schemaVersion: 2, madOpenSpecVersion: cliVersion, bmad: {version: bmad.version, manifest: await relative('manifest'), epics: await relative('epics'), sprintStatus: await relative('sprintStatus')}, openspec: {version: openSpecVersion, root: await relative('openspecRoot'), schema: 'spec-driven'}};
   root = await realpath(root);
   return withProjectLock(root, async () => {
     await checkSetupVersion(root);

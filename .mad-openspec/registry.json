@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "stories": {
+    "1.1": {
+      "source": "_bmad-output/planning-artifacts/epics.md",
+      "statusKey": "1-1-extract-the-bmad-6-adapter",
+      "storyFile": null,
+      "changeId": "story-1-1",
+      "inputHash": "8fec8b735b498d08b31b54d6b958b354b753111f165d647be52daf2ec8525626",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-16-story-1-1",
+      "receipt": {
+        "archive": {
+          "change": "story-1-1",
+          "archivedAs": "2026-12-16-story-1-1",
+          "path": "openspec/changes/archive/2026-12-16-story-1-1",
+          "specsUpdated": true,
+          "totals": {
+            "added": 1,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "e3e8ed5be59003efe3c3d2eeb1ed972bfe42ea4c69a4bab9fe554063fc3126fc",
+          ".openspec.yaml": "4cbbac56dd2cfa182de680e6eda2c4c4992cbb731206fdd5dda774bd951c992b",
+          "design.md": "d9791a172273a37b78c5e0ffa74474824aebb1fd6e3981f4d54966622b2d63d2",
+          "proposal.md": "2d614853b85e21d8a3d1a99601db48f770e6158fe101dc3b850c6e1ce726f172",
+          "specs/project-integration/spec.md": "001c52b9302a664c5871b712b824b5d5c36fb02edf726c4ab8417a18b4941ebc",
+          "tasks.md": "6db1443009e6f91c5311e68988b7287d5d4e18e2507a94fab723cb4df0784dc2",
+          "verification.md": "332d9c7426def95a639425a5ea738bd0a211799f6e9baa06c49ef7a3b2a9c5c7"
+        },
+        "mainSpecs": {
+          "openspec/specs/project-integration/spec.md": "db02517a67dd37254dbd12e8b87cf3acf2e72189194b5d61d2f9c71885961a89"
+        },
+        "tasks": {
+          "total": 5,
+          "completed": 5,
+          "remaining": 0
+        }
+      }
+    },
+    "1.2": {
+      "source": "_bmad-output/planning-artifacts/epics.md",
+      "statusKey": "1-2-connect-and-inspect-a-bmad-7-backlog",
+      "storyFile": null,
+      "changeId": "story-1-2",
+      "inputHash": "919ff71c017b243d281ea709cdb19369b1ea327868b15d4f5191b54924434633",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-17-story-1-2",
+      "receipt": {
+        "archive": {
+          "change": "story-1-2",
+          "archivedAs": "2026-12-17-story-1-2",
+          "path": "openspec/changes/archive/2026-12-17-story-1-2",
+          "specsUpdated": true,
+          "totals": {
+            "added": 4,
+            "modified": 6,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "e260b062e17249b2f2e95349a61d2cedd7af880c7f3662ed37bf4726d2e7c434",
+          ".openspec.yaml": "d923e02960cf26115d854334a989954bf2ab06f58685ee5f57eb43d615ab8486",
+          "design.md": "6847b372091464af3816095f0d2d327d0daf06a480d08b64703f05b5ead985fa",
+          "proposal.md": "0e294063c09adff3fb45e95ad71561eb33f30aa7bb13d281e33e184fc14a61f5",
+          "specs/project-integration/spec.md": "e3b4876e55092316cdff29cfb0d4356d6860f9fd223bf0f9f697869e6855eb9b",
+          "specs/story-dependencies/spec.md": "2ade2d18201eab4a7c616a147ec56455533459757a42472a284c269e5c8487ca",
+          "specs/workflow-status/spec.md": "20f6dc7f486230a4a1c8ab43149524db2ad3c4433160d5025340ba62446d173f",
+          "tasks.md": "0f98622d7f36a83cf6af514fb16af361b64cf2c1fcf84286f67461833509c7b5",
+          "verification.md": "8ce9038b6e78d029259ce854acb629461d0898bd4cfcd681d44dc8c171f48f42"
+        },
+        "mainSpecs": {
+          "openspec/specs/project-integration/spec.md": "5e6e6d42fba6018cbd620039c60f285a6be3bfd09c752aff77decbdbb3333758",
+          "openspec/specs/story-dependencies/spec.md": "26187a07182ad671594e4b6a73ae8a4915d702595500ccac0ea57b74119d3e51",
+          "openspec/specs/workflow-status/spec.md": "39617126905051e82964381185ed1498f830dd81a469b74678f9428e530418de"
+        },
+        "tasks": {
+          "total": 10,
+          "completed": 10,
+          "remaining": 0
+        }
+      }
+    },
+    "1.3": {
+      "source": "_bmad-output/planning-artifacts/epics.md",
+      "statusKey": "1-3-complete-a-bmad-7-story-through-openspec",
+      "storyFile": null,
+      "changeId": "story-1-3",
+      "inputHash": "da6192990a2d2f3deba7135b753588853ac4497b90a887ac6bb563e20d4bd4e9",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-17-story-1-3",
+      "receipt": {
+        "archive": {
+          "change": "story-1-3",
+          "archivedAs": "2026-12-17-story-1-3",
+          "path": "openspec/changes/archive/2026-12-17-story-1-3",
+          "specsUpdated": true,
+          "totals": {
+            "added": 4,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "6e125e6ae9af29bd8d4e7259f872281c844a01ca02b6099197c486aa22f76ac2",
+          ".openspec.yaml": "d923e02960cf26115d854334a989954bf2ab06f58685ee5f57eb43d615ab8486",
+          "design.md": "6431ad33a41cc49deda23b15b56f9c6c42f92a051efb9001f15514aa7d4a7d62",
+          "proposal.md": "036be21a67b29f5cad9cd008ce9ecb2232fe87a5aba6d91f9c8767f7dfdc780e",
+          "specs/agent-workflow/spec.md": "d3686db06a2051f22ae9c29abcdac9da661bec5b1aef85aa8e04895116e48161",
+          "specs/change-completion/spec.md": "99f14f4d5dcb6d214e9bf9d8f0f2d874f8faf5cde7200ab9c24811dd495b4dac",
+          "specs/story-change-preparation/spec.md": "170d29e9e69d6a3ccf948d6a63f01f71e43450771a57dbf693ab0780a01ab829",
+          "tasks.md": "cae2196026f80b23b237e0146e1cbc79f5d659da6e55025f07a93d2e3aa131a2",
+          "verification.md": "420bfa0c4f5ff49567b920aa16d68a6eb02db5d6ecc7719284dc9529f7b38a8d"
+        },
+        "mainSpecs": {
+          "openspec/specs/agent-workflow/spec.md": "d516b4775160f8a4b1fbb007a971e8c956e2391dc579f7010d158a506016bd22",
+          "openspec/specs/change-completion/spec.md": "98e06d31ed68572f66b7e8af8c41ceace02acd841432b2bdd0a983081ff9fe01",
+          "openspec/specs/story-change-preparation/spec.md": "81bc60753043c884eedd3671767ed68d0b5ca0a8cd99c0eec72a7610ad70b9ae"
+        },
+        "tasks": {
+          "total": 10,
+          "completed": 10,
+          "remaining": 0
+        }
+      }
+    },
+    "1.4": {
+      "source": "_bmad-output/planning-artifacts/epics.md",
+      "statusKey": "1-4-install-bmad-7-and-configure-planning",
+      "storyFile": null,
+      "changeId": "story-1-4",
+      "inputHash": "f4fdad61d251b5ab848ad8c08b72908b1b219d61241ade6e2f51ba595384bf64",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-17-story-1-4",
+      "receipt": {
+        "archive": {
+          "change": "story-1-4",
+          "archivedAs": "2026-12-17-story-1-4",
+          "path": "openspec/changes/archive/2026-12-17-story-1-4",
+          "specsUpdated": true,
+          "totals": {
+            "added": 1,
+            "modified": 5,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "e465c519c6595f23bb276fd85470ae3f311b7010dbc9d44ea6765136365f872d",
+          ".openspec.yaml": "d923e02960cf26115d854334a989954bf2ab06f58685ee5f57eb43d615ab8486",
+          "design.md": "5a1d025ad22e72a634dd8365fbe26d7f90bfa120251c691a005e61cf4b610f65",
+          "proposal.md": "3f2e713c4ab470d3983d337108e192459ce2ca655ccb024e290c3798fa6ae4bc",
+          "specs/agent-workflow/spec.md": "cfb48722c0749d84ab4e9b80ede8a247adec9f328cdb597550ce1e620e7598c3",
+          "specs/toolchain-setup/spec.md": "2c619df63412015ffe603372b03c4272865c066b76bbeead282741c7b7f77e0a",
+          "tasks.md": "61fee1351e8bd030ae58ccf12f58ec5e7ca2a707b560f3892a6411d2dd0c0a1f",
+          "verification.md": "5b84b995708e9cc0739d7f11d5a54ed084056f20aa3531d12991844cd51fb5c9"
+        },
+        "mainSpecs": {
+          "openspec/specs/agent-workflow/spec.md": "fe03f9f5d8869665591dfb53137a2669555fc716407934e914df7a8ce979a9a8",
+          "openspec/specs/toolchain-setup/spec.md": "c168b122a16d53b5b5208e95dd43136f602af95c004f7d2f34ec21af1fb47369"
+        },
+        "tasks": {
+          "total": 11,
+          "completed": 11,
+          "remaining": 0
+        }
+      }
+    },
+    "1.5": {
+      "source": "_bmad-output/planning-artifacts/epics.md",
+      "statusKey": "1-5-migrate-a-connected-bmad-6-project",
+      "storyFile": null,
+      "changeId": "story-1-5",
+      "inputHash": "acf7925b1f9b4c7e545675e52b7875784e8f1d2b0de84c9397848a8d9ece9f19",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-18-story-1-5",
+      "receipt": {
+        "archive": {
+          "change": "story-1-5",
+          "archivedAs": "2026-12-18-story-1-5",
+          "path": "openspec/changes/archive/2026-12-18-story-1-5",
+          "specsUpdated": true,
+          "totals": {
+            "added": 6,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "14456ac7b7560af5d5bc1688b6dc01b835388701be0f31743d6d893978dfc5c1",
+          ".openspec.yaml": "d923e02960cf26115d854334a989954bf2ab06f58685ee5f57eb43d615ab8486",
+          "design.md": "5285812c250ee6914c0193388b1ff3b6a96026be9d7384b717e9847f642a2d7c",
+          "proposal.md": "9bfd77c64a2877cbc3aee994b3b4c84acf2c2ff41344ed9bf6491ac3161ad0a1",
+          "specs/change-completion/spec.md": "c7601b3d63aa8d1817fad1d293d0b8ecacf91b3cfba4ea151ba8d4ac6428315a",
+          "specs/project-integration/spec.md": "cf816138af10cdf66acde2de0815e73d05b1619fcd65e0d6037e6ba9c769f659",
+          "specs/story-dependencies/spec.md": "cc647819fa4d93f9b7a7d8a5b94899135a7de81fdb0bcb5147f36b55b4a90962",
+          "specs/toolchain-setup/spec.md": "da57904a153a28d90d5a57e9c7a2f668f23e5b3d7f76602dbaeec816d0c9a2d2",
+          "tasks.md": "8fc55c3314648eaff4893e500655cfd8d02c5a85ee878aa1386925e4e74f9963",
+          "verification.md": "509bc83e27d2f8179515ed17e48ba16e12d429aea72bcc0e676ba609f29ee515"
+        },
+        "mainSpecs": {
+          "openspec/specs/change-completion/spec.md": "8bbbc377c038489dcffb1b94a5276b203454de6b15a5f0e9881d35cb125ed993",
+          "openspec/specs/project-integration/spec.md": "63c4671e660b6d3cba91936bffb9f5314768587594f5ae3334cbf731d02e5506",
+          "openspec/specs/story-dependencies/spec.md": "9b3bb6116cd603d0658861dc553580d97f2006d7c6168c0ba27fe40391c36e14",
+          "openspec/specs/toolchain-setup/spec.md": "fc28c814cf50f07871ad79a38de927d3f3136997f1e0075bf65d5a35bda79ab7"
+        },
+        "tasks": {
+          "total": 11,
+          "completed": 11,
+          "remaining": 0
+        }
+      }
+    },
+    "1.6": {
+      "source": "_bmad-output/planning-artifacts/epics.md",
+      "statusKey": "1-6-default-new-projects-to-bmad-7",
+      "storyFile": null,
+      "changeId": "story-1-6",
+      "inputHash": "f46bef9cc04fcef8977b516e926f4f65ffe154d1238609218e43c4c4cecec6e6",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-18-story-1-6",
+      "receipt": {
+        "archive": {
+          "change": "story-1-6",
+          "archivedAs": "2026-12-18-story-1-6",
+          "path": "openspec/changes/archive/2026-12-18-story-1-6",
+          "specsUpdated": true,
+          "totals": {
+            "added": 1,
+            "modified": 2,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "92b8bbc55a21817470bc9927c369e6850dbed63196548becf2a8e3a7db9797b2",
+          ".openspec.yaml": "807a0f17debdbc32aa06a862299d13654fbfb0f8b0ab0bb247bc1afcd74fae51",
+          "design.md": "39573be470e5d64fb6b8bc61e2833583bb3695d90558982de0e7df789c67930f",
+          "proposal.md": "745c3814c4294785b80e00062dc364b7a82c896c9b4c8b829b96c89da4e84d76",
+          "specs/cli-distribution/spec.md": "af34c99db47d865fa2be87677ed18591b907f789dd3dff11ac467f542357b8f5",
+          "specs/toolchain-setup/spec.md": "c915c94a779cc8163e9a9da8a558dbd9338cca183d56625be5b4e6191989f77e",
+          "tasks.md": "34c4c9bbbeeaf8f39a03c752f158afd32d667e5e267fea06dbd575ae042f76ed",
+          "verification.md": "368b1ef3efd1e1121ff58dfa29446220f985cb52a5ac2e5428a7059dbad88ab6"
+        },
+        "mainSpecs": {
+          "openspec/specs/cli-distribution/spec.md": "99be9744be08a19d10120c4c42916e94199b4bc5440fbc6da09547f14f619bf7",
+          "openspec/specs/toolchain-setup/spec.md": "23e06d482c4e9686b755523c601d5ac1793b6bb2eb21b766d3e6c4efc77407ac"
+        },
+        "tasks": {
+          "total": 8,
+          "completed": 8,
+          "remaining": 0
+        }
+      }
+    }
+  }
+}

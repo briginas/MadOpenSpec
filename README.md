@@ -24,7 +24,7 @@ MadOpenSpec   Mark the linked story done in BMAD
 
 ## Set up the tools
 
-The CLI requires Node.js 22.20.0 or later and npm. BMAD workflows use `uv`. Automatic backlog discovery also needs Python 3.11 or later. Setup installs the supported versions of BMAD (6.12.4) and OpenSpec (2.1.1) and places project skills under `.agents/skills/`.
+A new project gets BMAD 7.2.1 with the planning profile, OpenSpec 2.1.1 and Codex skills in `.agents/skills/`. Install Node.js 22.20.0 or later, npm, Git, uv and Python 3.11+ with PyYAML. Check the Python environment with `python3 -I -B -c "import tomllib, yaml"`. Setup needs network access to fetch the pinned BMAD modules. Preview runs offline.
 
 Install the CLI from npm, then run setup from your target project.
 
@@ -37,11 +37,15 @@ mad-openspec setup --dry-run --document-output-language English
 mad-openspec setup --document-output-language English
 ```
 
-This sets up a new project with English documents, Russian BMAD conversations, and the BMAD planning skills. To install the complete BMAD core/BMM skill set in a new project, add `--bmad-profile full`. For a project already using an earlier version, follow [Updating a project](docs/usage.md#update-madopenspec-in-an-existing-project).
+The example selects English documents and Russian conversations. To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. To start a new BMAD 6 project, add `--bmad-version 6.12.4` instead. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
+
+Existing projects keep their version. [Updating MadOpenSpec](docs/usage.md#update-madopenspec-in-an-existing-project) and [migrating a BMAD 6 backlog](docs/usage.md#migrate-a-connected-bmad-6-project) are separate operations.
 
 ## Connect the backlog
 
-If you already have BMAD epics and `sprint-status.yaml`, run the commands below. Starting from an idea? Start your coding agent in the target project and invoke the BMAD skills in order. The examples use `$skill-name`. Adapt that syntax to your agent.
+**BMAD 7.** In Codex, use `$bmad-agent-pm` to plan the product and `$bmad-agent-po` to organize stories in a local repository initiative. If the initiative already exists, [connect it directly](docs/usage.md#bmad-721-repository-initiatives). For multiple initiatives, pass `--initiative` with the project-relative path.
+
+**BMAD 6.** If you already have epics and `sprint-status.yaml`, go straight to connection. Otherwise, use the planning skills in order.
 
 | Goal | BMAD skills |
 | --- | --- |
@@ -49,7 +53,7 @@ If you already have BMAD epics and `sprint-status.yaml`, run the commands below.
 | Design it | `$bmad-ux` (if needed), `$bmad-architecture` |
 | Produce the backlog and sprint status | `$bmad-create-epics-and-stories`, `$bmad-sprint-planning` |
 
-From the target project root, connect the files and see which stories are open.
+For either version, connect the backlog from the project root and check which stories are open.
 
 ```sh
 mad-openspec connect
@@ -63,7 +67,7 @@ Suppose BMAD story `1.2` calls for exporting a report to CSV.
 Invoke each skill in a separate message to your coding agent.
 
 1. **Prepare.** Send `$mad-openspec-prepare story 1.2`. Review the proposal, spec changes, design, and tasks for `story-1-2`. Approve them when they describe the work you want.
-2. **Implement.** Send `$mad-openspec-apply story 1.2`. The agent checks prerequisites, implements the tasks, and runs the project's checks. Give each story an explicit dependency field such as `**Dependencies:** none` or `**Dependencies:** Story 1.1`. [Dependency examples](docs/usage.md#story-dependencies)
+2. **Implement.** Send `$mad-openspec-apply story 1.2`. The agent checks prerequisites, implements the tasks, and runs the project's checks. BMAD 7 uses ticket `after` references. BMAD 6 uses a field such as `**Dependencies:** none` or `**Dependencies:** Story 1.1`. [Dependency examples](docs/usage.md#story-dependencies)
 3. **Close.** After the checks pass, send `$mad-openspec-close story-1-2`. Review the epic checklist, then commit the code, specs, archive, and updated BMAD and MadOpenSpec records together.
 
 For help choosing the next story, send `$mad-openspec-guide`. For CLI commands, JSON reports, and recovery steps, see the [usage guide](docs/usage.md).
@@ -72,7 +76,7 @@ For changes by version, see the [changelog](https://github.com/briginas/MadOpenS
 
 ## Development
 
-Run the CI checks from the MadOpenSpec checkout.
+Run the CI checks from the MadOpenSpec checkout with the [BMAD 7 prerequisites](docs/usage.md#install-bmad-7-for-codex) available.
 
 ```sh
 npm ci
@@ -83,6 +87,20 @@ npm run test:smoke
 ```
 
 The smoke suite exercises the source and packaged CLI in temporary projects. Use `npm run build` to build the CLI separately.
+
+### Verify the release archive locally
+
+The release check installs BMAD 6.12.4 explicitly and BMAD 7.2.1 by default in separate temporary projects. It needs network access. Each project runs a sample story through closure using the same installed package.
+
+```sh
+candidate=$(mktemp -d)
+archive=$(npm pack --silent --pack-destination "$candidate")
+mkdir "$candidate/consumer"
+npm install --prefix "$candidate/consumer" "$candidate/$archive"
+node scripts/check-package.ts "$candidate/consumer"
+```
+
+The archive and consumer installation remain in `$candidate` for inspection. A failed check for either version stops the release before the archive is uploaded for publication.
 
 ## Publish a release
 

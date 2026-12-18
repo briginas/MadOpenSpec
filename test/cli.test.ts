@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile, unlink, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {stripVTControlCharacters} from 'node:util';
-import {readyChangeFixture, makeProjectFixture} from './helpers/project.ts';
+import {formatMigration, type MigrationReport} from '../src/migration-report.ts';
+import {readyChangeFixture, makeProjectFixture, snapshot} from './helpers/project.ts';
 const mod = await import('../src/cli.ts');
 async function invoke(argv: string[], cwd: string, openspec?: import('../src/types.ts').OpenSpec, stdoutIsTTY = false) {
   let stdout = '', stderr = '';
@@ -171,10 +172,26 @@ test('json-stdout-is-clean', async t => {
 test('setup CLI supports dry-run JSON without integration and rejects invalid arguments',async t=>{
   const {mkdtemp,realpath,rm,readdir}=await import('node:fs/promises');const os=await import('node:os');
   const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'mad-cli-setup-')));t.after(()=>rm(root,{recursive:true,force:true}));
-  const result=await invoke(['setup','--dry-run','--json'],root);assert.equal(result.code,0);assert.equal(JSON.parse(result.stdout).toolchain,'planned');assert.deepEqual(await readdir(root),[]);
-  for(const argv of [['setup','--bad','--json'],['setup','--bmad-profile','unknown','--json'],['setup','--user-name',''],['setup','--dry-run','--dry-run']])assert.equal((await invoke(argv,root)).code,2);
+  for (const [args, version, profile] of [
+    [[], '7.2.1', 'planning'],
+    [['--bmad-profile','full'], '7.2.1', 'full'],
+    [['--bmad-version','7.2.1'], '7.2.1', 'planning'],
+    [['--bmad-version','6.12.4'], '6.12.4', 'planning']
+  ] as const) {
+    const result = await invoke(['setup','--dry-run','--json',...args],root);
+    assert.equal(result.code,0,result.stdout);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.toolchain,'planned');
+    assert.equal(report.steps[0].expected,version);
+    assert.equal(report.steps[0].profile,profile);
+  }
+  const preview = await invoke(['setup','--dry-run'],root);
+  assert.equal(preview.code,0,preview.stdout);
+  assert.match(preview.stdout,/bmad-method@7\.2\.1 core-tools@7\.2\.1 method@7\.2\.1 \[planning\]/);
+  assert.deepEqual(await readdir(root),[]);
+  for(const argv of [['setup','--bad','--json'],['setup','--bmad-version','7','--json'],['setup','--bmad-profile','unknown','--json'],['setup','--user-name',''],['setup','--dry-run','--dry-run']])assert.equal((await invoke(argv,root)).code,2);
   await writeFile(path.join(root,'file'),'x');
-  assert.match((await invoke(['setup','--help'],root)).stdout,/setup/);
+  assert.match((await invoke(['setup','--help'],root)).stdout,/--bmad-version/);
 });
 test('connect replaces init and accepts explicit paths without Python',async t=>{
   const {root,paths}=await makeProjectFixture(t);const {fakeOpenSpec}=await import('./helpers/openspec.ts');const adapter=fakeOpenSpec(root);
@@ -264,4 +281,75 @@ test('CLI refuses a ready result when backlog, sprint or registry changes during
       assert.equal(report.dependencyState, 'unknown'); assert.ok(report.issues.some((i: {code: string}) => i.code === 'SOURCE_CHANGED'));
     } finally {mock.mock.restore(); syncBuiltinESMExports(); if (old === null) await fs.rm(target); else await fs.writeFile(target, old);}
   }
+});
+
+test('migration accepts one action and requires a relative initiative only for finish', async t => {
+  const {root} = await makeProjectFixture(t);
+  const before = await snapshot(root);
+  for (const argv of [['--help'], ['migrate', '--help']]) {
+    const help = await invoke(argv, root);
+    assert.equal(help.code, 0);
+    for (const command of ['--begin', '--finish --initiative <path>', '--abort'])
+      assert.ok(help.stdout.includes('migrate ' + command));
+  }
+  for (const flags of [[], ['--dry-run'], ['--begin','--finish'], ['--abort','--begin'],
+    ['--finish','--abort','--initiative','out'], ['--finish'], ['--finish','--initiative',' '],
+    ['--finish','--initiative',root], ['--finish','--initiative'], ['--begin','--initiative','out'],
+    ['--abort','--initiative','out'], ['--abort','--dry-run'], ['--begin','--begin'],
+    ['--begin','--unknown'], ['--begin','extra'], ['--finish','--initiative=a','--initiative=b']]) {
+    const text = await invoke(['migrate', ...flags], root);
+    assert.equal(text.code, 2, JSON.stringify(flags));
+    assert.equal(text.stdout, '');
+    assert.match(text.stderr, /INVALID_ARGUMENTS/);
+    const json = await invoke(['migrate', ...flags, '--json'], root);
+    assert.equal(json.code, 2, JSON.stringify(flags));
+    assert.equal(json.stderr, '');
+    const report = JSON.parse(json.stdout);
+    assert.equal(report.schemaVersion, 1);
+    assert.equal(report.issues[0].code, 'INVALID_ARGUMENTS');
+    assert.deepEqual(report.nextSteps, ['mad-openspec migrate --help']);
+  }
+  assert.deepEqual(await snapshot(root), before);
+});
+
+test('migration reports the selected operation without claiming success on an unconnected project', async t => {
+  const {root} = await makeProjectFixture(t);
+  const before = await snapshot(root);
+  for (const action of ['begin','finish','abort']) {
+    const initiative = action === 'finish' ? 'out/initiative-demo' : null;
+    const flags = ['migrate', '--' + action, ...(initiative ? ['--initiative', initiative] : [])];
+    for (const dryRun of action === 'abort' ? [false] : [false,true]) {
+      const args = dryRun ? [...flags, '--dry-run'] : flags;
+      const result = await invoke([...args, '--json'], root);
+      assert.equal(result.code, 1, result.stdout);
+      assert.equal(result.stderr, '');
+      const report = JSON.parse(result.stdout);
+      assert.equal(report.action, action);
+      assert.equal(report.initiative, initiative);
+      assert.equal(report.dryRun, dryRun);
+      assert.ok(report.issues.length);
+      const text = await invoke(args, root);
+      assert.equal(text.code, 1);
+      assert.ok(text.stdout.includes(report.issues[0].code));
+      assert.equal(text.stdout.includes('предпросмотр'), dryRun);
+    }
+  }
+  assert.deepEqual(await snapshot(root), before);
+});
+
+test('migration reports show provisional and verified mappings, paths, diagnostics and next steps', () => {
+  const report: MigrationReport = {
+    schemaVersion: 1, action: 'finish', dryRun: true, initiative: 'out/initiative-demo',
+    mappings: [
+      {storyId:'1.1', statusKey:'1-1-team', ticketId:'1.1', index:'epic-team/tickets/tickets.toml', changeId:'story-1-1'},
+      {storyId:'1.2', statusKey:'1-2-invite', ticketId:'1.2', index:null, changeId:null}
+    ],
+    files: ['.mad-openspec/registry.json'], issues: [{code:'MISSING_KEY',message:'Нет v6_key',storyId:'1.2',path:'tickets.toml'}],
+    nextSteps: ['Проверьте ключ']
+  };
+  assert.deepEqual(JSON.parse(formatMigration(report, true)), report);
+  const text = formatMigration(report, false);
+  for (const value of ['out/initiative-demo', '1-1-team', 'story-1-1', 'epic-team/tickets/tickets.toml',
+    '1-2-invite', 'ожидает проверки', '.mad-openspec/registry.json', 'MISSING_KEY', 'Нет v6_key', 'Проверьте ключ'])
+    assert.ok(text.includes(value), value);
 });

@@ -23,6 +23,11 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: false
+      - name: Prepare Python for BMAD 7
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/bmad"
+          uv pip install --python "$RUNNER_TEMP/bmad/bin/python" PyYAML==6.0.5
+          echo "$RUNNER_TEMP/bmad/bin" >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test

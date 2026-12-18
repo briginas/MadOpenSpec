@@ -123,3 +123,19 @@ test('resume-after-sprint-update-before-story-file', async t => {
   assert.equal(await readFile(storyPath, 'utf8'), 'Status: done\n');
   assert.equal(adapter.calls.filter(([name]) => name === 'archive').length, 1);
 });
+
+test('close preserves concurrent sprint edits and stops before archive', async t => {
+  const {project, root, paths, adapter, link} = await readyChangeFixture(t);
+  const sprint = path.join(root, paths.sprintStatus);
+  const edited = (await readFile(sprint, 'utf8')).replace('ready-for-dev', 'review');
+  const validate = adapter.validate;
+  adapter.validate = async id => {
+    const result = await validate(id);
+    await writeFile(sprint, edited);
+    return result;
+  };
+  await assert.rejects(mod.closeChange(project, link.changeId, adapter), {code: 'SOURCE_CHANGED'});
+  assert.equal(await readFile(sprint, 'utf8'), edited);
+  assert.equal((await readRegistry(root)).stories['1.2'].phase, 'active');
+  assert.equal(adapter.calls.some(([name]) => name === 'archive'), false);
+});

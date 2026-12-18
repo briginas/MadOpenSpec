@@ -5,18 +5,30 @@ export interface Issue {
 }
 
 export interface ProjectConfig {
+  migration?: {initiative:string; links:Record<string,string>};
   madOpenSpecVersion?: string;
   schemaVersion: number;
-  bmad: {version: string; manifest: string; epics: string; sprintStatus: string};
+  bmad: {version: string; manifest: string; epics: string; sprintStatus: string; initiative?: never}
+      | {version: '7.2.1'; manifest: string; initiative: string; epics?: never; sprintStatus?: never};
   openspec: {version: string; root: string; schema: string};
 }
 export interface Project {root: string; config: ProjectConfig}
 export interface ProjectPaths {manifest: string; epics: string; sprintStatus: string; openspecRoot: string}
-export interface Story {id: string; title: string | null; text?: string; line?: number; missing?: boolean}
+export interface TicketEvidence {
+  initiative: string;
+  epicSlug: string;
+  entryId: string;
+  index: string;
+  leaf: string | null;
+  plan: string | null;
+  planStatus: string | null;
+}
+export interface Story {ticket?: TicketEvidence; id: string; title: string | null; text?: string; line?: number; missing?: boolean}
 export interface Epic {id: string; title: string | null}
 
 export interface DependencyField {label: string; line: number; value: string}
 export interface DependencyStory {
+  epicGates?: string[];
   storyId: string;
   title: string | null;
   extractionState: 'known' | 'unknown' | 'invalid';
@@ -26,12 +38,13 @@ export interface DependencyStory {
 }
 export interface DependencyExtraction {
   schemaVersion: number;
-  source: {path: string; sha256: string | null};
+  source: {path: string; sha256: string | null; files?: Record<string, string>};
   stories: DependencyStory[];
   issues: Issue[];
 }
 export type DependencyState = 'ready' | 'blocked' | 'unknown' | 'invalid';
 export interface DependencyBlocker {
+  type?: 'epic';
   storyId: string;
   title: string | null;
   bmadStatus: string | null;
@@ -39,6 +52,7 @@ export interface DependencyBlocker {
   chain: string[];
 }
 export interface DependencyCheck {
+  epicGates?: string[];
   schemaVersion: number;
   storyId: string;
   dependencyState: DependencyState;
@@ -89,6 +103,7 @@ export type Hashes = Record<string, string | null>;
 export interface Receipt {archive: Archive; deltaHashes: Hashes; mainSpecs: Hashes; tasks: TaskCounts}
 export type Phase = 'creating' | 'active' | 'archiving' | 'archived' | 'closed' | 'recovery-required';
 export interface StoryLink {
+  original?: {source:string; statusKey:string; storyFile:string|null; hashes:Record<string,string>};
   source: string;
   statusKey: string;
   storyFile: string | null;
@@ -101,6 +116,8 @@ export interface StoryLink {
 }
 export interface Registry {schemaVersion: number; stories: Record<string, StoryLink>}
 export interface StatusRow {
+  ticket?: TicketEvidence;
+  epicGates?: string[];
   epicId: string;
   workflowState: WorkflowState;
   dependencyState: DependencyState;
@@ -133,7 +150,7 @@ export interface StatusReport {
   schemaVersion: number;
   stories: StatusRow[];
   issues: Issue[];
-  inputs: {connection: StatusSource; backlog: StatusSource; sprintStatus: StatusSource};
+  inputs: {connection: StatusSource; backlog: StatusSource; sprintStatus: StatusSource; initiative?: StatusSource};
   epics: EpicStatus[];
   summary: {
     stage: 'unknown' | 'planning' | 'not-connected' | 'ready' | 'implementation' | 'complete' | 'attention';
@@ -171,7 +188,9 @@ export interface ProcessOptions {cwd?: string; env?: NodeJS.ProcessEnv; timeout?
 export interface ProcessResult {code: number | null; stdout: string; stderr: string}
 export type ProcessRunner = (file: string, args: string[], options?: ProcessOptions) => Promise<ProcessResult>;
 export type BmadProfile = 'planning' | 'full';
+export type BmadVersion = '6.12.4' | '7.2.1';
 export interface SetupSettings {
+  bmadVersion?: BmadVersion;
   bmadProfile?: BmadProfile;
   userName: string;
   communicationLanguage: string;
@@ -180,11 +199,11 @@ export interface SetupSettings {
 }
 export type SetupOptions = Partial<SetupSettings> & {dryRun?: boolean};
 export interface Installers {
-  prerequisite?(): Promise<void>;
+  prerequisite?(version?: BmadVersion): Promise<void>;
   bmad(root: string, settings: Omit<SetupSettings, 'openspecRoot'>): Promise<void>;
   openspec(root: string): Promise<void>;
 }
-export interface SetupStep {id: string; profile?: BmadProfile; removeSkills?: string[]; expected: string; actual: string | null; action: string; result: string}
+export interface SetupStep {id: string; installer?: string; modules?: Record<string, string>; profile?: BmadProfile; removeSkills?: string[]; expected: string; actual: string | null; action: string; result: string}
 export interface SetupReport {schemaVersion: number; dryRun: boolean; steps: SetupStep[]; toolchain: string; issues: Issue[]; nextSteps: string[]}
 export interface BmadConfig {
   core?: Record<string, unknown>;

@@ -19,6 +19,11 @@ const stages: Record<StatusReport['summary']['stage'], string> = {
 };
 const sources = {present: 'есть', missing: 'отсутствует', unknown: 'не определено', ambiguous: 'несколько кандидатов', invalid: 'ошибка чтения или формата'};
 
+function ticketDetails(row: StatusRow) {
+  const ticket = row.ticket;
+  return ticket ? ' · BMAD: ' + row.bmadStatus + ' · ' + (ticket.leaf ?? ticket.index) + ' · ' + (ticket.plan ?? 'без плана') : '';
+}
+
 export function formatEpicProgress(report: StatusReport, epicId: string, justClosed?: string) {
   if (report.inputs.backlog.state !== 'present') {
     const issue = report.issues.find(issue => issue.path === report.inputs.backlog.path) ?? report.issues[0];
@@ -31,10 +36,11 @@ export function formatEpicProgress(report: StatusReport, epicId: string, justClo
     throw new CliError('CLOSURE_UNCONFIRMED', `Не удалось подтвердить закрытие истории ${justClosed}`);
   }
   const lines = [`Прогресс по эпику ${epicId} — ${epic.title ?? '(название неизвестно)'} · закрыто ${epic.counts.done} из ${epic.counts.total}`, ''];
+  if (report.inputs.initiative) lines.unshift('Инициатива: ' + report.inputs.initiative.path);
   if (!stories.length) lines.push('Историй пока нет.');
   for (const row of stories) {
     const state = row.workflowState;
-    const title = `${row.storyId} ${row.title ?? '(название неизвестно)'}`;
+    const title = `${row.storyId} ${row.title ?? '(название неизвестно)'}` + ticketDetails(row);
     if (state === 'done') {
       lines.push(`✓ ${title}${row.storyId === justClosed ? ' — закрыта сейчас' : ''}`);
       continue;
@@ -77,10 +83,12 @@ export function formatStatus(report: StatusReport, {overview = false, color = fa
   for (const state of Object.keys(states) as WorkflowState[]) {
     if (counts[state]) countParts.push(`${label(states[state].count, states[state].tone)}: ${counts[state]}`);
   }
+  if (report.inputs.initiative?.path) lines.push('Инициатива: ' + report.inputs.initiative.path);
   lines.push(countParts.join(' · '));
   if (overview || stage !== 'implementation') lines.push(`Этап: ${stages[stage]}`);
   if (overview || Object.values(report.inputs).some(source => source.state !== 'present')) {
     for (const [key, title] of [['connection', 'Подключение'], ['backlog', 'Backlog'], ['sprintStatus', 'Sprint status']] as const) {
+      if (key === 'sprintStatus' && report.inputs.initiative) continue;
       const source = report.inputs[key];
       lines.push(`${title}: ${sources[source.state]}${source.path ? ` (${source.path})` : ''}${source.candidates?.length ? ` — ${source.candidates.join(', ')}` : ''}`);
     }
@@ -104,9 +112,12 @@ export function formatStatus(report: StatusReport, {overview = false, color = fa
         parts.push(label('ошибка зависимостей', 'red'));
         break;
       case 'ready':
-        if (openIds.has(row.storyId)) parts.push(row.dependsOn?.length ? `зависимости выполнены: ${row.dependsOn.join(', ')}` : 'прямых зависимостей нет');
+        if (openIds.has(row.storyId)) {
+          const deps = [...row.dependsOn ?? [], ...row.epicGates ?? []];
+          parts.push(deps.length ? `зависимости выполнены: ${deps.join(', ')}` : 'прямых зависимостей нет');
+        }
     }
-    return parts.join(' · ');
+    return parts.join(' · ') + ticketDetails(row);
   }
 
   if (overview) {

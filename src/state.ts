@@ -1,9 +1,9 @@
 import {asError} from './errors.ts';
-import type {Registry} from './types.ts';
+import type {Registry, StoryLink} from './types.ts';
 import {createHash, randomUUID} from 'node:crypto';
 import {readFile, writeFile, mkdir, rename, rm, open} from 'node:fs/promises';
 import path from 'node:path';
-import {assertWritablePath} from './project.ts';
+import {assertWritablePath} from './paths.ts';
 import {CliError} from './errors.ts';
 
 export function canonicalHash(value: unknown) {
@@ -23,9 +23,24 @@ export async function atomicWrite(root: string, target: string, contents: string
   } finally {await rm(temporary, {force: true});}
 }
 
+// The connection pins the original ownership independently of mutable phase and receipt.
+export function ownershipHash(link:StoryLink) {
+  const {source,statusKey,storyFile,changeId,inputHash,original} = link;
+  return canonicalHash({source,statusKey,storyFile,changeId,inputHash,original});
+}
+
 export function validRegistry(value: unknown): value is Registry {
   const object = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x);
   return object(value) && value.schemaVersion === 1 && object(value.stories) && Object.entries(value.stories).every(([id, link]) => {
+    if (object(link) && link.original !== undefined) {
+      const o = link.original;
+      const prefix = id.replace('.', '-');
+      if (!object(o) || typeof o.source !== 'string' || !o.source || typeof o.statusKey !== 'string' ||
+          !(o.statusKey === prefix || o.statusKey.startsWith(prefix+'-')) ||
+          !(o.storyFile === null || typeof o.storyFile === 'string') ||
+          !object(o.hashes) || !Object.hasOwn(o.hashes,o.source) || (o.storyFile && !Object.hasOwn(o.hashes,o.storyFile)) ||
+          Object.values(o.hashes).some(h=>typeof h !== 'string' || !/^[a-f0-9]{64}$/.test(h))) return false;
+    }
     return /^[1-9]\d*\.[1-9]\d*$/.test(id) && object(link) && ['source', 'statusKey', 'changeId', 'inputHash'].every(k => typeof link[k] === 'string' && link[k]) &&
       link.changeId === `story-${id.replace('.', '-')}` && typeof link.inputHash === 'string' && /^[a-f\d]{64}$/.test(link.inputHash) &&
       (link.storyFile === null || typeof link.storyFile === 'string') && (link.archivePath === null || typeof link.archivePath === 'string') &&
@@ -60,7 +75,18 @@ export async function writeRegistry(root: string, registry: unknown) {
   await atomicWrite(root, '.mad-openspec/registry.json', content);
 }
 
-export async function withProjectLock<T>(root: string, action: () => Promise<T>): Promise<T> {
+export const journalFile = '.mad-openspec/migration/pending.json';
+export const migrationPending = () => new CliError('MIGRATION_PENDING',
+  'Миграция BMAD не завершена. Проверьте mad-openspec migrate --finish --initiative <path> --dry-run или восстановите BMAD 6 перед migrate --abort.', {path:journalFile});
+
+export async function guardMigration(root: string) {
+  const file = await assertWritablePath(root,journalFile);
+  try {await readFile(file);}
+  catch (error) {if (asError(error).code === 'ENOENT') return; throw error;}
+  throw migrationPending();
+}
+
+export async function withProjectLock<T>(root: string, action: () => Promise<T>, {migration = false} = {}): Promise<T> {
   const file = await assertWritablePath(root, '.mad-openspec/write.lock');
   await mkdir(path.dirname(file), {recursive: true});
   let handle;
@@ -71,6 +97,7 @@ export async function withProjectLock<T>(root: string, action: () => Promise<T>)
   }
   try {
     await handle.writeFile(JSON.stringify({pid: process.pid, startedAt: new Date().toISOString()}));
+    if (!migration) await guardMigration(root);
     return await action();
   } finally {await handle.close(); await rm(file, {force: true});}
 }

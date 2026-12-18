@@ -1,0 +1,272 @@
+import {test, type TestContext} from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {readFile, rm, symlink, stat} from 'node:fs/promises';
+import {fixture, initiative, invoke, put, ticket, tree, reader} from './helpers/bmad7.ts';
+import {snapshot} from './helpers/project.ts';
+import {readRegistry, writeRegistry} from '../src/state.ts';
+import {connectProject} from '../src/connect.ts';
+import {ticketForWrite} from '../src/bmad7-write.ts';
+import {ticketScript} from '../src/bmad7-install.ts';
+
+const dir = initiative+'/tickets/epic-1/tickets/';
+const index = dir+'tickets.toml';
+const leaf = dir+'story-2.md';
+const plan = dir+'story-item-2-plan.md';
+const change = 'openspec/changes/story-1-2/';
+const create = ['change','create','--story','1.2','--input','input.json'];
+const close = ['change','close','story-1-2'];
+
+async function setup(t: TestContext, status = '', hasLeaf = true) {
+  const f = await fixture(t);
+  await tree(f.root,[ticket('1.1','done'),ticket('1.2',status,[1],[],hasLeaf),ticket('1.3','',[2])]);
+  const project = await connectProject(f.root,{},f);
+  const input = JSON.parse(await readFile(new URL('./fixtures/change-input.json',import.meta.url),'utf8'));
+  input.story.source = index;
+  await put(f.root,'input.json',JSON.stringify(input));
+  return {...f,project,input};
+}
+
+test('write selection resolves the owning entry and protects the plan destination', async t => {
+  const {root,project} = await setup(t,'built');
+  const registry = await readRegistry(root);
+  const selected = await ticketForWrite(project,'1.2',registry);
+  assert.equal(selected.ticket.index,index);
+  assert.equal(selected.ticket.leaf,leaf);
+  assert.equal(selected.file,path.join(root,plan));
+  assert.equal(selected.ticket.plan,plan);
+  const bare = await ticketForWrite(project,'1.3',registry);
+  assert.equal(bare.ticket.leaf,null);
+  assert.equal(bare.ticket.plan,null);
+  assert.match(bare.file,/story-item-3-plan.md$/);
+  await symlink(path.join(root,index),bare.file);
+  await assert.rejects(bare.verify(),{code:'SOURCE_CHANGED'});
+  await assert.rejects(ticketForWrite(project,'1.3',registry),{code:'INVALID_TICKET_SOURCE'});
+});
+
+test('wrong index, missing ID, foreign flags and occupied change fail before writing', async t => {
+  const f = await setup(t);
+  const {root,input} = f;
+  for (const invalid of [{...input,story:{id:'1.2',source:leaf}},
+    {...input,references:[{path:leaf,requirementId:'REQ-23'}]}]) {
+    await put(root,'bad.json',JSON.stringify(invalid));
+    const before = await snapshot(root);
+    assert.match((await invoke(f,...create.slice(0,-1),'bad.json')).err,/INVALID_(INPUT|REFERENCE)/);
+    assert.deepEqual(await snapshot(root),before);
+  }
+  assert.match((await invoke(f,...create,'--story-file',leaf)).err,/INVALID_ARGUMENTS/);
+  await put(root,change+'proposal.md','foreign');
+  const before = await snapshot(root);
+  assert.match((await invoke(f,...create)).err,/CHANGE_CONFLICT/);
+  assert.deepEqual(await snapshot(root),before);
+});
+
+test('scoped create links the leaf, accepts ticket IDs and preserves edits and ownership', async t => {
+  const f = await setup(t);
+  const {root,input} = f;
+  await put(root,'planning/prd.md','- **E01-REQ-01** — Invite a team member');
+  input.references[0].requirementId = 'E01-REQ-01';
+  await put(root,'input.json',JSON.stringify(input));
+  const tickets = await snapshot(root,initiative);
+  const result = await invoke(f,...create);
+  assert.equal(result.code,0,result.err);
+  const registry = await readRegistry(root);
+  const link = registry.stories['1.2'];
+  assert.equal(link.statusKey,initiative+'#1.2');
+  assert.equal(link.source,index);
+  assert.equal(link.storyFile,leaf);
+  const proposal = await readFile(path.join(root,change,'proposal.md'),'utf8');
+  for (const ref of [index,leaf,'E01-REQ-01']) assert.ok(proposal.includes(ref));
+  await put(root,change+'proposal.md','Edited');
+  const before = await snapshot(root);
+  assert.equal((await invoke(f,...create)).code,0);
+  assert.deepEqual(await snapshot(root),before);
+  await put(root,'changed.json',JSON.stringify({...input,title:'Changed'}));
+  assert.match((await invoke(f,...create.slice(0,-1),'changed.json')).err,/STORY_ALREADY_LINKED/);
+  link.phase = 'creating';
+  await writeRegistry(root,registry);
+  await rm(path.join(root,change,'tasks.md'));
+  assert.equal((await invoke(f,...create)).code,0);
+  assert.match(await readFile(path.join(root,change,'tasks.md'),'utf8'),/\[ \]/);
+  assert.equal(await readFile(path.join(root,change,'proposal.md'),'utf8'),'Edited');
+  assert.equal(f.openspec.calls.filter(([name])=>name==='create').length,1);
+  assert.deepEqual(await snapshot(root,initiative),tickets);
+  link.phase = 'active';
+  link.statusKey = 'out/initiative-alt#1.2';
+  await writeRegistry(root,registry);
+  assert.match((await invoke(f,...create)).err,/CHANGE_CONFLICT/);
+  link.statusKey = initiative+'#1.2';
+  await writeRegistry(root,registry);
+  await put(root,change+'.mad-openspec-link.json','{}');
+  assert.match((await invoke(f,...create)).err,/CHANGE_CONFLICT/);
+});
+
+test('a concurrent index edit stops artifact generation', async t => {
+  const f = await setup(t,'',false);
+  const status = f.openspec.status;
+  f.openspec.status = async id => {
+    await put(f.root,index,'# changed');
+    return status(id);
+  };
+  assert.match((await invoke(f,...create)).err,/SOURCE_CHANGED/);
+  assert.equal((await readRegistry(f.root)).stories['1.2'].phase,'creating');
+  assert.equal((await snapshot(f.root))[change+'proposal.md'],undefined);
+});
+
+test('a newly unfinished prerequisite blocks resume without changing progress or tickets', async t => {
+  const f = await setup(t);
+  assert.equal((await invoke(f,...create)).code,0);
+  await put(f.root,change+'tasks.md','- [x] 1.1 Design\n- [ ] 1.2 Implement\n');
+  const check = ['change','check','--story','1.2','--json'];
+  assert.equal((await invoke(f,...check)).json.dependencyState,'ready');
+  await tree(f.root,[ticket('1.1','built'),ticket('1.2','',[1],[],true),ticket('1.3','',[2])]);
+  const before = await snapshot(f.root);
+  const progress = await invoke(f,'change','progress','--story','1.2');
+  assert.match(progress.out,/✓ 1.1 Design\n→ 1.2 Implement/);
+  const result = await invoke(f,...check);
+  assert.equal(result.code,1);
+  assert.equal(result.json.dependencyState,'blocked');
+  assert.equal(result.json.blockedBy[0].storyId,'1.1');
+  assert.deepEqual(await snapshot(f.root),before);
+});
+
+test('packaged guidance keeps ticket scope, approval, targeted checks and task tracking together', async () => {
+  const skill = (name:string) => readFile(new URL('../skills/mad-openspec-'+name+'/SKILL.md',import.meta.url),'utf8');
+  const prepare = await skill('prepare');
+  for (const term of ['ticket.index','ticket.leaf','ticket.plan','missing acceptance criteria','story.source']) assert.ok(prepare.includes(term));
+  const apply = await skill('apply');
+  for (const term of ['renewed approval','change check --story N.M --json','exact change ID','fresh targeted check','ticket.initiative']) assert.ok(apply.includes(term),term);
+  assert.match(await skill('guide'),/inputs.initiative/);
+  assert.match(await skill('close'),/selected plan after verifying the archive/);
+});
+
+// Simulate the pinned reader's join on each new invocation, including the read after a write.
+const liveReader = reader.replace("if action=='status':", `for r in data['tickets']:
+    p=folder/'tickets'/r['epic']/'tickets'/('story-item-'+str(r['id'])+'-plan.md')
+    if p.exists() and 'status: done' in p.read_text().replace('"',''):
+        r.update(status='done',state='done')
+if action=='status':`);
+
+async function ready(t: TestContext, status = 'built', hasLeaf = true) {
+  const f = await setup(t,status,hasLeaf);
+  await put(f.root,ticketScript,liveReader);
+  const result = await invoke(f,...create);
+  assert.equal(result.code,0,result.err);
+  await put(f.root,change+'design.md','# Design');
+  await put(f.root,change+'tasks.md','- [x] 1.1 Complete\n');
+  return f;
+}
+
+test('close keeps the plan unchanged on preflight and uncertain archive failures', async t => {
+  const f = await ready(t);
+  const {root,openspec} = f;
+  const before = await snapshot(root,initiative);
+  await put(root,change+'tasks.md','- [ ] 1.1 Pending');
+  assert.match((await invoke(f,...close)).err,/INCOMPLETE_TASKS/);
+  await put(root,change+'tasks.md','- [x] 1.1 Done');
+  const validate = openspec.validate;
+  openspec.validate = async ()=>{throw Error('strict failure');};
+  assert.match((await invoke(f,...close)).err,/strict failure/);
+  assert.equal(openspec.calls.some(([name])=>name==='archive'),false);
+  openspec.validate = validate;
+  const archive = openspec.archive;
+  openspec.archive = async id => {await archive(id);throw Error('lost receipt');};
+  for (let i=0;i<2;i++) assert.match((await invoke(f,...close)).err,/RECOVERY_REQUIRED/);
+  assert.equal(openspec.calls.filter(([name])=>name==='archive').length,1);
+  assert.deepEqual(await snapshot(root,initiative),before);
+});
+
+test('confirmed archive changes only the status scalar, unblocks a dependent and stays closed', async t => {
+  const f = await ready(t);
+  const {root,openspec} = f;
+  const raw = '\uFEFF---\r\nticket: 2\r\nstatus: "built" # keep\r\nblocked_reason: reason\r\nassignee: Ada\r\n---\r\n## Review\r\nstatus: built\r\n';
+  await put(root,plan,raw);
+  const before = await snapshot(root,initiative);
+  const check = ['change','check','--story','1.3','--json'];
+  assert.equal((await invoke(f,...check)).json.dependencyState,'blocked');
+  const archive = openspec.archive;
+  openspec.archive = async id => {
+    assert.equal((await readRegistry(root)).stories['1.2'].phase,'archiving');
+    assert.deepEqual(await snapshot(root,initiative),before);
+    return archive(id);
+  };
+  const result = await invoke(f,...close);
+  assert.equal(result.code,0,result.err);
+  assert.deepEqual(await snapshot(root,initiative),{...before,[plan]:raw.replace('"built"','"done"')});
+  const link = (await readRegistry(root)).stories['1.2'];
+  assert.equal(link.phase,'closed');
+  assert.equal(link.receipt?.tasks.completed,1);
+  assert.equal((await invoke(f,...check)).json.dependencyState,'ready');
+  await put(root,'openspec/specs/invitations/spec.md','later change');
+  const closed = await snapshot(root);
+  assert.equal((await invoke(f,...close)).code,0);
+  assert.equal((await invoke(f,...create)).code,0);
+  assert.deepEqual(await snapshot(root),closed);
+  assert.equal(openspec.calls.filter(([name])=>name==='archive').length,1);
+});
+
+test('a bare entry gets one minimal plan only after archive verification', async t => {
+  const f = await ready(t,'',false);
+  const before = await snapshot(f.root,initiative);
+  assert.equal(before[plan],undefined);
+  const result = await invoke(f,...close);
+  assert.equal(result.code,0,result.err);
+  assert.deepEqual(await snapshot(f.root,initiative),{...before,[plan]:'---\nticket: 2\nstatus: done\n---\n'});
+});
+
+test('a plan appearing during archive survives and recovery verifies evidence before resuming', async t => {
+  const f = await ready(t,'');
+  const {root,openspec} = f;
+  const archive = openspec.archive;
+  const edit = '---\nticket: 2\nstatus: done\n---\nNotes';
+  openspec.archive = async id => {
+    const receipt = await archive(id);
+    await put(root,plan,edit);
+    return receipt;
+  };
+  assert.match((await invoke(f,...close)).err,/SOURCE_CHANGED/);
+  const registry = await readRegistry(root);
+  const link = registry.stories['1.2'];
+  assert.equal(link.phase,'archived');
+  const main = 'openspec/specs/invitations/spec.md';
+  const original = await readFile(path.join(root,main),'utf8');
+  await put(root,main,'conflict');
+  assert.match((await invoke(f,...close)).err,/RECOVERY_REQUIRED/);
+  await put(root,main,original);
+  link.receipt!.tasks.completed = 0;
+  await writeRegistry(root,registry);
+  assert.match((await invoke(f,...close)).err,/INVALID_TASK_RECEIPT/);
+  link.receipt!.tasks.completed = 1;
+  await writeRegistry(root,registry);
+  const timestamp = (await stat(path.join(root,plan),{bigint:true})).mtimeNs;
+  assert.equal((await invoke(f,...close)).code,0);
+  assert.equal((await stat(path.join(root,plan),{bigint:true})).mtimeNs,timestamp);
+  assert.equal(await readFile(path.join(root,plan),'utf8'),edit);
+  assert.equal(openspec.calls.filter(([name])=>name==='archive').length,1);
+});
+
+test('retry preserves concurrent notes, then resumes after a failure between plan write and registry update', async t => {
+  const f = await ready(t);
+  const {root,openspec} = f;
+  const archive = openspec.archive;
+  const edit = '---\nticket: 2\nstatus: built\n---\nUpdated review';
+  openspec.archive = async id => {
+    const receipt = await archive(id);
+    await put(root,plan,edit);
+    return receipt;
+  };
+  assert.match((await invoke(f,...close)).err,/SOURCE_CHANGED/);
+  assert.equal(await readFile(path.join(root,plan),'utf8'),edit);
+  assert.equal((await readRegistry(root)).stories['1.2'].phase,'archived');
+  // Stale read-back simulates a failed verification after the plan write.
+  await put(root,ticketScript,reader);
+  assert.equal((await invoke(f,...close)).code,1);
+  assert.equal((await readRegistry(root)).stories['1.2'].phase,'archived');
+  assert.equal(await readFile(path.join(root,plan),'utf8'),edit.replace('built','done'));
+  const info = await stat(path.join(root,plan),{bigint:true});
+  await put(root,ticketScript,liveReader);
+  assert.equal((await invoke(f,...close)).code,0);
+  assert.equal((await stat(path.join(root,plan),{bigint:true})).mtimeNs,info.mtimeNs);
+  assert.equal((await readRegistry(root)).stories['1.2'].phase,'closed');
+  assert.equal(openspec.calls.filter(([name])=>name==='archive').length,1);
+});

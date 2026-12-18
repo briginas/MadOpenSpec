@@ -1,11 +1,12 @@
 import {asError} from './errors.ts';
-import type {Project, PreparedInput, ChangeInput, ParsedRequirement} from './types.ts';
+import type {Project, PreparedInput, ChangeInput, ParsedRequirement, TicketEvidence} from './types.ts';
 import {readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {Ajv} from 'ajv';
 import {CliError} from './errors.ts';
 import {assertWritablePath} from './project.ts';
-import {readBacklog, withoutFences} from './bmad.ts';
+import {bmad} from './bmad-adapter.ts';
+import {withoutFences} from './markdown.ts';
 
 const schema = JSON.parse(await readFile(new URL('../schemas/change-input.schema.json', import.meta.url), 'utf8'));
 const validateSchema = new Ajv({allErrors: true, strict: true, strictRequired: false}).compile<ChangeInput>(schema);
@@ -40,18 +41,20 @@ export function parseRequirements(text: string) {
   return requirements;
 }
 
-export async function validateInput(project: Project, storyId: string, value: unknown): Promise<PreparedInput> {
+export async function validateInput(project: Project, storyId: string, value: unknown, ticket?: TicketEvidence): Promise<PreparedInput> {
   if (!validateSchema(value)) fail(`JSON не соответствует schema: ${JSON.stringify(validateSchema.errors)}`);
   if (value.story.id !== storyId) fail('ID выбранной story не совпадает со входом');
   const source = await assertWritablePath(project.root, value.story.source);
-  if (source !== path.resolve(project.root, project.config.bmad.epics)) fail('Источник story не совпадает с настроенным backlog');
-  if (!(await readBacklog(source)).some(s => s.id === storyId)) fail(`Story ${storyId} отсутствует`);
+  if (source !== path.resolve(project.root, ticket?.index ?? bmad.sources(project).backlog)) fail('Источник story не совпадает с настроенным backlog');
+  if (!ticket && !(await bmad.readBacklog(source)).some(s => s.id === storyId)) fail(`Story ${storyId} отсутствует`);
   checkText(value.title, 'title'); checkText(value.why, 'why', true);
   for (const task of value.tasks ?? []) checkText(task, 'tasks');
   const changeDir = path.resolve(project.root, project.config.openspec.root, 'openspec/changes', `story-${storyId.replace('.', '-')}`);
   const href = (file: string) => path.relative(changeDir, file).split(path.sep).map(part => encodeURIComponent(part).replace(/[()]/g, c => `%${c.charCodeAt(0).toString(16)}`)).join('/');
   const referenceLinks = [];
-  for (const ref of value.references) {
+  const references = [...value.references];
+  if (ticket?.leaf && !references.some(r => r.path === ticket.leaf)) references.push({path:ticket.leaf});
+  for (const ref of references) {
     const file = await assertWritablePath(project.root, ref.path);
     let content;
     try {if (!(await stat(file)).isFile()) throw new Error('not a file'); content = withoutFences(await readFile(file, 'utf8'));}
@@ -59,11 +62,12 @@ export async function validateInput(project: Project, storyId: string, value: un
     if (ref.requirementId) {
       checkName(ref.requirementId, 'requirementId');
       const id = escaped(ref.requirementId);
-      if (!new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:\\s*[:—-]|\\s*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Требование ${ref.requirementId} отсутствует: ${ref.path}`, {path: ref.path});
+      const declared = ticket && new RegExp(`^[ \\t]*(?:[-*+] |[0-9]+[.)] |#{1,6} )?[*\`]*${id}[*\`]*[ \\t]*(?:[:—–]|--|-[ \\t])`, 'm').test(content);
+      if (!declared && !new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:\\s*[:—-]|\\s*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Требование ${ref.requirementId} отсутствует: ${ref.path}`, {path: ref.path});
     }
     referenceLinks.push(href(file));
   }
-  const prepared: PreparedInput = {...structuredClone(value), sourceLink: '', referenceLinks: []};
+  const prepared: PreparedInput = {...structuredClone(value), references, sourceLink: '', referenceLinks: []};
   const capabilityNames = new Set();
   for (const cap of prepared.capabilities) {
     if (capabilityNames.has(cap.path)) fail(`Повтор capability: ${cap.path}`);

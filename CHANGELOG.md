@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] · 2026-12-18
+
+- New projects use BMAD 7.2.1 with the planning profile. Setup requires Git, uv and Python 3.11 or later with PyYAML. Use `--bmad-version 6.12.4` to start a BMAD 6 project.
+- Connect a local BMAD 7 initiative with `mad-openspec connect --initiative <path>`. MadOpenSpec reads ticket dependencies, checks readiness and marks the story plan done when its OpenSpec change closes.
+- Existing BMAD 6 projects keep their version during updates. To move to BMAD 7, preview the migration with `mad-openspec migrate --begin --dry-run` and follow the [migration guide](https://github.com/briginas/MadOpenSpec/blob/v0.5.0/docs/usage.md#migrate-a-connected-bmad-6-project) to preserve story links, archives and completion records.
+
 ## [0.4.0] · 2026-11-26
 
 - Upgrade to OpenSpec 2.1.1 and Node.js 22.20.0 or later. Run `mad-openspec update` to migrate project skills and existing connections.
@@ -22,6 +28,7 @@
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.5.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.0
 [0.4.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.4.0
 [0.3.10]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.3.10
 [0.3.9]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.3.9

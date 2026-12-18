@@ -1,8 +1,8 @@
 import {asError} from './errors.ts';
-import type {Project, OpenSpec, StatusReport, StatusRow, StoryLink} from './types.ts';
+import type {Project, OpenSpec, StatusReport, StatusRow, Registry, StoryLink} from './types.ts';
 import path from 'node:path';
 import {readdir} from 'node:fs/promises';
-import {findStatusKey, prepareStoryCompletion} from './bmad.ts';
+import {bmad} from './bmad-adapter.ts';
 import {readDependencyContext} from './dependencies.ts';
 import {problem, CliError} from './errors.ts';
 import {assertWritablePath} from './project.ts';
@@ -10,25 +10,29 @@ import {changeDirectory, verifyMarker} from './create.ts';
 import {verifyReceipt} from './close.ts';
 import {emptyStatus, summarizeStatus, workflowState} from './status-summary.ts';
 
-export async function collectStatus(project: Project, openspec: OpenSpec) {
+export async function collectStatus(project: Project, openspec: OpenSpec, disconnected = false, migrationRegistry?: Registry) {
   const report: StatusReport = emptyStatus();
-  const context = await readDependencyContext(project, {allowEmptyBacklog: true});
+  const context = await readDependencyContext(project, {allowEmptyBacklog: true, disconnected, migrationRegistry});
   const {backlog, registry, statuses} = context;
-  report.inputs = {connection: {state: 'present', path: '.mad-openspec/config.json'}, ...context.sources};
+  report.inputs = {connection: {state: disconnected ? 'missing' : 'present', path: '.mad-openspec/config.json'}, ...context.sources};
   report.issues.push(...context.extraction.issues, ...context.issues);
   const byId = new Map(backlog.map(story => [story.id, story]));
   for (const id of Object.keys(registry?.stories ?? {})) if (!byId.has(id)) byId.set(id, {id, title: null, missing: true});
   for (const story of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id, 'en', {numeric: true}))) {
-    const link = registry?.stories[story.id];
+    const conflict = context.linkIssues.get(story.id);
+    const link = conflict ? undefined : registry?.stories[story.id];
     const dependencies = await context.check(story.id);
-    const row: StatusRow = {storyId: story.id, epicId: story.id.split('.')[0], workflowState: 'unknown', title: story.title, bmadStatus: null, changeId: link?.changeId ?? null, archivePath: link?.archivePath ?? null, phase: link?.phase ?? null, tasks: null, dependencyState: dependencies.dependencyState, dependsOn: dependencies.dependsOn, blockedBy: dependencies.blockedBy, issues: []};
+    const row: StatusRow = {storyId: story.id, epicId: context.epicId(story.id), workflowState: 'unknown', title: story.title, bmadStatus: null, changeId: link?.changeId ?? null, archivePath: link?.archivePath ?? null, phase: link?.phase ?? null, tasks: null, dependencyState: dependencies.dependencyState, dependsOn: dependencies.dependsOn, blockedBy: dependencies.blockedBy, issues: []};
+    if (story.ticket) row.ticket = story.ticket;
+    if (dependencies.epicGates) row.epicGates = dependencies.epicGates;
+    if (conflict) row.issues.push(conflict);
     if (story.missing) row.issues.push({code: 'MISSING_STORY', message: 'Связанная story отсутствует в backlog'});
     if (statuses) {
       try {
-        const key = findStatusKey(statuses, story.id);
-        row.bmadStatus = statuses[key];
-        if (!['backlog', 'ready-for-dev', 'in-progress', 'review', 'done'].includes(row.bmadStatus!)) row.issues.push({code: 'UNKNOWN_BMAD_STATUS', message: `Неизвестный BMAD-статус: ${row.bmadStatus}`});
-        if (link && (key !== link.statusKey || link.source !== project.config.bmad.epics)) row.issues.push({code: 'CHANGE_CONFLICT', message: 'Источник или ключ статуса связи изменён'});
+        const {key, status} = statuses.story(story.id);
+        row.bmadStatus = status;
+        if (context.statusKind(row.bmadStatus) === 'unknown') row.issues.push({code: 'UNKNOWN_BMAD_STATUS', message: `Неизвестный BMAD-статус: ${row.bmadStatus}`});
+        if (link && (key !== link.statusKey || link.source !== (story.ticket?.index ?? context.sources.backlog.path))) row.issues.push({code: 'CHANGE_CONFLICT', message: 'Источник или ключ статуса связи изменён'});
       } catch (caught) {const error = asError(caught);row.issues.push(problem(error));}
     }
     if (link) {
@@ -38,7 +42,7 @@ export async function collectStatus(project: Project, openspec: OpenSpec) {
           const tasks = link.receipt?.tasks;
           if (!tasks || !(['total', 'completed', 'remaining'] as const).every(k => Number.isInteger(tasks[k]) && tasks[k] >= 0) || tasks.total < 1 || tasks.completed !== tasks.total || tasks.remaining !== 0) throw new CliError('INVALID_TASK_RECEIPT', 'Нет подтверждённых счётчиков задач в receipt');
           row.tasks = tasks;
-          if (link.phase === 'closed' && (await prepareStoryCompletion(project, link)).length) row.issues.push({code: 'INCONSISTENT_COMPLETION', message: 'Закрытый change не согласован со статусом BMAD'});
+          if (link.phase === 'closed' && (story.ticket ? row.bmadStatus !== 'done' : await bmad.completionPending(project, link))) row.issues.push({code: 'INCONSISTENT_COMPLETION', message: 'Закрытый change не согласован со статусом BMAD'});
         } else {
           const directory = await assertWritablePath(project.root, changeDirectory(project, link.changeId));
           await verifyMarker(project, story.id, link, directory);
@@ -59,10 +63,12 @@ export async function collectStatus(project: Project, openspec: OpenSpec) {
       if (pending) row.issues.push({code: pending[0], message: pending[1]});
       if (link.phase === 'active' && row.bmadStatus === 'done') row.issues.push({code: 'INCONSISTENT_COMPLETION', message: 'BMAD сообщает done, но связанный change ещё открыт'});
     }
-    row.workflowState = workflowState(row, registry !== null && context.sources.backlog.state === 'present');
-    row.issues.push(...dependencies.issues);
+    row.workflowState = workflowState(row, registry !== null && context.sources.backlog.state === 'present', context.statusKind);
+    if (story.ticket && row.issues.length && row.dependencyState === 'ready') row.dependencyState = 'unknown';
+    row.issues.push(...dependencies.issues.filter(issue => !conflict || issue.code !== conflict.code || issue.storyId !== story.id));
     report.stories.push(row);
   }
+  if (disconnected) return finish();
   const changes = path.resolve(project.root, project.config.openspec.root, 'openspec/changes');
   for (const [directory, archived] of [[changes, false], [path.join(changes, 'archive'), true]] as const) {
     try {
@@ -81,13 +87,17 @@ export async function collectStatus(project: Project, openspec: OpenSpec) {
       }
     } catch (caught) {const error = asError(caught);if (error.code !== 'ENOENT') report.issues.push(problem(error));}
   }
-  const changed = await context.verifyUnchanged();
-  report.issues.push(...changed);
-  if (changed.length) for (const row of report.stories) {
-    row.workflowState = 'unknown';
-    if (row.dependencyState !== 'invalid') row.dependencyState = 'unknown';
-    row.issues.push(...changed);
+  return finish();
+
+  async function finish() {
+    const changed = await context.verifyUnchanged();
+    report.issues.push(...changed);
+    if (changed.length) for (const row of report.stories) {
+      row.workflowState = 'unknown';
+      if (row.dependencyState !== 'invalid') row.dependencyState = 'unknown';
+      row.issues.push(...changed);
+    }
+    for (const source of [report.inputs.backlog, report.inputs.sprintStatus]) if (changed.some(i => i.path === source.path)) source.state = 'unknown';
+    return summarizeStatus(report, context.epics, statuses);
   }
-  for (const source of [report.inputs.backlog, report.inputs.sprintStatus]) if (changed.some(i => i.path === source.path)) source.state = 'unknown';
-  return summarizeStatus(report, context.epics, statuses);
 }
