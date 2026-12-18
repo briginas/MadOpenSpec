@@ -1,7 +1,7 @@
 ---
 type: migration
 title: MadOpenSpec migration from BMAD 6.12.4 to 7.2.1
-status: draft
+status: done
 created: '2026-12-18'
 ---
 
@@ -77,3 +77,36 @@ The pre-upgrade project and CLI archives passed SHA-256 verification. The extrac
 ## Approval
 
 The maintainer approved the single-repository plan, document moves, completion criteria and local commits on 2026-12-18. No additional sources were requested.
+
+## Working repository verification
+
+The installed MadOpenSpec 0.5.0 CLI completed the explicit begin and finish sequence. Both previews matched the rehearsal. The connection now selects `_bmad-output/initiative-madopenspec` with BMAD 7.2.1 planning and OpenSpec 2.1.1.
+
+| BMAD checklist | Verified result |
+| --- | --- |
+| 1. Source inventory | All six source files accounted for. The two tracking files and both memory logs match the originals byte for byte. |
+| 2. Document structure | Both dated folders retain their original names and contain matching main files. Empty archive and backlog folders contain placeholders. |
+| 3. Versions | One PRD and one architecture version retained. The document bodies match after accounting for link destinations. |
+| 4. Ticket status | The native ticket reader returned success for one repo initiative, one completed epic and six done stories. The loose backlog is empty. |
+| 5. Plan joins | All six lookups resolved to the expected plan by ID. There are no separate epic story files. |
+| 6. Status and history | One refactor and five feature plans retain done status. Stories 1.1–1.6 have no recorded baseline revision. The optional retrospective has no report. |
+| 7. Requirements | All 13 requirement IDs have entry coverage. The six release requirements map to stories 1.1–1.6. Each entry retains its original acceptance criteria. |
+| 8. Pre-release specs | The BMAD fold check found no folders to convert and no problems. No unresolved capability IDs remain. |
+| 9. Live paths | All 81 local references checked in live documents and plans resolve. Historical paths remain in archived material. |
+| 10. Active initiative | The personal override selects `initiative-madopenspec`. The output folder resolves to the repository store. |
+| 11. Module settings | No other module paths required remapping. The PM and PO both reference the updated planning instructions. |
+| 12. Repository | One Git repository tracks the store. A clean checkout preserved installed assets and reproduced the setup and status reports. |
+| 13. Backup | Compared the original BMAD installation and output with the ignored backup. No backup, private configuration, environment or migration journal entered Git. |
+| 14. Decisions and results | Scope, approval, moves, external references, missing history and checks are recorded here. |
+
+### MadOpenSpec and OpenSpec
+
+The table above matched the installed CLI reports before the upgrade, after the CLI update on BMAD 6 and after migration. All six changes retained their original IDs, input hashes, archive paths and full closure receipts. All 51 archived file hashes matched, including six link markers. The entire OpenSpec tree was unchanged. All eight main specs passed strict validation.
+
+Dependency extraction and all six story checks preserved the five direct dependencies, ready decisions and empty blocker lists. BMAD 7 also reports empty epic gates. All 55 tasks remain complete. Progress queries returned the expected `CHANGE_NOT_ACTIVE` for each already closed change. Setup preview reported ready with all steps skipped. Update preview listed no changes.
+
+### Local environment
+
+The host Python lacks PyYAML. The local virtual environment uses Python 3.11.15 and PyYAML 6.0.5. Run `uv run mad-openspec status` in this checkout. A fresh checkout can use `uv run --with PyYAML mad-openspec status` with Python 3.11 or later. Both paths use the installed CLI.
+
+The release diff reports a final blank line in each of `.agents/skills/bmad-agent-po/customize.toml` and `.agents/skills/bmad/references/initiative.md`. These files retain their upstream bytes for the installer digest check. All changes outside the supplied BMAD skills passed the whitespace check.
