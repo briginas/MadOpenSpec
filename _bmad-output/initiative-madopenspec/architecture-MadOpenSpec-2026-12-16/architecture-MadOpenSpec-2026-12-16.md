@@ -5,10 +5,10 @@ type: architecture-spine
 purpose: build-substrate
 altitude: initiative
 paradigm: Modular monolith
-scope: Local CLI, agent skills and release package for MadOpenSpec 0.4.0
+scope: Local CLI, agent skills and release package through MadOpenSpec 0.6.0
 status: final
 created: '2026-12-16'
-updated: '2026-12-16'
+updated: '2026-12-19'
 binds: [cli-distribution, toolchain-setup, project-integration, agent-workflow, workflow-status, story-dependencies, story-change-preparation, change-completion]
 sources:
   - package.json
@@ -48,6 +48,8 @@ flowchart TD
 ```
 
 ## Invariants and rules
+
+AD-1 through AD-7 describe the original 0.4.0 design. For epic 2, apply the [0.6.0 decisions](#support-boundary-for-060) below wherever the source format or supported versions differ.
 
 ### AD-1: Separate human approval from machine checks [ADOPTED]
 
@@ -114,6 +116,22 @@ flowchart TD
 
 BMAD skills use `uv`. The [usage guide](../../../docs/usage.md) also documents connection with explicit paths.
 
-## Deferred to the 0.5.0 stories
+## Historical transition to 0.5.0
 
-The [epic](../archive-v6/epics.md) sets the order for introducing BMAD 7.2.1. Story 1.1 isolates BMAD 6 reads and completion writes while preserving the observable contracts above. Stories 1.2 and 1.3 must settle ticket identity, source evidence and plan updates before supporting a second format. Stories 1.4–1.6 cover installation, explicit migration and fresh-project defaults. The current registry shape and sprint keys describe BMAD 6 only. External trackers and cross-repository writes remain outside scope.
+The [first epic](../archive-v6/epics.md) isolated BMAD 6 and introduced the local BMAD 7.2.1 ticket store. Schema 3 binds a connection to one initiative. The registry still uses schema 1. Its status key identifies a scoped ticket for BMAD 7, while migrated entries also keep their original BMAD 6 identity. Version 0.5.1 can still coordinate the switch between these stores.
+
+## Support boundary for 0.6.0
+
+The [BMAD 7 only epic](../tickets/epic-bmad-7-only/epic-bmad-7-only.md) narrows the toolchain. The [implementation notes](../tickets/epic-bmad-7-only/architecture.md) map each decision to its affected contracts and verification cases.
+
+### AD-8 — Separate migration from evidence verification
+
+Retire the conversion command and its journal writer. Keep read-only detection of incomplete migrations, the write lock and snapshot checks. A finished migration leaves a supported schema 3 connection. Verify the original marker and receipt alongside current ticket ownership. This extends AD-2, AD-3 and AD-5.
+
+### AD-9 — Use one ticket source
+
+Replace the document paths in AD-3, AD-4 and AD-6 with initiative-scoped tickets, structured prerequisites and plan completion. Preserve AD-1, the registry phases and archive recovery. Keep source parsing separate from readiness policy without a second adapter.
+
+### AD-10 — Verify the shipped BMAD 7 package
+
+Apply AD-7 with a single pinned BMAD 7.2.1 dependency, local OpenSpec 2.1.1 and Python 3.11+ with PyYAML. Test the installed tarball from setup to closure. Keep migration instructions tied to the 0.5.1 tag.

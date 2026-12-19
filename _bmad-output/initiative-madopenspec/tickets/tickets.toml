@@ -3,3 +3,11 @@ id = 1
 slug = "epic-bmad-7-support"
 title = "BMAD 7 Support"
 covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"]
+
+[[epic]]
+id = 2
+slug = "epic-bmad-7-only"
+title = "BMAD 7 only"
+description = "Maintainers can upgrade verified BMAD 7 projects and direct BMAD 6 users to the last migration toolchain."
+covers = ["R14", "R15", "R16", "R17", "R18", "R19", "R20"]
+after = []

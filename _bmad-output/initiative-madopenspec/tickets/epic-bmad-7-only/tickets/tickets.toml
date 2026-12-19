@@ -1,0 +1,44 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Upgrade projects without losing migration evidence"
+description = "A maintainer can recover or migrate with the appropriate 0.5.x CLI and safely update a BMAD 7 project. The upgraded links remain verifiable throughout the ticket workflow."
+verify = "Compare refused and pending projects byte for byte, then verify active and closed links after both supported upgrades."
+covers = ["R14", "R15", "R16", "R20"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/architecture.md"]
+references = ["architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-8", "verification — _bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/architecture.md, Upgrade and recovery"]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Complete stories through BMAD 7 tickets only"
+description = "Developers can connect, inspect and close local tickets using the ownership checks retained by 2.1. The same journey runs in the packaged installation check."
+verify = "Follow a blocked ticket through release of its prerequisite, preparation and verified closure, then retry after interruption."
+covers = ["R16", "R17"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/architecture.md"]
+references = ["architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-9", "verification — _bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/architecture.md, Ticket workflow"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Install and verify the BMAD 7 package"
+description = "A maintainer can install the tested package without BMAD 6 and repeat the ticket journey from 2.2. The packaged guide preserves the migration route from 2.1."
+verify = "Install a clean tarball, inspect its dependency tree, compare setup previews with both profiles and complete a ticket."
+covers = ["R14", "R18", "R19", "R20"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/architecture.md"]
+references = ["architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-10", "verification — _bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/architecture.md, Package and release"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true

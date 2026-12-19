@@ -4,9 +4,9 @@ title: MadOpenSpec product requirements
 project: MadOpenSpec
 status: final
 created: '2026-12-16'
-updated: '2026-12-16'
-baseline: '0.4.0'
-targetRelease: '0.5.0'
+updated: '2026-12-19'
+baseline: '0.5.1'
+targetRelease: '0.6.0'
 inputDocuments:
   - README.md
   - docs/usage.md
@@ -62,11 +62,38 @@ The linked OpenSpec requirements and scenarios define the detailed behavior. The
 
 A successful handoff lets a second developer find the archive from the story and verify completion even after later changes update the same main specification. A completed task list alone leaves the story open.
 
-## Planned direction for 0.5.0
+## Delivered in 0.5.x
 
-The [BMAD 7 support epic](../archive-v6/epics.md) owns FR1–FR6 and their acceptance criteria. The planned release extends the same workflow to local BMAD 7.2.1 tickets. Existing BMAD 6 projects retain their workflow until a maintainer explicitly migrates. New projects would default to the BMAD 7 planning profile after the packaged CLI passes checks with both BMAD 6 and BMAD 7.
+### Planned direction for 0.5.0
 
-The migration rehearsal compares all six story links, archives, receipts, statuses and dependency decisions on a copy of this repository. External trackers and writes across repositories remain outside this release.
+The [first epic](../archive-v6/epics.md) added repository tickets, explicit migration and BMAD 7.2.1 as the default. The migrated repository retains the six original story links.
+
+### Current baseline
+
+Version 0.5.1 still supports BMAD 6.12.4. It defaults both languages to English for new installations and preserves existing settings.
+
+## BMAD 7 only in 0.6.0
+
+Maintainers will support one installed toolchain and one ticket workflow. The [second epic](../tickets/epic-bmad-7-only/epic-bmad-7-only.md) retires the BMAD 6 adapter, installer, document flags, migration command and positive release tests. The BMAD 6 promises in FR-102 and epic 1 apply through 0.5.x. FR-103 through FR-107 and NFR-1 through NFR-3 still govern the BMAD 7 workflow.
+
+- R14: IF a project uses BMAD 6, THEN MadOpenSpec shall refuse project operations with migration guidance for MadOpenSpec 0.5.1.
+- R15: IF a BMAD migration remains pending, THEN MadOpenSpec shall block writes and positive readiness decisions until recovery with the originating CLI.
+- R16: WHEN upgrading a BMAD 7 project from 0.5.0 or 0.5.1, MadOpenSpec shall preserve verifiable ownership of active and closed changes.
+- R17: MadOpenSpec shall use local BMAD 7.2.1 tickets exclusively for connection, inspection, readiness, change creation and completion.
+- R18: MadOpenSpec shall install only BMAD 7.2.1 with the selected Codex profile and language settings.
+- R19: The release pipeline shall verify the packaged BMAD 7 workflow without installing or exercising BMAD 6.
+- R20: The usage guide shall direct BMAD 6 maintainers through MadOpenSpec 0.5.1 before upgrading to 0.6.0.
+
+### Upgrade paths
+
+| Starting point | Maintainer action | Proof before proceeding |
+| --- | --- | --- |
+| New repository | Preview setup and install BMAD 7, then connect a local initiative separately. | Setup reports the selected profile and languages. Connection names the intended initiative. |
+| Native or migrated BMAD 7 on 0.5.x | Preview and run the 0.6.0 update. | Existing settings, story identities, blockers, active edits and closed archives survive. |
+| Connected BMAD 6 without a pending operation | Back up the project. Use 0.5.1 for the [migration procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). | Verify the BMAD 7 connection and story evidence with 0.5.1 before installing 0.6.0. |
+| Incomplete migration | Keep the backup and journal. Resume or restore and abort with the CLI that began the migration. | The journal is cleared by that CLI. After abort the project still uses BMAD 6. |
+
+The release succeeds when a clean installation completes a ticket, an upgraded project retains its history and rejected operations leave legacy projects untouched. No release step converts user documents.
 
 ## Keeping the plan current
 

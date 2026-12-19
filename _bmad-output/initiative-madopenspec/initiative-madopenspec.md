@@ -3,8 +3,8 @@ type: initiative
 title: MadOpenSpec
 sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md"]
 companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md"]
-status: done
-risk: low
+status: in-progress
+risk: high
 ---
 
 # MadOpenSpec
@@ -18,6 +18,8 @@ MadOpenSpec links each selected BMAD story to one OpenSpec change. BMAD records 
 Developers can see which work can start and maintainers can verify which changes reached the accepted specifications.
 
 ## Requirements
+
+R1–R13 record the delivered scope through 0.5.x. R14–R20 define 0.6.0 and supersede the earlier BMAD 6 commitments.
 
 - R1 (FR-101): A maintainer can install the published CLI, preview setup, and reuse compatible tools and local settings. Conflicts stop installation before it changes the project.
 - R2 (FR-102): A maintainer can connect an existing BMAD 6.12.4 backlog to a local OpenSpec 2.1.1 project using the `spec-driven` schema. Setup and connection are separate actions. Connecting preserves the planning documents and existing specifications.
@@ -33,6 +35,14 @@ Developers can see which work can start and maintainers can verify which changes
 - R12 (FR5): Coordinate the BMAD 6 to 7 migration with MadOpenSpec's registry, source paths and closure evidence.
 - R13 (FR6): Switch fresh installations to the BMAD 7 planning profile and document supported versions, selection, migration and recovery.
 
+- R14: IF a project uses BMAD 6, THEN MadOpenSpec shall refuse project operations with migration guidance for MadOpenSpec 0.5.1.
+- R15: IF a BMAD migration remains pending, THEN MadOpenSpec shall block writes and positive readiness decisions until recovery with the originating CLI.
+- R16: WHEN upgrading a BMAD 7 project from 0.5.0 or 0.5.1, MadOpenSpec shall preserve verifiable ownership of active and closed changes.
+- R17: MadOpenSpec shall use local BMAD 7.2.1 tickets exclusively for connection, inspection, readiness, change creation and completion.
+- R18: MadOpenSpec shall install only BMAD 7.2.1 with the selected Codex profile and language settings.
+- R19: The release pipeline shall verify the packaged BMAD 7 workflow without installing or exercising BMAD 6.
+- R20: The usage guide shall direct BMAD 6 maintainers through MadOpenSpec 0.5.1 before upgrading to 0.6.0.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -44,6 +54,8 @@ Developers can see which work can start and maintainers can verify which changes
 - Developers can identify prerequisites and start an approved change only after a successful check.
 - Maintainers can recover interrupted operations without applying accepted changes twice.
 - A second developer can trace each closed story to its archive even after later changes to the same specification.
+- The packaged CLI completes a BMAD 7 ticket and preserves migrated history on upgrade.
+- A rejected BMAD 6 operation leaves the project intact and identifies the migration version.
 
 ## Boundaries
 
@@ -51,6 +63,10 @@ The release supports repository-backed tickets within the project root. External
 
 ## References
 
-- prd — _bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md, Accepted requirements in 0.4.0 and Planned direction for 0.5.0
-- architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, Invariants and rules
+- prd — _bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md, BMAD 7 only in 0.6.0
+- architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, Support boundary for 0.6.0
 - backlog — _bmad-output/initiative-madopenspec/archive-v6/epics.md, Requirements and coverage
+
+## Notes
+
+- Decision: 2026-12-19 — Reopen the initiative for epic 2. Epic 1 and its archived BMAD 6 input remain historical evidence. The archive is excluded from new planning.
