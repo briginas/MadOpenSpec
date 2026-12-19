@@ -203,7 +203,19 @@ export interface Installers {
   bmad(root: string, settings: Omit<SetupSettings, 'openspecRoot'>): Promise<void>;
   openspec(root: string): Promise<void>;
 }
-export interface SetupStep {id: string; installer?: string; modules?: Record<string, string>; profile?: BmadProfile; removeSkills?: string[]; expected: string; actual: string | null; action: string; result: string}
+export interface SetupStep {
+  id: string;
+  installer?: string;
+  modules?: Record<string, string>;
+  profile?: BmadProfile;
+  communicationLanguage?: string;
+  documentOutputLanguage?: string;
+  removeSkills?: string[];
+  expected: string;
+  actual: string | null;
+  action: string;
+  result: string;
+}
 export interface SetupReport {schemaVersion: number; dryRun: boolean; steps: SetupStep[]; toolchain: string; issues: Issue[]; nextSteps: string[]}
 export interface BmadConfig {
   core?: Record<string, unknown>;

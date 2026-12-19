@@ -21,7 +21,8 @@ for (const profile of ['planning','full'] as const) {
     const root = await realpath(await mkdtemp(path.join(os.tmpdir(),'mad setup7 проба ')));
     t.after(()=>rm(root,{recursive:true,force:true}));
     const file = (name:string)=>path.join(root,name);
-    const options = {bmadVersion:'7.2.1',bmadProfile:profile,documentOutputLanguage:'English'} as const;
+    const options = {bmadVersion:'7.2.1',bmadProfile:profile,
+      ...(profile === 'full' ? {communicationLanguage:'Russian'} : {})} as const;
     await mkdir(file('.agents/skills/extra'),{recursive:true});
     await writeFile(file('.agents/skills/extra/SKILL.md'),'independent');
     await mkdir(file('_bmad-output/initiative-old'),{recursive:true});
@@ -44,7 +45,8 @@ for (const profile of ['planning','full'] as const) {
     assert.equal('.agents/skills/bmad-build/SKILL.md' in installed,profile === 'full');
     assert.equal('.mad-openspec/config.json' in installed,false);
     assert.equal('.mad-openspec/registry.json' in installed,false);
-    assert.match(installed['.mad-openspec/bmad-planning.md'],/Russian.*English/);
+    assert.match(installed['.mad-openspec/bmad-planning.md'],profile === 'full'
+      ? /in "Russian".*tickets in "English"/ : /in "English".*tickets in "English"/);
     const pm = file('_bmad/custom/bmad-agent-pm.toml');
     const po = file('_bmad/custom/bmad-agent-po.toml');
     const rules = file('_bmad/custom/rules.toml');

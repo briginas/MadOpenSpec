@@ -33,11 +33,13 @@ npm install -g mad-openspec
 mad-openspec --version
 
 cd /absolute/path/to/target-project
-mad-openspec setup --dry-run --document-output-language English
-mad-openspec setup --document-output-language English
+mad-openspec setup --dry-run
+mad-openspec setup
 ```
 
-The example selects English documents and Russian conversations. To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. To start a new BMAD 6 project, add `--bmad-version 6.12.4` instead. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
+BMAD uses English for conversations and documents by default. To chat in Russian and keep documents in English, add `--communication-language Russian` to both commands. Set the document language separately with `--document-output-language <language>`. The preview shows both choices.
+
+To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. To start a new BMAD 6 project, add `--bmad-version 6.12.4` instead. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
 
 Existing projects keep their version. [Updating MadOpenSpec](docs/usage.md#update-madopenspec-in-an-existing-project) and [migrating a BMAD 6 backlog](docs/usage.md#migrate-a-connected-bmad-6-project) are separate operations.
 

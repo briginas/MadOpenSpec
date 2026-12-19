@@ -44,6 +44,8 @@ const help = `mad-openspec ${version}
 
 BMAD v6.12.4 и локальные инициативы BMAD 7.2.1 (repo); OpenSpec 2.1.1; локальная spec-driven schema.
 Setup по умолчанию устанавливает BMAD 7.2.1 (planning) в новом проекте.
+По умолчанию BMAD общается и пишет документы на английском (English).
+При первой установке задайте язык общения через --communication-language, а язык документов через --document-output-language.
 Для новой установки BMAD 6 укажите --bmad-version 6.12.4. Повторный setup сохраняет версию.
 Connect подключает готовый backlog.
 Migrate — проверка связей до и после переноса документов средствами BMAD.

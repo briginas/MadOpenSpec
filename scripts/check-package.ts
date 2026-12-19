@@ -53,6 +53,8 @@ async function setup(root: string, selected: string, flags: string[]) {
     assert.equal(bmad.id,'bmad');
     assert.equal(bmad.expected,selected);
     assert.equal(bmad.profile,'planning');
+    assert.equal(bmad.communicationLanguage,'English');
+    assert.equal(bmad.documentOutputLanguage,'English');
     assert.equal(bmad.action,report === repeat ? 'skip' : 'install');
     if (selected === '7.2.1') {
       assert.equal(bmad.installer,'bmad-method@7.2.1');

@@ -13,11 +13,20 @@ On a fresh project, `mad-openspec setup` installs [BMAD 7.2.1 planning](#install
 | BMAD version | `--bmad-version 6.12.4\|7.2.1` | `7.2.1` |
 | BMAD skill profile | `--bmad-profile planning\|full` | `planning` |
 | BMAD user name | `--user-name <name>` | `Developer` |
-| BMAD conversation language | `--communication-language <language>` | `Russian` |
-| BMAD document language | `--document-output-language <language>` | `Russian` |
+| BMAD conversation language | `--communication-language <language>` | `English` |
+| BMAD document language | `--document-output-language <language>` | `English` |
 | OpenSpec location | `--openspec-root <directory>` | Project root (the parent of `openspec/`) |
 
-To verify the selection, run `mad-openspec setup --dry-run --json` and find the entry with `id` equal to `bmad` in `steps`. Check `expected` and `profile`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`. A conflicting version request stops before installation.
+Choose either or both languages on the first setup. For example, to chat in Russian and keep documents in English, run the following commands in a new project.
+
+```sh
+mad-openspec setup --dry-run --communication-language Russian
+mad-openspec setup --communication-language Russian
+```
+
+For Russian documents as well, add `--document-output-language Russian` to both commands. To change only the document language in a new project, use just `--document-output-language <language>`. Repeat setup reuses saved preferences. A conflicting flag stops setup before installation.
+
+To verify the selection, run `mad-openspec setup --dry-run --json` with the same flags and find the entry with `id` equal to `bmad` in `steps`. Check `expected`, `profile`, `communicationLanguage` and `documentOutputLanguage`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`.
 
 Setup preserves compatible versions even before connection. To switch a connected backlog, follow the [explicit migration procedure](#migrate-a-connected-bmad-6-project). After an interruption, [retry finish](#retry-an-interrupted-finish) with the same inputs or [restore BMAD 6 before aborting](#restore-bmad-6-and-abort).
 
@@ -30,8 +39,8 @@ Add `--json` to setup or its preview for `steps`, `issues`, `nextSteps`, and the
 Use Node.js 22.20.0 or later, Git, uv and Python 3.11+ with PyYAML available to `python3 -I`. Check the interpreter with `python3 -I -B -c "import tomllib, yaml"`. Activate an environment with PyYAML if the import fails. Preview checks local prerequisites without downloading modules or creating a project lock. The installation needs network access to fetch the tagged modules. BMAD workflows run their own script dependencies through uv.
 
 ```sh
-mad-openspec setup --document-output-language English --dry-run --json
-mad-openspec setup --document-output-language English --json
+mad-openspec setup --dry-run --json
+mad-openspec setup --json
 mad-openspec setup --dry-run --json
 ```
 
@@ -59,7 +68,7 @@ Use `mad-openspec setup --bmad-version 6.12.4 --bmad-profile full` on a fresh pr
 
 For BMAD 7, setup and update attach `.mad-openspec/bmad-planning.md` to `agent.persistent_facts` for `$bmad-agent-pm` and `$bmad-agent-po`. The PM compares requirements with the main specs before drafting or revising a PRD and passes the comparison and language preferences to bmad-facilitate. The PO checks the same baseline before splitting, revising or replanning tickets. Both report discrepancies during validation without editing the source. The agents use the saved OpenSpec root even before connection.
 
-Use `--communication-language Russian --document-output-language English` for Russian conversation and English planning documents. The settings are independent. BMAD 7 receives them as project planning instructions because its installer no longer accepts the BMAD 6 language flags.
+BMAD 7 receives the [selected languages](#installation-and-setup) through project planning instructions because its installer no longer accepts the BMAD 6 language flags.
 
 For BMAD 6, setup and update connect a shared planning rule to four BMAD skills through `workflow.persistent_facts` in their project customizations under `_bmad/custom/`. Use the skills as usual. Once the scope is known, they read the affected specifications under `openspec/specs/` and identify accepted behavior, remaining work and constraints to preserve. With no relevant specifications, planning continues as usual.
 
@@ -259,7 +268,7 @@ mad-openspec status
 
 Use Node.js 22.20.0 or later for the upgrade from OpenSpec 1.16.0. After updating a connected project, run `mad-openspec status` to continue its active stories.
 
-Update refreshes the managed skills and BMAD planning guidance, records the tool versions in the setup receipt when present, and updates the pins in a connected project. It works before backlog connection and can adopt an unversioned connection or migrate versions 0.3.3 through 0.3.10 and 0.4.0. For other versions, use the CLI identified by the diagnostic. Add `--json` to see affected files. If a managed file was edited locally, save your edits and restore its released contents before retrying.
+Update refreshes the managed skills and BMAD planning guidance, records the tool versions in the setup receipt when present, and updates the pins in a connected project. It works before backlog connection and can adopt an unversioned connection or migrate versions 0.3.3 through 0.3.10, 0.4.0 and 0.5.0. For other versions, use the CLI identified by the diagnostic. Add `--json` to see affected files. If a managed file was edited locally, save your edits and restore its released contents before retrying.
 
 ## Installing Codex skills
 

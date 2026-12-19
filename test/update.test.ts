@@ -50,24 +50,29 @@ test('adopt a legacy connection, preview, repeat, then dispatch with the new pin
   assert.deepEqual(await modifiedTimes(), times);
 });
 
-test('update from 0.4.0 keeps the connected BMAD 6 backlog and upgrades both version pins', async t => {
-  const {root, project} = await configuredFixture(t);
-  const config = path.join(root, '.mad-openspec/config.json');
-  const receipt = path.join(root, '.mad-openspec/setup-state.json');
-  await writeFile(config, JSON.stringify({...project.config, madOpenSpecVersion: '0.4.0'}));
-  const step = {id: 'mad-openspec-skills', actual: '0.4.0', expected: '0.4.0', result: 'completed'};
-  await writeFile(receipt, JSON.stringify({schemaVersion: 1, settings: {bmadProfile: 'planning'}, steps: [step]}));
+for (const version of ['0.4.0', '0.5.0']) {
+  test(`update from ${version} keeps the connected BMAD 6 backlog and languages and upgrades both version pins`, async t => {
+    const {root, project} = await configuredFixture(t);
+    const config = path.join(root, '.mad-openspec/config.json');
+    const receipt = path.join(root, '.mad-openspec/setup-state.json');
+    await writeFile(config, JSON.stringify({...project.config, madOpenSpecVersion: version}));
+    const step = {id: 'mad-openspec-skills', actual: version, expected: version, result: 'completed'};
+    const settings = {bmadProfile: 'planning', communicationLanguage: 'Russian', documentOutputLanguage: 'Russian'};
+    await writeFile(receipt, JSON.stringify({schemaVersion: 1, settings, steps: [step]}));
 
-  const result = await invoke(root, 'update', '--json');
-  assert.equal(result.code, 0, result.stdout);
-  assert.equal(JSON.parse(result.stdout).previousVersion, '0.4.0');
-  const saved = JSON.parse(await readFile(config, 'utf8'));
-  assert.equal(saved.madOpenSpecVersion, cliVersion);
-  assert.deepEqual(saved.bmad, project.config.bmad);
-  assert.deepEqual(JSON.parse(await readFile(receipt, 'utf8')).steps[0],
-    {...step, actual: cliVersion, expected: cliVersion});
-  assert.deepEqual(JSON.parse((await invoke(root, 'update', '--json')).stdout).files, []);
-});
+    const result = await invoke(root, 'update', '--json');
+    assert.equal(result.code, 0, result.stdout);
+    assert.equal(JSON.parse(result.stdout).previousVersion, version);
+    const saved = JSON.parse(await readFile(config, 'utf8'));
+    assert.equal(saved.madOpenSpecVersion, cliVersion);
+    assert.deepEqual(saved.bmad, project.config.bmad);
+    const updated = JSON.parse(await readFile(receipt, 'utf8'));
+    assert.deepEqual(updated.settings, settings);
+    assert.deepEqual(updated.steps[0],
+      {...step, actual: cliVersion, expected: cliVersion});
+    assert.deepEqual(JSON.parse((await invoke(root, 'update', '--json')).stdout).files, []);
+  });
+}
 
 test('local skill conflict, unsupported future release and empty project preserve files', async t => {
   const {root, project} = await configuredFixture(t);

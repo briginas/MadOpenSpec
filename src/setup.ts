@@ -19,7 +19,7 @@ import {version7} from './bmad7-install.ts';
 import {makeInstallers} from './installers.ts';
 import {matchesPlanningProfile, planningSkillIds, preparePlanningCatalogs, readBmadCatalog} from './bmad-profile.ts';
 import {migrateBmad, migrationBackup, planBmadMigration} from './bmad-migration.ts';
-import {planPlanningRule} from './planning-rule.ts';
+import {defaultBmadLanguage, planPlanningRule} from './planning-rule.ts';
 import {openSkills, openSkillContent, codexTargetUpdate, targetMarker} from './openspec-skills.ts';
 
 export {openSkills};
@@ -198,7 +198,13 @@ async function plan(root: string,options: SetupOptions){
   const state = await readSetupState(root);
   const previous = installedSkills(state);
   if (previous) checkVersion(previous.actual ?? previous.expected);
-  const settings: SetupSettings={userName:'Developer',communicationLanguage:'Russian',documentOutputLanguage:'Russian',openspecRoot:'.',...state?.settings};
+  const settings: SetupSettings = {
+    userName: 'Developer',
+    communicationLanguage: defaultBmadLanguage,
+    documentOutputLanguage: defaultBmadLanguage,
+    openspecRoot: '.',
+    ...state?.settings
+  };
   const selected = await selectBmadVersion(root,settings,state,options,connection?.bmad.version);
   if(state&&options.openspecRoot!==undefined){
     const previous=await assertWritablePath(root,settings.openspecRoot),requested=await assertWritablePath(root,options.openspecRoot);
@@ -237,7 +243,11 @@ async function plan(root: string,options: SetupOptions){
       }
       const pins = id === 'bmad' && selected === version7
         ? {installer:'bmad-method@'+version7, modules:{'core-tools':version7,method:version7}} : {};
-      steps.push({id, expected, ...pins, profile: probe.profile, removeSkills: probe.migration?.removed.map(row => row.canonicalId), actual: probe.action === 'skip' ? expected : probe.actual,
+      const languages = id === 'bmad' ? {
+        communicationLanguage: settings.communicationLanguage,
+        documentOutputLanguage: settings.documentOutputLanguage
+      } : {};
+      steps.push({id, expected, ...pins, ...languages, profile: probe.profile, removeSkills: probe.migration?.removed.map(row => row.canonicalId), actual: probe.action === 'skip' ? expected : probe.actual,
         action: probe.action, result: 'planned'});
     }
     catch (caught) {const error = asError(caught);steps.push({id,expected,actual:null,action:'blocked',result:'not-run'});issues.push(problem(error.code==='ENOENT'?new CliError('SETUP_RECOVERY_REQUIRED',`Неполная установка ${id}; проверьте отсутствующие файлы вручную`):error));}
@@ -341,8 +351,10 @@ export function formatSetup(report: SetupReport) {
   const steps = report.steps.map(step => {
     const versions = step.modules ? ' ' + [step.installer,...Object.entries(step.modules).map(([name,v])=>name+'@'+v)].join(' ') : '';
     const profile = step.profile ? ' ['+step.profile+']' : '';
+    const languages = step.communicationLanguage && step.documentOutputLanguage
+      ? `  Язык общения: ${step.communicationLanguage}, язык документов: ${step.documentOutputLanguage}\n` : '';
     const removals = step.removeSkills ? '  Удаляемые скилы: '+step.removeSkills.join(', ')+'\n' : '';
-    return `${step.id}${versions}${profile}: ${step.action} (${step.result})\n${removals}`;
+    return `${step.id}${versions}${profile}: ${step.action} (${step.result})\n${languages}${removals}`;
   });
   return steps.join('') + report.issues.map(i=>`${i.code}: ${i.message}\n`).join('') + report.nextSteps.map(s=>s+'\n').join('');
 }

@@ -184,9 +184,19 @@ test('setup CLI supports dry-run JSON without integration and rejects invalid ar
     assert.equal(report.toolchain,'planned');
     assert.equal(report.steps[0].expected,version);
     assert.equal(report.steps[0].profile,profile);
+    assert.equal(report.steps[0].communicationLanguage,'English');
+    assert.equal(report.steps[0].documentOutputLanguage,'English');
+    assert.ok(report.steps.slice(1).every((step: object) => !('communicationLanguage' in step) && !('documentOutputLanguage' in step)));
   }
   const preview = await invoke(['setup','--dry-run'],root);
   assert.equal(preview.code,0,preview.stdout);
+  assert.match(preview.stdout,/Язык общения: English, язык документов: English/);
+  const mixed = await invoke(['setup','--dry-run','--communication-language','Russian'],root);
+  assert.match(mixed.stdout,/Язык общения: Russian, язык документов: English/);
+  const docs = await invoke(['setup','--dry-run','--json','--document-output-language','German'],root);
+  const bmad = JSON.parse(docs.stdout).steps[0];
+  assert.equal(bmad.communicationLanguage,'English');
+  assert.equal(bmad.documentOutputLanguage,'German');
   assert.match(preview.stdout,/bmad-method@7\.2\.1 core-tools@7\.2\.1 method@7\.2\.1 \[planning\]/);
   assert.deepEqual(await readdir(root),[]);
   for(const argv of [['setup','--bad','--json'],['setup','--bmad-version','7','--json'],['setup','--bmad-profile','unknown','--json'],['setup','--user-name',''],['setup','--dry-run','--dry-run']])assert.equal((await invoke(argv,root)).code,2);

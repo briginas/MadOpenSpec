@@ -12,7 +12,7 @@ const ref = 'file:{project-root}/.mad-openspec/bmad-planning.md';
 const rule = '.mad-openspec/bmad-planning.md';
 const pm = '_bmad/custom/bmad-agent-pm.toml';
 const po = '_bmad/custom/bmad-agent-po.user.toml';
-const settings = {bmadVersion:'7.2.1',documentOutputLanguage:'English'} as const;
+const settings = {bmadVersion:'7.2.1'} as const;
 async function fixture(t: TestContext) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(),'mad-setup7-')));
   t.after(()=>rm(root,{recursive:true,force:true}));
@@ -80,13 +80,13 @@ test('PM and PO receive independent language settings and reconcile a stale PRD 
   await writeFile(path.join(root,'prd.md'),'Moving benches is deferred. Add rotation.');
   const before = await snapshot(root);
   const guidance = (await planPlanningRule(root,'SETUP_CONFLICT',settings)).get(rule)!;
-  assert.match(guidance,/in "Russian".*tickets in "English"/);
+  assert.match(guidance,/in "English".*tickets in "English"/);
   for (const phrase of ['settings.openspecRoot','before connection','accepted behavior','only outstanding work',
     'constraints in acceptance criteria','ask the user','without editing','bmad-facilitate','replanning'])
     assert.ok(guidance.includes(phrase),phrase);
   const other = await planPlanningRule(root,'SETUP_CONFLICT',{...settings,communicationLanguage:'French'});
   assert.match(other.get(rule)!,/in "French".*tickets in "English"/);
   const docs = await planPlanningRule(root,'SETUP_CONFLICT',{...settings,documentOutputLanguage:'German'});
-  assert.match(docs.get(rule)!,/in "Russian".*tickets in "German"/);
+  assert.match(docs.get(rule)!,/in "English".*tickets in "German"/);
   assert.deepEqual(await snapshot(root),before);
 });

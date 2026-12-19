@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.1] · 2026-12-19
+
+- New BMAD 6 and 7 projects default to English for conversations and documents. Setup shows both languages in previews and installation reports. To keep the previous defaults for new projects, run `mad-openspec setup --communication-language Russian --document-output-language Russian`. Existing projects keep their settings.
+
 ## [0.5.0] · 2026-12-18
 
 - New projects use BMAD 7.2.1 with the planning profile. Setup requires Git, uv and Python 3.11 or later with PyYAML. Use `--bmad-version 6.12.4` to start a BMAD 6 project.
@@ -28,6 +32,7 @@
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.5.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.1
 [0.5.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.0
 [0.4.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.4.0
 [0.3.10]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.3.10

@@ -38,7 +38,7 @@ export async function bmadFixture(root: string, settings: Partial<SetupSettings>
     await put(root, `_bmad/${file}`, ['module,skill', 'core,_meta', ...ids.map(id => `core,${id}`), ''].join('\n'));
   }
   await put(root,'_bmad/core/bmad-help/SKILL.md');
-  await put(root,'_bmad/config.toml',`[core]\nuser_name = ${JSON.stringify(settings.userName??'Developer')}\ncommunication_language = ${JSON.stringify(settings.communicationLanguage??'Russian')}\ndocument_output_language = ${JSON.stringify(settings.documentOutputLanguage??'Russian')}\noutput_folder = "_bmad-output"\n`);
+  await put(root,'_bmad/config.toml',`[core]\nuser_name = ${JSON.stringify(settings.userName??'Developer')}\ncommunication_language = ${JSON.stringify(settings.communicationLanguage??'English')}\ndocument_output_language = ${JSON.stringify(settings.documentOutputLanguage??'English')}\noutput_folder = "_bmad-output"\n`);
 }
 async function openFixture(root: string) {
   await put(root,'openspec/config.yaml','schema: spec-driven\n');
@@ -59,6 +59,9 @@ test('setup dry-run is read-only and ignores backlog',async t=>{
 });
 test('setup installs tools without connecting and repeats without permanent writes',async t=>{
   const root=await fixture(t),i=installers();const r=await setup(root,fresh6, {installers:i});assert.equal(r.toolchain,'ready');assert.deepEqual(i.calls,['bmad','openspec']);
+  const config = await readFile(path.join(root,'_bmad/config.toml'),'utf8');
+  assert.match(config,/communication_language = "English"/);
+  assert.match(config,/document_output_language = "English"/);
   assert.equal(await readFile(path.join(root,'.agents/skills/mad-openspec-guide/SKILL.md'),'utf8'),await readFile(new URL('../skills/mad-openspec-guide/SKILL.md',import.meta.url),'utf8'));
   assert.equal((await readdir(path.join(root,'.mad-openspec'))).includes('config.json'),false);
   const before=await snapshot(root);const mtime=(await stat(path.join(root,'.mad-openspec/setup-state.json'))).mtimeMs;
@@ -74,7 +77,13 @@ test('setup adds guide to an existing installation without changing other skills
   for(const [file,content]of Object.entries(before))if(file!=='.mad-openspec/setup-state.json')assert.equal(after[file],content,file);
 });
 test('setup skips existing BMAD and preserves custom settings',async t=>{
-  const root=await fixture(t);await bmadFixture(root,{userName:'Alice'});const i=installers();const r=await setup(root,{}, {installers:i});assert.equal(r.toolchain,'ready');assert.deepEqual(i.calls,['openspec']);
+  const root=await fixture(t);
+  await bmadFixture(root,{userName:'Alice',communicationLanguage:'Russian',documentOutputLanguage:'Russian'});
+  const i=installers();const r=await setup(root,{}, {installers:i});assert.equal(r.toolchain,'ready');assert.deepEqual(i.calls,['openspec']);
+  assert.equal(r.steps[0].communicationLanguage,'Russian');
+  assert.equal(r.steps[0].documentOutputLanguage,'Russian');
+  const repeat = await setup(root,{dryRun:true},{installers:i});
+  assert.match(api.formatSetup(repeat),/Язык общения: Russian, язык документов: Russian/);
   const before=await snapshot(root);const conflict=await setup(root,{userName:'Bob'}, {installers:i});assert.equal(conflict.toolchain,'blocked');assert.deepEqual(await snapshot(root),before);
 });
 test('planning setup preserves existing project output and checks the saved profile on repeat', async t => {

@@ -7,6 +7,7 @@ import {parseTOML, getStaticTOMLValue, type AST} from 'toml-eslint-parser';
 import {asError, CliError} from './errors.ts';
 import {assertWritablePath} from './project.ts';
 
+export const defaultBmadLanguage = 'English';
 const planningSkills = ['bmad-spec', 'bmad-prd', 'bmad-correct-course', 'bmad-create-epics-and-stories'];
 const ruleFile = '.mad-openspec/bmad-planning.md';
 const reference = `file:{project-root}/${ruleFile}`;
@@ -85,8 +86,8 @@ export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLI
   let rule = await readFile(new URL('../assets/'+asset, import.meta.url), 'utf8');
   if (seven) {
     const user = JSON.stringify(settings.userName ?? 'Developer');
-    const chat = JSON.stringify(settings.communicationLanguage ?? 'Russian');
-    const docs = JSON.stringify(settings.documentOutputLanguage ?? 'Russian');
+    const chat = JSON.stringify(settings.communicationLanguage ?? defaultBmadLanguage);
+    const docs = JSON.stringify(settings.documentOutputLanguage ?? defaultBmadLanguage);
     rule += `\nAddress ${user} in ${chat}. Write BMAD documents and tickets in ${docs}.\n`;
   }
   const existing = await readOptional(root, ruleFile);
