@@ -91,8 +91,7 @@ async function planUpdate(root: string) {
   const selected = config?.bmad.version ?? state?.settings.bmadVersion;
   if (selected !== version7) throw new CliError('UPDATE_CONFLICT','Не подтверждена версия BMAD 7.2.1');
   const verified = await verifyBmad7(root,state?.settings.bmadProfile);
-  const writes = await planPlanningRule(root, 'UPDATE_CONFLICT',
-    {...state?.settings,bmadVersion:version7}, verified.facts);
+  const writes = await planPlanningRule(root, 'UPDATE_CONFLICT', state?.settings, verified.facts);
   for (const name of madSkills) {
     const relative = path.join('.agents', 'skills', name, 'SKILL.md');
     const bytes = await readManagedSkillFile(root, relative);

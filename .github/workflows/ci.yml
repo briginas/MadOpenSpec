@@ -30,6 +30,7 @@ jobs:
           echo "$RUNNER_TEMP/bmad/bin" >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run build
       - run: npm test
       - run: npm exec -- openspec validate --all --strict
       - run: npm run test:smoke

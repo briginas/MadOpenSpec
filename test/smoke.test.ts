@@ -1,3 +1,4 @@
+import {checkFiles} from '../scripts/package-contents.ts';
 import {asError} from '../src/errors.ts';
 import {index, localMethod, nativeTickets} from './helpers/upgrade.ts';
 import type {TestContext} from 'node:test';
@@ -207,7 +208,7 @@ test('packed CLI runs inside node_modules and includes runtime assets', async t 
     env: {...process.env, npm_config_cache: path.join(root, 'npm-cache')}
   });
   const [manifest]: {filename: string; files: {path: string}[]}[] = JSON.parse(packed.stdout);
-  assert.ok(manifest.files.some(file => file.path === 'dist/bin/mad-openspec.js'));
+  checkFiles(manifest.files.map(file=>file.path));
   assert.equal(manifest.files.some(file => /\.(?:ts|mjs)$/.test(file.path)), false);
   const installed = path.join(root, 'node_modules/mad-openspec');
   await mkdir(installed, {recursive: true});

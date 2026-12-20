@@ -2,7 +2,7 @@ import {guardUpgrade} from './upgrade-guard.ts';
 import type {BmadProfile, SetupOptions, SetupSettings, SetupStep, SetupReport, Installers, Issue} from './types.ts';
 
 interface ConfigMap {[key: string]: unknown}
-interface Probe {facts?: Record<string,string[]>; action: string; actual: string | null; core?: ConfigMap; profile?: BmadProfile; migration?: Awaited<ReturnType<typeof planBmadMigration>>}
+interface Probe {facts?: Record<string,string[]>; action: string; actual: string | null; profile?: BmadProfile}
 import {asError} from './errors.ts';
 import {readFile, readdir, lstat, realpath, mkdir, cp, rename, rm, mkdtemp} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -10,7 +10,6 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import {parseDocument} from 'yaml';
-import {parse as parseToml} from 'smol-toml';
 import {assertWritablePath, readProjectConfig} from './project.ts';
 import {atomicWrite, withProjectLock} from './state.ts';
 import {CliError, problem} from './errors.ts';
@@ -18,8 +17,6 @@ import {cliVersion, openSpecVersion, checkVersion, installedSkills, readSetupSta
 import {resolvePlanning7, skills7, verifyBmad7} from './bmad7-setup.ts';
 import {version7} from './bmad7-install.ts';
 import {makeInstallers} from './installers.ts';
-import {matchesPlanningProfile, planningSkillIds, preparePlanningCatalogs, readBmadCatalog} from './bmad-profile.ts';
-import {migrateBmad, migrationBackup, planBmadMigration} from './bmad-migration.ts';
 import {defaultBmadLanguage, planPlanningRule} from './planning-rule.ts';
 import {openSkills, openSkillContent, codexTargetUpdate, targetMarker} from './openspec-skills.ts';
 
@@ -29,17 +26,6 @@ export const sources=fileURLToPath(new URL('../skills/',import.meta.url));
 export async function exists(file: string){try{await lstat(file);return true;}catch (caught) {const e = asError(caught);if(e.code==='ENOENT')return false;throw e;}}
 async function yaml(file: string): Promise<ConfigMap>{const doc=parseDocument(await readFile(file,'utf8'));if(doc.errors.length)throw new CliError('SETUP_CONFLICT',`Неверный YAML: ${file}`);return doc.toJS();}
 const conflict: (message: string) => never = message=>{throw new CliError('SETUP_CONFLICT',message);};
-export async function readBmadConfig(root: string): Promise<ConfigMap>{
-  let result: ConfigMap={};
-  const object=(x: unknown): x is ConfigMap=>x!==null&&typeof x==='object'&&!Array.isArray(x);
-  const merge=(a: ConfigMap,b: ConfigMap): ConfigMap=>{for(const [k,v] of Object.entries(b))a[k]=object(v)?merge(object(a[k])?a[k]:{},v):v;return a;};
-  for(const file of ['config.toml','config.user.toml','custom/config.toml','custom/config.user.toml']){
-    const target=await assertWritablePath(root,`_bmad/${file}`);
-    if(!await exists(target)){if(file==='config.toml')conflict('Отсутствует _bmad/config.toml');continue;}
-    try{result=merge(result,parseToml(await readFile(target,'utf8')));}catch (caught) {const e = asError(caught);throw new CliError('SETUP_CONFLICT',`Неверный BMAD config ${file}: ${e.message}`);}
-  }
-  return result;
-}
 async function tree(root: string,directory: string): Promise<Record<string, string>>{
   const target=await assertWritablePath(root,directory),s=await lstat(target);
   if(s.isSymbolicLink()||!s.isDirectory())conflict(`Ожидался обычный каталог: ${directory}`);
@@ -63,65 +49,12 @@ export async function copySkill(root: string,name: string,sourceRoot=sources){
   const temp=path.join(path.dirname(target),`.${name}.tmp-${randomUUID()}`);
   try{await cp(source,temp,{recursive:true,errorOnExist:true,force:false});await assertWritablePath(root,target);if(await exists(target))conflict(`Skill появился во время установки: ${name}`);await rename(temp,target);}finally{await rm(temp,{recursive:true,force:true});}
 }
-async function probeBmad(root: string,options: SetupOptions, allowMigration = false): Promise<Probe>{
-  if(!await exists(path.join(root,'_bmad'))){
-    const skills=path.join(root,'.agents/skills');
-    const overlaps = (name: string) => options.bmadVersion === version7
-      ? skills7('full').includes(name) || name === 'bmad-help'
-      : name.startsWith('bmad-') || name === 'bmad';
-    if(await exists(skills)&&(await readdir(skills)).some(overlaps))conflict('Skills BMAD существуют без полной установки _bmad; требуется ручная проверка');
-    return {action:'install',actual:null,profile:options.bmadProfile ?? 'planning'};
-  }
-  if (options.bmadVersion === version7) return verifyBmad7(root,options.bmadProfile);
-  const manifest=await yaml(await assertWritablePath(root,'_bmad/_config/manifest.yaml'));
-  if((manifest?.installation as {version?: string} | undefined)?.version!=='6.12.4')conflict('Требуется BMAD 6.12.4; автоматическое обновление запрещено');
-  if(!['core','bmm'].every(n=>(manifest.modules as {name: string; version: string}[] | undefined)?.some(m=>m.name===n&&m.version==='6.12.4'))||!(manifest.ides as string[] | undefined)?.includes('codex'))conflict('Неполная установка BMAD core/BMM/Codex');
-  for(const file of ['core/module-help.csv','bmm/module-help.csv','scripts/resolve_config.py','scripts/config_utils.py','scripts/render_skill.py','scripts/resolve_customization.py','_config/skill-manifest.csv','_config/files-manifest.csv']){
-    const f=await assertWritablePath(root,`_bmad/${file}`);if(!(await lstat(f)).isFile())conflict(`Отсутствует файл BMAD: ${file}`);
-  }
-  const skills = await readBmadCatalog(path.join(root,'_bmad/_config/skill-manifest.csv'));
-  const profile = matchesPlanningProfile(skills.map(skill => skill.canonicalId)) ? 'planning' : 'full';
-  const migrate = allowMigration && profile === 'full' && options.bmadProfile === 'planning';
-  if (!migrate && options.bmadProfile && options.bmadProfile !== profile) {
-    conflict(`Состав установки BMAD отличается от профиля ${options.bmadProfile}; проверьте _bmad/_config/skill-manifest.csv`);
-  }
-  if (profile === 'planning') {
-    const help = await readBmadCatalog(await assertWritablePath(root, '_bmad/_config/bmad-help.csv'));
-    const listed = help.filter(row => row.skill !== '_meta').map(row => row.skill);
-    if (!matchesPlanningProfile([...new Set(listed)])) conflict('Каталог bmad-help.csv не соответствует профилю planning');
-  }
-  if(!skills.length)conflict('Пустой skill manifest BMAD');
-  for(const skill of skills){
-    if(!/^[a-z][a-z0-9-]*$/.test(skill.name)||typeof skill.path!=='string'||!skill.path.startsWith('_bmad/'))conflict('Неверный skill manifest BMAD');
-    const file=`.agents/skills/${skill.canonicalId}/SKILL.md`;
-    if(!/^[a-z][a-z0-9-]*$/.test(skill.canonicalId))conflict('Неверный canonical ID skill BMAD');
-    const f=await assertWritablePath(root,file);if(!(await lstat(f)).isFile())conflict(`Отсутствует skill BMAD: ${file}`);
-  }
-  const files = await readBmadCatalog(path.join(root,'_bmad/_config/files-manifest.csv'));
-  if(!files.length)conflict('Пустой files manifest BMAD');
-  for(const file of files){
-    if(typeof file.path!=='string'||!file.path||path.isAbsolute(file.path)||file.path.split(/[\\/]/).includes('..'))conflict('Неверный files manifest BMAD');
-    const source=path.join('_bmad',file.path);
-    const skill=skills.find(s=>source.startsWith(`${path.dirname(path.normalize(s.path))}${path.sep}`));
-    const relative=skill?path.relative(path.dirname(skill.path),source):file.path;
-    const ignored=relative.split(/[\\/]/).some(name=>['.DS_Store','Thumbs.db','desktop.ini','__pycache__'].includes(name)||['~','.swp','.swo','.bak','.pyc','.pyo'].some(s=>name.endsWith(s))||name.startsWith('.')&&name!=='.gitkeep');
-    if(ignored)continue;
-    const destination=skill?path.join('.agents/skills',skill.canonicalId,relative):source;
-    const f=await assertWritablePath(root,destination);
-    if(!(await lstat(f)).isFile())conflict(`Отсутствует файл BMAD: ${destination}`);
-  }
-  const config=await readBmadConfig(root),core=config.core as ConfigMap | undefined;
-  for(const [arg,key]of [['userName','user_name'],['communicationLanguage','communication_language'],['documentOutputLanguage','document_output_language']] as const){
-    if(typeof core?.[key]!=='string'||!core[key])conflict(`Неверная настройка BMAD: ${key}`);
-    if(options[arg]!==undefined&&core[key]!==options[arg])conflict(`Настройка ${arg} отличается от существующей`);
-  }
-  if (migrate) {
-    if ((manifest.modules as unknown[]).length !== 2 || (manifest.ides as unknown[]).length !== 1) {
-      conflict('Миграция поддерживает установку BMAD core/BMM для Codex; каталоги также используются другими модулями или IDE');
-    }
-    return {action:'migrate', actual:'6.12.4', core, profile:'planning', migration:await planBmadMigration(root)};
-  }
-  return {action:'skip',actual:'6.12.4',core,profile};
+async function probeBmad(root: string, profile?: BmadProfile): Promise<Probe> {
+  if (await exists(path.join(root,'_bmad'))) return verifyBmad7(root,profile);
+  const skills = path.join(root,'.agents/skills');
+  if (await exists(skills) && (await readdir(skills)).some(name => skills7('full').includes(name) || name === 'bmad-help'))
+    conflict('Skills BMAD существуют без полной установки _bmad. Требуется ручная проверка.');
+  return {action:'install',actual:null,profile:profile ?? 'planning'};
 }
 async function probeOpen(root: string,openRoot: string): Promise<Probe>{
   const dir=await assertWritablePath(root,path.join(openRoot,'openspec'));
@@ -156,38 +89,11 @@ async function probeMad(root: string, settings: SetupSettings, facts?: Probe['fa
   const allInstalled = (await Promise.all(madSkills.map(n=>exists(path.join(root,'.agents/skills',n))))).every(Boolean);
   return {action: allInstalled ? (ruleWrites.size ? 'configure' : 'skip') : 'install', actual: null};
 }
-async function selectBmadVersion(root: string, settings: SetupSettings,
-  state: Awaited<ReturnType<typeof readSetupState>>, options: SetupOptions, connected?: string) {
-  const saved = state?.steps.find(step => step.id === 'bmad');
-  const has6 = await exists(await assertWritablePath(root,'_bmad/_config/manifest.yaml'));
-  const has7 = await exists(await assertWritablePath(root,'.agents/skills/bmod-method')) ||
-    await exists(await assertWritablePath(root,'.agents/skills/bmod-core-tools'));
-  if (has6 && has7) conflict('Одновременно обнаружены _bmad/_config/manifest.yaml и модули BMAD 7');
-  const detected = has6 ? '6.12.4' : has7 ? version7 : undefined;
-  const versions = [detected, connected, settings.bmadVersion, saved?.actual, saved?.expected, options.bmadVersion]
-    .filter((v): v is string => v != null);
-  const selected = versions[0] ?? version7;
-  if ((selected !== '6.12.4' && selected !== version7) || versions.some(v => v !== selected))
-    conflict(`Конфликт версий BMAD: ${[...new Set(versions)].join(', ')}. Setup не выполняет миграцию.`);
-  settings.bmadVersion = selected;
-  if (selected === version7) {
-    if (saved && ['completed','skipped'].includes(saved.result) && !detected) conflict('Отсутствуют установленные модули BMAD 7');
-    if (saved?.profile && settings.bmadProfile && saved.profile !== settings.bmadProfile) conflict('Конфликт профилей в setup-state.json');
-    settings.bmadProfile ??= saved?.profile;
-    if (settings.bmadProfile && !['planning','full'].includes(settings.bmadProfile))
-      conflict('Неизвестный профиль BMAD в setup-state.json');
-    if ((saved?.installer && saved.installer !== 'bmad-method@'+version7) ||
-        (saved?.modules && (saved.modules.method !== version7 || saved.modules['core-tools'] !== version7)))
-      conflict('Версии установщика и модулей BMAD 7 в setup-state.json не совпадают с поставляемыми');
-    for (const key of ['userName','communicationLanguage','documentOutputLanguage'] as const) {
-      if (state?.settings[key] && options[key] !== undefined && options[key] !== state.settings[key])
-        conflict(`Настройка ${key} отличается от сохранённой в setup-state.json`);
-    }
-  }
-  return selected;
-}
-
 async function plan(root: string,options: SetupOptions){
+  // Check legacy evidence both before acquiring the lock and during the locked recheck.
+  await guardUpgrade(root);
+  if (options.bmadVersion !== undefined && options.bmadVersion !== version7)
+    conflict('Поддерживается BMAD 7.2.1. Для переноса с BMAD 6 используйте MadOpenSpec 0.5.1.');
   for(const file of ['_bmad','_bmad-output','.gitignore','.agents/skills','.mad-openspec/setup-state.json',options.openspecRoot??'.'])await assertWritablePath(root,file);
   let connection;
   try {connection = await readProjectConfig(root);}
@@ -203,19 +109,27 @@ async function plan(root: string,options: SetupOptions){
     communicationLanguage: defaultBmadLanguage,
     documentOutputLanguage: defaultBmadLanguage,
     openspecRoot: '.',
-    ...state?.settings
+    ...state?.settings,
+    bmadVersion: version7
   };
-  const selected = await selectBmadVersion(root,settings,state,options,connection?.bmad.version);
+  const saved = state?.steps.find(step => step.id === 'bmad');
+  if (saved && ['completed','skipped'].includes(saved.result) && !await exists(path.join(root,'_bmad')))
+    conflict('Отсутствуют установленные модули BMAD 7');
+  if (saved?.profile && settings.bmadProfile && saved.profile !== settings.bmadProfile)
+    conflict('Конфликт профилей в setup-state.json');
+  settings.bmadProfile ??= saved?.profile;
+  if (settings.bmadProfile && !['planning','full'].includes(settings.bmadProfile))
+    conflict('Неизвестный профиль BMAD в setup-state.json');
+  for (const key of ['userName','communicationLanguage','documentOutputLanguage'] as const) {
+    if (state?.settings[key] && options[key] !== undefined && options[key] !== state.settings[key])
+      conflict(`Настройка ${key} отличается от сохранённой в setup-state.json`);
+  }
   if(state&&options.openspecRoot!==undefined){
     const previous=await assertWritablePath(root,settings.openspecRoot),requested=await assertWritablePath(root,options.openspecRoot);
     const canonical=async (p: string)=>await exists(p)?realpath(p):p;
     if(await canonical(previous)!==await canonical(requested))conflict('openspec-root отличается от сохранённого setup; автоматическая смена назначения запрещена');
   }
-  if (await exists(await assertWritablePath(root, migrationBackup))) {
-    throw new CliError('SETUP_RECOVERY_REQUIRED', `Обнаружена незавершённая миграция BMAD; проверьте резервные файлы в ${migrationBackup}`);
-  }
-  const allowMigration = selected !== version7 && options.bmadProfile === 'planning' && settings.bmadProfile !== 'planning';
-  if (!allowMigration && settings.bmadProfile && options.bmadProfile && settings.bmadProfile !== options.bmadProfile) {
+  if (settings.bmadProfile && options.bmadProfile && settings.bmadProfile !== options.bmadProfile) {
     conflict(`Для проекта сохранён профиль BMAD ${settings.bmadProfile}, запрошен ${options.bmadProfile}`);
   }
   for(const key of ['openspecRoot','userName','communicationLanguage','documentOutputLanguage'] as const)if(options[key]!==undefined){if(typeof options[key]!=='string'||!options[key].trim())throw new CliError('INVALID_ARGUMENTS',`Пустая настройка ${key}`);settings[key]=options[key];}
@@ -223,36 +137,29 @@ async function plan(root: string,options: SetupOptions){
   for(const directory of [path.join(root,'_bmad'),path.join(root,'.agents/skills'),path.join(openRoot,'openspec'),path.join(openRoot,'.agents/skills')])await checkTreePaths(root,directory);
   let facts: Probe['facts'];
   const checks: (()=>Promise<Probe>)[] = [
-    () => probeBmad(root,{...options,bmadVersion:selected,bmadProfile:options.bmadProfile ?? settings.bmadProfile},allowMigration),
+    () => probeBmad(root,options.bmadProfile ?? settings.bmadProfile),
     () => probeOpen(root,openRoot),
     () => probeMad(root,settings,facts)
   ];
-  let migration: Probe['migration'];
   const steps: SetupStep[]=[],issues: Issue[]=[];
   for(let i=0;i<checks.length;i++){
-    const id=['bmad','openspec','mad-openspec-skills'][i],expected=[selected,openSpecVersion,cliVersion][i];
+    const id=['bmad','openspec','mad-openspec-skills'][i],expected=[version7,openSpecVersion,cliVersion][i];
     try {
       const probe = await checks[i]();
       if (probe.facts) facts = probe.facts;
-      if (probe.migration) migration = probe.migration;
       if (probe.profile) settings.bmadProfile = probe.profile;
-      if (probe.core) {
-        settings.userName = probe.core.user_name as string;
-        settings.communicationLanguage = probe.core.communication_language as string;
-        settings.documentOutputLanguage = probe.core.document_output_language as string;
-      }
-      const pins = id === 'bmad' && selected === version7
+      const pins = id === 'bmad'
         ? {installer:'bmad-method@'+version7, modules:{'core-tools':version7,method:version7}} : {};
       const languages = id === 'bmad' ? {
         communicationLanguage: settings.communicationLanguage,
         documentOutputLanguage: settings.documentOutputLanguage
       } : {};
-      steps.push({id, expected, ...pins, ...languages, profile: probe.profile, removeSkills: probe.migration?.removed.map(row => row.canonicalId), actual: probe.action === 'skip' ? expected : probe.actual,
+      steps.push({id, expected, ...pins, ...languages, profile: probe.profile, actual: probe.action === 'skip' ? expected : probe.actual,
         action: probe.action, result: 'planned'});
     }
     catch (caught) {const error = asError(caught);steps.push({id,expected,actual:null,action:'blocked',result:'not-run'});issues.push(problem(error.code==='ENOENT'?new CliError('SETUP_RECOVERY_REQUIRED',`Неполная установка ${id}; проверьте отсутствующие файлы вручную`):error));}
   }
-  return {settings,openRoot,steps,issues,migration};
+  return {settings,openRoot,steps,issues};
 }
 async function checkTreePaths(root: string,directory: string): Promise<void>{
   await assertWritablePath(root,directory);
@@ -267,30 +174,19 @@ export async function setupProject(root: string,options: SetupOptions={},deps: {
   const installers=deps.installers??makeInstallers({log:deps.log});
   try{
     let p=await plan(root,options);report.steps=p.steps;report.issues=p.issues;if(p.issues.length)return report;
-    if (p.settings.bmadVersion === version7) await installers.prerequisite?.(version7);
+    await installers.prerequisite?.();
     if(options.dryRun){report.toolchain=p.steps.every(s=>s.action==='skip')?'ready':'planned';return report;}
     return await withProjectLock(root,async()=>{
-      if (p.settings.bmadVersion === version7) await guardUpgrade(root);
       p=await plan(root,options);report.steps=p.steps;report.issues=p.issues;if(p.issues.length)return report;
       for(const s of p.steps)s.result=s.action==='skip'?'skipped':'not-run';
-      if(p.settings.bmadVersion === version7 || p.steps.some(s=>s.action!=='skip' && s.action!=='migrate')) await installers.prerequisite?.(p.settings.bmadVersion);
+      await installers.prerequisite?.();
       const persist=()=>atomicWrite(root,setupStatePath,`${JSON.stringify({schemaVersion:1,settings:p.settings,steps:p.steps},null,2)}\n`);
       for(const step of p.steps){
         if(step.action==='skip')continue;
         try{
-          if (step.action === 'migrate' && p.migration) {
-            await migrateBmad(root, p.migration, async () => {
-              const result = await probeBmad(root, p.settings);
-              if (result.action !== 'skip') throw new CliError('SETUP_POSTCONDITION_FAILED','Не удалось подтвердить миграцию BMAD');
-              step.result = 'completed';
-              await persist();
-            });
-            continue;
-          }
           step.result='running';await persist();
           if(step.id==='bmad'){
-            if (p.settings.bmadVersion === version7 || p.settings.bmadProfile === 'planning') await installStagedBmad(root, p.settings, installers);
-            else await installers.bmad(root, p.settings);
+            await installStagedBmad(root, p.settings, installers);
           }
           else if(step.id==='openspec'){
             const stage=await mkdtemp(path.join(os.tmpdir(),'mad-open-stage-'));
@@ -303,20 +199,20 @@ export async function setupProject(root: string,options: SetupOptions={},deps: {
               if (marker !== null) await atomicWrite(root,path.join(p.openRoot,targetMarker),marker);
             }finally{await rm(stage,{recursive:true,force:true});}
           }else {
-            const facts = p.settings.bmadVersion === version7 ? await resolvePlanning7(root) : undefined;
+            const facts = await resolvePlanning7(root);
             const ruleWrites = await planPlanningRule(root, 'SETUP_CONFLICT',p.settings,facts);
             for(const name of madSkills)await copySkill(root,name);
             for (const [file, text] of ruleWrites) await atomicWrite(root, file, text);
           }
-          const verify = step.id === 'bmad' ? await probeBmad(root,p.settings)
+          const verify = step.id === 'bmad' ? await probeBmad(root,p.settings.bmadProfile)
             : step.id === 'openspec' ? await probeOpen(root,p.openRoot)
-            : await probeMad(root,p.settings,p.settings.bmadVersion === version7 ? await resolvePlanning7(root) : undefined);
+            : await probeMad(root,p.settings,await resolvePlanning7(root));
           if(verify.action!=='skip')throw new CliError('SETUP_POSTCONDITION_FAILED',`Installer не подготовил компонент ${step.id}`);
           step.actual=step.expected;step.result='completed';await persist();
-        }catch (caught) {const error = asError(caught);step.result='failed';report.issues.push(problem(error));report.toolchain='failed';if(step.action!=='migrate')await persist();return report;}
+        }catch (caught) {const error = asError(caught);step.result='failed';report.issues.push(problem(error));report.toolchain='failed';await persist();return report;}
       }
       if (!await exists(path.join(root, setupStatePath))) await persist();
-      report.toolchain='ready';report.nextSteps=p.settings.bmadVersion === version7 ? ['Подготовьте локальную инициативу BMAD 7, затем отдельно выполните mad-openspec connect.'] : ['Подготовьте epics и sprint status средствами BMAD, затем отдельно выполните mad-openspec connect.'];return report;
+      report.toolchain='ready';report.nextSteps=['Подготовьте локальную инициативу BMAD 7, затем отдельно выполните mad-openspec connect.'];return report;
     });
   }catch (caught) {const error = asError(caught);report.issues.push(problem(error));return report;}
 }
@@ -326,14 +222,12 @@ async function installStagedBmad(root: string, settings: SetupSettings, installe
     const stage = path.join(temporary, path.basename(root));
     await mkdir(stage);
     await installers.bmad(stage, settings);
-    const seven = settings.bmadVersion === version7;
     await checkTreePaths(stage,path.join(stage,'_bmad'));
     await checkTreePaths(stage,path.join(stage,'.agents/skills'));
-    if (!seven) await preparePlanningCatalogs(stage);
-    if ((await probeBmad(stage, settings)).action !== 'skip') throw new CliError('SETUP_POSTCONDITION_FAILED','Не удалось подтвердить установку BMAD');
+    if ((await probeBmad(stage, settings.bmadProfile)).action !== 'skip') throw new CliError('SETUP_POSTCONDITION_FAILED','Не удалось подтвердить установку BMAD');
     const output = await assertWritablePath(root, '_bmad-output');
     await mkdir(output, {recursive: true});
-    for (const id of seven ? skills7(settings.bmadProfile!) : planningSkillIds) {
+    for (const id of skills7(settings.bmadProfile ?? 'planning')) {
       const skill = path.join('.agents', 'skills', id);
       await publishDirectory(root, path.join(root, skill), path.join(stage, skill));
     }
@@ -354,8 +248,7 @@ export function formatSetup(report: SetupReport) {
     const profile = step.profile ? ' ['+step.profile+']' : '';
     const languages = step.communicationLanguage && step.documentOutputLanguage
       ? `  Язык общения: ${step.communicationLanguage}, язык документов: ${step.documentOutputLanguage}\n` : '';
-    const removals = step.removeSkills ? '  Удаляемые скилы: '+step.removeSkills.join(', ')+'\n' : '';
-    return `${step.id}${versions}${profile}: ${step.action} (${step.result})\n${languages}${removals}`;
+    return `${step.id}${versions}${profile}: ${step.action} (${step.result})\n${languages}`;
   });
   return steps.join('') + report.issues.map(i=>`${i.code}: ${i.message}\n`).join('') + report.nextSteps.map(s=>s+'\n').join('');
 }

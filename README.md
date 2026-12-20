@@ -75,16 +75,17 @@ Run the CI checks from the MadOpenSpec checkout with the [BMAD 7 prerequisites](
 ```sh
 npm ci
 npm run typecheck
+npm run build
 npm test
 npm exec -- openspec validate --all --strict
 npm run test:smoke
 ```
 
-The smoke suite exercises the source and packaged CLI in temporary projects. Use `npm run build` to build the CLI separately.
+The smoke suite exercises the source and packaged CLI in temporary projects. To test recovery and customization with both real BMAD profiles, run `node --test test/integration/setup7.test.ts` with network access.
 
 ### Verify the release archive locally
 
-The release check verifies safe refusal of BMAD 6 metadata and completes a sample story with BMAD 7.2.1 using the installed package in temporary projects. Setup needs network access.
+The release check inspects the installed files and verifies that the consumer resolves one copy of `bmad-method@7.2.1`. It installs both profiles in separate projects, checks safe refusal of BMAD 6 metadata and takes a blocked ticket through verified closure and retry. Setup needs network access.
 
 ```sh
 candidate=$(mktemp -d)
@@ -98,7 +99,7 @@ The archive and consumer installation remain in `$candidate` for inspection. A f
 
 ## Publish a release
 
-Update the version in the package manifest and lockfile. Add a matching version section to `CHANGELOG.md` with the user-visible changes, omitting routine upgrade reminders. Commit the changes, then push the commit and its matching stable version tag (for example, `v0.3.8`). GitHub Actions runs CI, installs the release tarball in a clean directory, publishes that tarball to npm, and uses the changelog section as the GitHub Release description. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
+Update the version in the package manifest and lockfile. Add a matching version section to `CHANGELOG.md` with the user-visible changes, omitting routine upgrade reminders. Commit the changes, then push the commit and its matching stable version tag (for example, `v0.3.8`). GitHub Actions runs CI, installs the release tarball in a clean directory, publishes that tarball to npm and compares its SHA-512 digest with the registry integrity value before creating the GitHub Release from the changelog section. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
 
 For the first publication only, set the repository variable `NPM_BOOTSTRAP_TAG` to the first tag before pushing it. Download the successful run's `npm-package` artifact and publish the tarball with `npm publish <tarball> --access public`. Verify installation from npm, create the GitHub Release for the same tag, configure the trusted publisher on npm, and remove the variable.
 

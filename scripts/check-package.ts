@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from 'node:fs/promises';
+import {stat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {checkInstallation, checkLockfile} from './package-contents.ts';
 import {snapshot} from '../test/helpers/project.ts';
 
 const consumer = process.argv[2];
@@ -26,12 +27,25 @@ function run(cwd: string, args: string[], expected = 0) {
 assert.equal(await realpath(installed), installed);
 assert.equal(await realpath(bin), path.join(installed,'dist/bin/mad-openspec.js'));
 assert.equal(run(consumer,['--version']).trim(), version);
+await checkLockfile();
+await checkInstallation(modules);
+const help = run(consumer,['--help']);
+for (const option of ['--initiative','--bmad-version <7.2.1>','--bmad-profile <planning|full>','0.5.1'])
+  assert.ok(help.includes(option),option);
+assert.doesNotMatch(help,/--(?:story-file|epics|sprint-status|bmad-manifest)\b/);
 const guide = await readFile(path.join(installed,'docs/usage.md'),'utf8');
-for (const example of ['mad-openspec@0.5.1','blob/v0.5.1/docs/usage.md','mad-openspec@0.6.0','7.2.1','migrate --begin --dry-run',
-  'migrate --finish --initiative','migrate --abort']) assert.ok(guide.includes(example), example);
-for (const asset of ['assets/bmad-7.2.1.json','assets/bmad7-graph.py','assets/bmad7-planning.md','assets/bmad-planning.md',
-  'schemas/change-input.schema.json','skills/mad-openspec-apply/SKILL.md']) {
-  await access(path.join(installed,'dist',asset));
+for (const example of ['mad-openspec@0.5.1','mad-openspec@0.6.0','migrate --begin --dry-run',
+  'migrate --finish --initiative','migrate --abort','connect --initiative','--bmad-profile full'])
+  assert.ok(guide.includes(example), example);
+const readme = await readFile(path.join(installed,'README.md'),'utf8');
+const changelog = await readFile(path.join(installed,'CHANGELOG.md'),'utf8');
+const notes = changelog.split(/^## /m).find(section=>section.startsWith('[0.6.0]'));
+assert.ok(notes,'Missing 0.6.0 release notes');
+for (const doc of [guide,readme,notes]) {
+  assert.ok(doc.includes('blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project'));
+  assert.match(doc,/7\.2\.1/);
+  assert.match(doc,/started (?:the migration|it|them)/);
+  assert.match(doc,/migrated BMAD 7 projects/);
 }
 console.log('Verified mad-openspec@' + version + ' and packaged assets');
 
@@ -41,35 +55,58 @@ async function put(root: string, file: string, text: string) {
   await writeFile(target,text);
 }
 
-async function setup(root: string) {
-  const selected = '7.2.1';
-  const preview = JSON.parse(run(root,['setup','--dry-run','--json']));
+async function persistentFiles(root: string) {
+  const files = await snapshot(root);
+  return Promise.all(Object.keys(files).sort().map(async file =>
+    [file,createHash('sha256').update(await readFile(path.join(root,file))).digest('hex'),
+      (await stat(path.join(root,file),{bigint:true})).mtimeNs]));
+}
+
+async function setup(root: string, profile: 'planning' | 'full') {
+  await mkdir(root);
+  const full = profile === 'full';
+  const chat = full ? 'Russian' : 'English';
+  const docs = full ? 'German' : 'English';
+  const args = full ? ['--bmad-version','7.2.1','--bmad-profile','full',
+    '--communication-language',chat,'--document-output-language',docs] : [];
+  const text = run(root,['setup','--dry-run',...args]);
+  for (const setting of ['bmad-method@7.2.1','core-tools@7.2.1','method@7.2.1','['+profile+']',chat,docs])
+    assert.ok(text.includes(setting),text);
+  const preview = JSON.parse(run(root,['setup','--dry-run','--json',...args]));
   assert.equal(preview.toolchain,'planned');
   assert.deepEqual(await readdir(root),[]);
-  const initial = JSON.parse(run(root,['setup','--json']));
+  const initial = JSON.parse(run(root,['setup','--json',...args]));
+  const before = await persistentFiles(root);
   const repeat = JSON.parse(run(root,['setup','--json']));
   for (const report of [preview,initial,repeat]) {
     const bmad = report.steps[0];
     assert.deepEqual(report.issues,[]);
     assert.equal(bmad.id,'bmad');
-    assert.equal(bmad.expected,selected);
-    assert.equal(bmad.profile,'planning');
-    assert.equal(bmad.communicationLanguage,'English');
-    assert.equal(bmad.documentOutputLanguage,'English');
+    assert.equal(bmad.expected,'7.2.1');
+    assert.equal(bmad.profile,profile);
+    assert.equal(bmad.communicationLanguage,chat);
+    assert.equal(bmad.documentOutputLanguage,docs);
     assert.equal(bmad.action,report === repeat ? 'skip' : 'install');
     assert.equal(bmad.installer,'bmad-method@7.2.1');
     assert.deepEqual(bmad.modules,{'core-tools':'7.2.1',method:'7.2.1'});
     if (report !== preview) {
       assert.equal(report.toolchain,'ready');
-      assert.equal(bmad.actual,selected);
+      assert.equal(bmad.actual,'7.2.1');
     }
   }
   assert.ok(repeat.steps.every((step: {action:string})=>step.action === 'skip'));
+  const skills = await readdir(path.join(root,'.agents/skills'));
+  for (const required of ['bmod-method','bmod-core-tools','bmad-agent-pm','bmad-agent-po'])
+    assert.ok(skills.includes(required),required);
+  assert.equal(skills.includes('bmad-build'),full);
+  const rule = await readFile(path.join(root,'.mad-openspec/bmad-planning.md'),'utf8');
+  assert.ok(rule.includes(`in "${chat}". Write BMAD documents and tickets in "${docs}"`));
   assert.ok(!(await readdir(path.join(root,'.mad-openspec'))).includes('config.json'));
-  const before = await snapshot(root);
+  assert.deepEqual(await persistentFiles(root),before);
   const conflict = JSON.parse(run(root,['setup','--bmad-version','6.12.4','--json'],1));
   assert.equal(conflict.issues[0].code,'SETUP_CONFLICT');
-  assert.deepEqual(await snapshot(root),before);
+  assert.deepEqual(await persistentFiles(root),before);
+  console.log('Verified BMAD 7.2.1 '+profile+' setup and repeat');
 }
 
 async function initiative(root: string) {
@@ -220,8 +257,8 @@ try {
   assert.deepEqual(await snapshot(legacy),before);
   console.log('Verified read-only refusal of BMAD 6');
   const project = path.join(root,'project');
-  await mkdir(project);
-  await setup(project);
+  await setup(project,'planning');
+  await setup(path.join(root,'full'),'full');
   await blockedJourney(project);
   console.log('Verified BMAD 7.2.1 through closure');
 } finally {

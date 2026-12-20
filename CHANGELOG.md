@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] · Unreleased
+
+- **Breaking change.** MadOpenSpec now supports only BMAD 7.2.1 repository tickets. Setup installs the planning profile by default. Use `--bmad-profile full` for both complete modules. Conversation and document languages still default independently to English.
+- Connect with `mad-openspec connect --initiative <path>`. Use the ticket index for change creation. The CLI resolves the story file and completes the ticket plan after it verifies the OpenSpec archive. Document and sprint flags have been removed.
+- Before upgrading a connected BMAD 6 project, follow the [MadOpenSpec 0.5.1 migration procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). The `migrate` command has been removed. Recover pending migrations with the CLI that started them. Native and migrated BMAD 7 projects on 0.5.0 or 0.5.1 can preview and run `mad-openspec update` directly.
+
 ## [0.5.1] · 2026-12-19
 
 - New BMAD 6 and 7 projects default to English for conversations and documents. Setup shows both languages in previews and installation reports. To keep the previous defaults for new projects, run `mad-openspec setup --communication-language Russian --document-output-language Russian`. Existing projects keep their settings.

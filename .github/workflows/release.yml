@@ -23,10 +23,12 @@ jobs:
           node-version: '22.20.0'
           cache: npm
       - name: Check the stable version tag
+        id: version
         run: |
           version=$(node -p "require('./package.json').version")
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           test "$GITHUB_REF_NAME" = "v$version"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
       - name: Extract release notes from the changelog
         run: |
           notes="$RUNNER_TEMP/release-notes.md"
@@ -55,13 +57,13 @@ jobs:
           mkdir "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
           npm install --prefix . "$RUNNER_TEMP/mad-openspec-$version.tgz"
-      - name: Verify BMAD 6 and 7 with the installed archive
+      - name: Verify BMAD 7 profiles, legacy refusal and ticket closure from the installed archive
         run: node scripts/check-package.ts "$RUNNER_TEMP/consumer"
       - uses: actions/upload-artifact@v4
         with:
           name: npm-package
           path: |
-            ${{ runner.temp }}/mad-openspec-*.tgz
+            ${{ runner.temp }}/mad-openspec-${{ steps.version.outputs.value }}.tgz
             ${{ runner.temp }}/release-notes.md
           if-no-files-found: error
 

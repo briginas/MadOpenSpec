@@ -28,7 +28,7 @@ For Russian documents as well, add `--document-output-language Russian` to both 
 
 To verify the selection, run `mad-openspec setup --dry-run --json` with the same flags and find the entry with `id` equal to `bmad` in `steps`. Check `expected`, `profile`, `communicationLanguage` and `documentOutputLanguage`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`.
 
-MadOpenSpec 0.6.0 refuses BMAD 6 projects. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
+MadOpenSpec 0.6.0 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
 
 Fresh OpenSpec artifacts use English. Setup preserves compatible installations and their settings. It reports conflicts for incompatible versions, modified skills, conflicting explicit settings, or unsafe paths. Keep the OpenSpec store inside the project and use the built-in schema without overrides.
 
@@ -53,6 +53,8 @@ Omit the version and profile to reuse a compatible installation. A conflicting v
 ### Planning changes to an existing product
 
 For BMAD 7, setup and update attach `.mad-openspec/bmad-planning.md` to `agent.persistent_facts` for `$bmad-agent-pm` and `$bmad-agent-po`. The PM compares requirements with the main specs before drafting or revising a PRD and passes the comparison and language preferences to bmad-facilitate. The PO checks the same baseline before splitting, revising or replanning tickets. Both report discrepancies during validation without editing the source. The agents use the saved OpenSpec root even before connection.
+
+Setup and update check the effective team, personal and cross-skill rules. Each agent loads the guidance once. If a managed rule has local edits or multiple attachments, resolve the conflict before retrying. Repeating a compatible setup preserves files and timestamps.
 
 BMAD 7 receives the [selected languages](#installation-and-setup) through project planning instructions.
 

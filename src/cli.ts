@@ -40,7 +40,8 @@ const help = `mad-openspec ${version}
 Setup по умолчанию устанавливает BMAD 7.2.1 (planning) в новом проекте.
 По умолчанию BMAD общается и пишет документы на английском (English).
 При первой установке задайте язык общения через --communication-language, а язык документов через --document-output-language.
-Connect подключает готовый backlog.
+Профиль full устанавливает оба модуля целиком. Connect подключает локальную инициативу с тикетами.
+Для нового переноса с BMAD 6 используйте MadOpenSpec 0.5.1. Незавершённый перенос восстановите исходной версией CLI.
 Status показывает сводку и открытые истории. --summary добавляет список по эпикам, --json выводит полный отчёт.
 Для BMAD 7 нужен Python 3.11+ с PyYAML.
 `;
@@ -98,9 +99,11 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
     if (argv[0] === 'setup') {
       const v = options(argv.slice(1), {'dry-run': {type:'boolean'}, json: {type:'boolean'}, ...stringOptions(['bmad-version','bmad-profile','openspec-root','user-name','communication-language','document-output-language'])});
       for (const [key,value] of Object.entries(v)) if (typeof value === 'string' && !value.trim()) invalid(`Пустая опция --${key}`);
-      await guardUpgrade(root);
       const bmadVersion = v['bmad-version'];
-      if (bmadVersion === '6.12.4') throw new CliError('SETUP_CONFLICT','Для установки BMAD 6 используйте MadOpenSpec 0.5.1. Поддерживается BMAD 7.2.1.');
+      if (bmadVersion === '6.12.4') {
+        await guardUpgrade(root);
+        throw new CliError('SETUP_CONFLICT','Поддерживается BMAD 7.2.1. Для переноса с BMAD 6 используйте MadOpenSpec 0.5.1.');
+      }
       if (bmadVersion !== undefined && bmadVersion !== '7.2.1') invalid('--bmad-version принимает 7.2.1');
       const profile = v['bmad-profile'];
       if (profile !== undefined && profile !== 'planning' && profile !== 'full') invalid('--bmad-profile принимает planning или full');

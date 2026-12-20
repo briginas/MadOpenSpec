@@ -6,45 +6,9 @@ Install MadOpenSpec tools and project skills reproducibly with one command. Reus
 
 ## Requirements
 
-### Requirement: Explicit noninteractive installation
-
-Setup SHALL install missing components noninteractively for Codex on Node.js 22.20.0 or later. It SHALL accept `--bmad-version 6.12.4|7.2.1`, reuse compatible installed or recorded selections and default fresh projects to BMAD 7.2.1 when omitted. Both versions SHALL use local OpenSpec 2.1.1 with the built-in `spec-driven` schema, six project-local OpenSpec core skills and the MadOpenSpec skills. Defaults MUST be independent of the operating system username and locale.
-
-#### Scenario: New project
-- **WHEN** the user runs `setup` in an existing project directory without BMAD or OpenSpec
-- **THEN** the command installs the pinned components and project skills
-- **AND** it reports each step's result and suggests running `connect` separately once the BMAD documents are ready
-
-#### Scenario: Missing prerequisite
-- **WHEN** the environment lacks a prerequisite for running an installer
-- **THEN** setup identifies the missing prerequisite before installing any component
-- **AND** it leaves installation of system runtimes and package managers to the user
-
-#### Scenario: Explicit BMAD 7 preview
-- **WHEN** the operator runs `setup --bmad-version 7.2.1 --dry-run` in an empty project with or without `--json`
-- **THEN** the plan identifies the installer, both module versions, the effective profile, local actions and prerequisite diagnostics
-- **AND** it performs no network access, installation, backlog discovery or writes
-
-#### Scenario: Unsupported version argument
-- **WHEN** the operator supplies an unsupported BMAD version
-- **THEN** setup exits with code 2 before writing or running installers
-
-#### Scenario: Default preview and installation agree
-- **GIVEN** an empty project with the required runtimes
-- **WHEN** the operator previews setup and then installs without specifying a version or profile
-- **THEN** both reports identify BMAD 7.2.1, the planning profile and the pinned core-tools and method modules
-- **AND** the preview leaves the directory empty and setup verifies the installed components before reporting readiness
-- **AND** setup leaves backlog connection to a separate command
-
-#### Scenario: Explicit BMAD 6 selection survives a repeat
-- **GIVEN** a fresh project
-- **WHEN** the operator installs with `--bmad-version 6.12.4` and then repeats setup without a version
-- **THEN** setup installs BMAD 6.12.4 with core and BMM and reuses that installation on the second run
-- **AND** the project stays on BMAD 6 even without a backlog connection
-
 ### Requirement: Reproducible component selection
 
-Setup MUST resolve installers from pinned MadOpenSpec dependencies and its lockfile. BMAD 6 SHALL use only core/BMM. BMAD 7 SHALL use `bmad-method` 7.2.1 and explicitly select both `core-tools` and `method` at v7.2.1 for Codex. Global installations, default branches, optional modules and npm dist-tags MUST NOT determine the installed components.
+Setup MUST resolve installers from pinned MadOpenSpec dependencies and its lockfile. The direct `bmad-method` 7.2.1 installer SHALL explicitly select both `core-tools` and `method` at v7.2.1 for Codex. Global installations, default branches, optional modules and npm dist-tags MUST NOT determine the installed components.
 
 #### Scenario: Different OpenSpec version on PATH
 - **WHEN** the global `openspec` has a different version and MadOpenSpec bundles OpenSpec 2.1.1
@@ -61,7 +25,7 @@ Setup MUST resolve installers from pinned MadOpenSpec dependencies and its lockf
 Setup SHALL first inspect every component and classify it as compatible, missing, or conflicting. For compatible components, it SHALL skip the installer and preserve existing files. Repeating a completed setup with the same parameters MUST preserve the contents and modification times of persistent project files.
 
 #### Scenario: Partially configured project
-- **WHEN** the correct BMAD version and BMM are installed but OpenSpec is missing
+- **WHEN** both verified BMAD 7.2.1 modules and the selected profile are installed but OpenSpec is missing
 - **THEN** setup skips BMAD and installs the missing OpenSpec and skills
 
 #### Scenario: Repeat setup
@@ -85,8 +49,8 @@ Setup MUST fail its preliminary checks before installing any component if it det
 - **THEN** setup reports an incomplete installation without skipping it as compatible or silently reinstalling it
 
 #### Scenario: Cross-version request
-- **WHEN** a BMAD 6 project requests BMAD 7 setup or the reverse
-- **THEN** setup reports the installed and requested versions before invoking any installer
+- **WHEN** a BMAD 6 installation requests setup for 7.2.1 or a BMAD 7 installation requests 6.12.4
+- **THEN** setup rejects the incompatible selection before invoking any installer and identifies the supported version and legacy migration path
 - **AND** it leaves all files, planning data, connection and story links untouched
 
 #### Scenario: Conflicting BMAD 7 project
@@ -125,19 +89,19 @@ Setup MUST verify the expected result of each step independently of the subproce
 Setup SHALL install and verify only tools and skills, independently of planning documents. It MUST NOT search for or validate a backlog, run connect, or create or modify integration configuration or story links. Connecting the backlog SHALL require a separate explicit user action. The setup result SHALL report tool readiness and omit the integration states `pending` and `ready`.
 
 #### Scenario: Planning documents do not yet exist
-- **WHEN** the user runs setup before creating epics and sprint status
+- **WHEN** the user runs setup before creating a local initiative or tickets
 - **THEN** setup installs missing tools and reports the result
 - **AND** it creates no `.mad-openspec/config.json`, stories, or changes
 
 #### Scenario: Backlog is ready
-- **WHEN** the user runs setup in a project with valid epics and sprint status
+- **WHEN** the user runs setup in a project with an existing repository ticket index
 - **THEN** the command only verifies and installs tools
 - **AND** the user can connect the backlog in a separate command
 
 #### Scenario: Invalid or ambiguous backlog
-- **WHEN** a project has multiple backlogs or invalid epics or sprint status
-- **THEN** the setup plan and result are independent of those documents
-- **AND** setup does not read them
+- **WHEN** the project contains multiple initiatives or a damaged ticket index
+- **THEN** the setup plan and result are independent of those tickets
+- **AND** setup does not read the indexes or ticket files
 
 #### Scenario: Project already connected
 - **WHEN** the user runs setup in a project with an existing integration configuration
@@ -157,11 +121,11 @@ Setup MUST restrict installation destinations to the physical project root and r
 
 ### Requirement: Select BMAD languages during setup
 
-Fresh BMAD 6 and 7 installations SHALL default conversation and document languages independently to English. Setup SHALL accept `--communication-language` and `--document-output-language` without prompting and report both effective languages in text and JSON previews and installation results. Repeated setup MUST preserve compatible settings when flags are omitted.
+Fresh BMAD 7.2.1 installations SHALL default conversation and document languages independently to English. Setup SHALL accept `--communication-language` and `--document-output-language` without prompting and report both effective languages in text and JSON previews and installation results. Repeated setup MUST preserve compatible settings when flags are omitted.
 
 #### Scenario: No language flags
-- **WHEN** an operator previews and installs either version in a new project without language flags
-- **THEN** both reports and the resulting BMAD configuration or planning instructions specify English for conversations and documents
+- **WHEN** an operator previews and installs either profile in a new project without language flags
+- **THEN** both reports and the resulting planning instructions specify English for conversations and documents
 
 #### Scenario: Override only the conversation language
 - **WHEN** the operator supplies only `--communication-language Russian` in a new project
@@ -190,30 +154,77 @@ Setup SHALL configure a new OpenSpec installation to produce English artifacts i
 
 ### Requirement: Deliver planning guidance through BMAD customization
 
-Setup and update SHALL deliver the OpenSpec reconciliation rule through project-local BMAD customization. For BMAD 6 this covers bmad-spec, bmad-prd, bmad-correct-course and bmad-create-epics-and-stories. For BMAD 7 this covers bmad-agent-pm and bmad-agent-po in both profiles. Both operations SHALL preserve other settings, support read-only preview and leave one effective rule attachment per target on repeat runs.
+Setup and update SHALL attach the OpenSpec reconciliation rule through project-local BMAD customization to `bmad-agent-pm` and `bmad-agent-po` in both profiles. Both operations MUST preserve unrelated settings, support read-only preview and leave one effective attachment per agent.
 
 #### Scenario: New or previously configured project
 - **WHEN** the user runs setup on a new project or update on an existing installation
-- **THEN** all four BMAD 6 workflows or both BMAD 7 agents load the guidance before backlog connection is needed
+- **THEN** both planning agents load the guidance before backlog connection is needed
 - **AND** team and personal settings remain effective
 
 #### Scenario: Repeat delivery
 - **WHEN** the user repeats a successful setup or update
-- **THEN** the workflows still load the rule once each and persistent files retain their contents and modification times
+- **THEN** each agent still loads the rule once and persistent files retain their contents and modification times
 
 #### Scenario: Independent language settings
 - **WHEN** the operator selects `--communication-language Russian --document-output-language English` during BMAD 7 setup
 - **THEN** the effective planning guidance requests Russian conversation and English documents, including delegated document creation
 - **AND** changing either selection on a fresh installation leaves the other independent and existing OpenSpec language settings survive
 
-### Requirement: Select a BMAD planning profile
+#### Scenario: Conflicting customization
+- **WHEN** setup or update finds a modified managed rule or duplicate effective references across customization layers
+- **THEN** the command reports a conflict before writes and preserves local edits
 
-Setup SHALL accept `--bmad-profile planning|full`, default to planning on fresh projects and report the effective profile in text and JSON previews. BMAD 6 planning SHALL install the brief, SPEC, PRD, architecture, UX, brainstorming, epics, sprint planning and correct-course skills plus the help, review, advanced elicitation and party mode helpers with matching manifests and catalogs. Setup MUST preserve unrelated skills and existing project output.
+### Requirement: Preserve interrupted profile changes
 
-#### Scenario: Fresh planning project
-- **WHEN** the operator runs `setup --bmad-version 6.12.4` in a fresh project
-- **THEN** only the thirteen selected BMAD skills are installed for Codex, with their assets and the shared BMAD runtime
-- **AND** explicitly selecting full installs the complete core/BMM skill set
+Setup MUST refuse an unfinished BMAD 6 profile change before running installers.
+
+#### Scenario: Profile backup
+- **WHEN** the previous CLI left a pending profile change
+- **THEN** setup preserves the backup and gives separate recovery instructions for the prior CLI
+
+### Requirement: Install BMAD 7 for Codex
+
+Setup SHALL install only BMAD 7.2.1 noninteractively for Codex on Node.js 22.20.0 or later. Omission and explicit `--bmad-version 7.2.1` SHALL select the same installer. Setup MUST use local OpenSpec 2.1.1 with the built-in `spec-driven` schema, six project-local OpenSpec core skills and the MadOpenSpec skills. Defaults MUST be independent of host username and locale.
+
+#### Scenario: New project
+- **WHEN** the user runs `setup` in an existing project directory without BMAD or OpenSpec
+- **THEN** the command installs the pinned components and project skills
+- **AND** it reports the result of each step and suggests a separate `connect` once a local initiative is available
+
+#### Scenario: Missing prerequisite
+- **WHEN** Node.js 22.20.0 or later, Git, uv or Python 3.11+ with PyYAML is unavailable for installation
+- **THEN** setup identifies the missing prerequisite before installing any component
+- **AND** it leaves installation of system runtimes and package managers to the user
+
+#### Scenario: Explicit BMAD 7 preview
+- **WHEN** the operator runs `setup --bmad-version 7.2.1 --dry-run` in an empty project with or without `--json`
+- **THEN** the report identifies the pinned installer, both module versions, effective profile, both languages, local actions and prerequisite diagnostics
+- **AND** it performs no network access, installation, backlog discovery or writes
+
+#### Scenario: Unsupported version argument
+- **WHEN** the operator supplies a version other than 7.2.1 or 6.12.4
+- **THEN** setup exits with code 2 before writing or running installers
+
+#### Scenario: Default preview and installation agree
+- **GIVEN** an empty project with the required runtimes
+- **WHEN** the operator previews setup and then installs without specifying a version or profile
+- **THEN** both reports identify BMAD 7.2.1, the planning profile, the pinned core-tools and method modules and English for each language
+- **AND** the preview leaves the directory empty and setup verifies the installed components before reporting readiness
+- **AND** setup leaves backlog connection to a separate command
+
+#### Scenario: Reject explicit BMAD 6 selection
+- **WHEN** an operator requests `setup --bmad-version 6.12.4` with or without preview or JSON output
+- **THEN** the CLI reports a setup conflict and identifies 7.2.1 and the 0.5.1 migration route
+- **AND** it starts no installer, makes no network requests and leaves the project unchanged
+
+### Requirement: Select a BMAD 7 planning or full profile
+
+Setup SHALL accept `--bmad-profile planning|full`, default to planning on fresh projects and report the effective profile in text and JSON previews and installation results. It MUST preserve unrelated skills and existing project output.
+
+#### Scenario: Select BMAD 7 planning or full
+- **WHEN** setup selects BMAD 7 in a fresh project by default or through `--bmad-version 7.2.1`
+- **THEN** planning includes the analyst, PM, PO, architect and UX agents, facilitation, support skills, module records and runtime, excluding delivery workflows such as build and code review
+- **AND** explicit full installs both complete modules with the same planning guidance
 
 #### Scenario: Invalid profile
 - **WHEN** setup receives an unsupported profile value
@@ -225,29 +236,15 @@ Setup SHALL accept `--bmad-profile planning|full`, default to planning on fresh 
 - **AND** missing required skills or assets cause a conflict even if a skill is missing from its manifest
 
 #### Scenario: Preserve existing profiles
-- **WHEN** setup encounters an existing full installation, including one from before profiles existed
+- **WHEN** setup encounters a verified BMAD 7 full installation and the operator omits the profile
 - **THEN** an ordinary setup reuses it
-
-#### Scenario: Migrate to planning
-- **WHEN** the user explicitly selects planning on a compatible BMAD 6 full installation
-- **THEN** preview lists the skills to remove and the modifying run removes only verified upstream skill directories, filters the catalogs and records planning
-- **AND** retained skills, unrelated skills, BMAD settings, backlog and story links are preserved
-- **AND** local changes or extra files in a removal candidate block setup before writes, a failed migration restores the previous installation, and repeat setup skips a completed migration
-
-#### Scenario: Select BMAD 7 planning or full
-- **WHEN** setup selects BMAD 7 in a fresh project by default or through `--bmad-version 7.2.1`
-- **THEN** planning includes the analyst, PM, PO, architect and UX agents, facilitation, support skills, module records and runtime, excluding delivery workflows such as build and code review
-- **AND** explicit full installs both complete modules with the same planning guidance
 
 #### Scenario: Repeat compatible BMAD 7 setup
 - **WHEN** the operator repeats a completed setup with matching or omitted selection flags
 - **THEN** setup reuses the verified version and profile and skips installation
 - **AND** all persistent contents and modification times remain unchanged, including customizations, unrelated skills, OpenSpec content and setup records
 
-### Requirement: Preserve interrupted profile changes
-
-Setup MUST refuse an unfinished BMAD 6 profile change before running installers.
-
-#### Scenario: Profile backup
-- **WHEN** the previous CLI left a pending profile change
-- **THEN** setup preserves the backup and gives separate recovery instructions for the prior CLI
+#### Scenario: Full profile with language overrides
+- **WHEN** the operator previews and installs `--bmad-version 7.2.1 --bmad-profile full --communication-language Russian --document-output-language German`
+- **THEN** the reports and installed full modules agree on the profile and versions
+- **AND** the PM and PO use Russian for conversation and German for documents

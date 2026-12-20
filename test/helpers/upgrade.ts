@@ -15,12 +15,16 @@ export const registry = '.mad-openspec/registry.json';
 export async function localMethod(t: TestContext, openspec = true) {
   const f = await makeProjectFixture(t,{openspec,prefix:'Mad проект ; $(literal)-'});
   await rm(path.join(f.root,'_bmad'),{recursive:true});
+  await copyPlanningInstallation(f.root);
+  return {...f,openspec:fakeOpenSpec(f.root)};
+}
+
+export async function copyPlanningInstallation(root: string) {
   for (const dir of ['_bmad','.agents/skills']) {
-    await cp(new URL('../../'+dir,import.meta.url),path.join(f.root,dir),{
+    await cp(new URL('../../'+dir,import.meta.url),path.join(root,dir),{
       recursive:true,filter:file=>!file.endsWith('.user.toml') && !file.includes('__pycache__') && !/^(openspec-|mad-openspec-)/.test(path.basename(file))
     });
   }
-  return {...f,openspec:fakeOpenSpec(f.root)};
 }
 
 export async function migrated(t: TestContext, version:string, setup:boolean) {

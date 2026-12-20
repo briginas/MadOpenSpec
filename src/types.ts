@@ -186,9 +186,8 @@ export interface ProcessOptions {cwd?: string; env?: NodeJS.ProcessEnv; timeout?
 export interface ProcessResult {code: number | null; stdout: string; stderr: string}
 export type ProcessRunner = (file: string, args: string[], options?: ProcessOptions) => Promise<ProcessResult>;
 export type BmadProfile = 'planning' | 'full';
-export type BmadVersion = '6.12.4' | '7.2.1';
 export interface SetupSettings {
-  bmadVersion?: BmadVersion;
+  bmadVersion?: '7.2.1';
   bmadProfile?: BmadProfile;
   userName: string;
   communicationLanguage: string;
@@ -197,7 +196,7 @@ export interface SetupSettings {
 }
 export type SetupOptions = Partial<SetupSettings> & {dryRun?: boolean};
 export interface Installers {
-  prerequisite?(version?: BmadVersion): Promise<void>;
+  prerequisite?(): Promise<void>;
   bmad(root: string, settings: Omit<SetupSettings, 'openspecRoot'>): Promise<void>;
   openspec(root: string): Promise<void>;
 }
@@ -208,7 +207,6 @@ export interface SetupStep {
   profile?: BmadProfile;
   communicationLanguage?: string;
   documentOutputLanguage?: string;
-  removeSkills?: string[];
   expected: string;
   actual: string | null;
   action: string;

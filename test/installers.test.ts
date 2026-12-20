@@ -8,11 +8,11 @@ import {setupProject} from '../src/setup.ts';
 test('installer adapters use pinned package, stable options and isolated user config',async t=>{
   const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'mad-adapter-')));t.after(()=>rm(root,{recursive:true,force:true}));
   const calls: [string, string[], import('../src/types.ts').ProcessOptions & {env: NodeJS.ProcessEnv}][]=[],logs: string[]=[];const i=makeInstallers({run:async(...args)=>{calls.push(args as [string, string[], import('../src/types.ts').ProcessOptions & {env: NodeJS.ProcessEnv}]);return {code:0,stdout:'installer log',stderr:''};},log:text=>logs.push(text)});
-  await i.bmad(root,{userName:'Developer',communicationLanguage:'Russian',documentOutputLanguage:'Russian'});await i.openspec(root);
-  assert.equal(JSON.parse(await readFile(path.join(path.dirname(bmadBin()),'../../package.json'),'utf8')).version,'6.12.4');
-  assert.deepEqual(calls[0][1].slice(1),['install','--directory',root,'--modules','bmm','--tools','codex','--user-name','Developer','--communication-language','Russian','--document-output-language','Russian','--output-folder','_bmad-output','--no-shims','--yes']);
+  await i.openspec(root);
+  assert.equal(JSON.parse(await readFile(path.join(path.dirname(bmadBin()),'../package.json'),'utf8')).version,'7.2.1');
+  assert.deepEqual(calls[0][1].slice(1),['init',root,'--tools','codex','--scope','project','--profile','core','--language','en','--no-animation']);
   for(const [,args,{env,cwd}]of calls){assert.equal(cwd,root);assert.notEqual(env.HOME,os.homedir());assert.notEqual(env.CODEX_HOME,process.env.CODEX_HOME);assert.equal(args.includes('latest'),false);}
-  assert.equal(logs.length,2);
+  assert.equal(logs.length,1);
 });
 test('process runner closes stdin and reports timeout and nonzero exit',async()=>{
   const r=await execute(process.execPath,['-e','process.stdin.on("end",()=>process.exit(7));process.stdin.resume()']);assert.equal(r.code,7);
@@ -26,7 +26,9 @@ test('BMAD 7 checks tools offline, pins both module refs and rejects installer f
   const i = makeInstallers({run:async (file,args,options)=>{
     calls.push(file);
     if (file === process.execPath) {
-      assert.match(args[0],/bmad-method-7.*bmad-method.js/);
+      assert.equal(args[0],bmadBin());
+      assert.equal(options?.cwd,root);
+      assert.notEqual(options?.env?.CODEX_HOME,process.env.CODEX_HOME);
       assert.deepEqual(args.slice(1),['install','--directory',root,'--modules','core-tools#v7.2.1,method#v7.2.1','--tools','codex','--yes','--copy','--no-telemetry']);
       assert.notEqual(options?.env?.HOME,os.homedir());
       assert.equal(options?.env?.BMAD_INSTALLER_SOURCE_OVERRIDE,undefined);

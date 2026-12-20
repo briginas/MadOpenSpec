@@ -402,6 +402,47 @@
           "remaining": 0
         }
       }
+    },
+    "2.3": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#2.3",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-bmad-7-only/tickets/story-install-and-verify-the-bmad-7-package.md",
+      "changeId": "story-2-3",
+      "inputHash": "f18d8e29338590b6eb1a61c087ef1de66a100c853492c5120b4958bd20f12824",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-20-story-2-3",
+      "receipt": {
+        "archive": {
+          "change": "story-2-3",
+          "archivedAs": "2026-12-20-story-2-3",
+          "path": "openspec/changes/archive/2026-12-20-story-2-3",
+          "specsUpdated": true,
+          "totals": {
+            "added": 3,
+            "modified": 8,
+            "removed": 2,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "8d7ef03a1fd5ec9caadedc2d05ffca42e2a897476cdabebca9d402a02ae5d3c5",
+          ".openspec.yaml": "b2425a4d5fd5c9c54833dd724d409cc932bfe4b87dec6f8b2de029ba2e9c8746",
+          "design.md": "386148c02f8e4f8a905e455868c9201dd497fe0b1ef09bf43a0f609d21392ca2",
+          "proposal.md": "2015e77d30e3a206a4b90903d755e80a6e5db31bb24820ab5f3778754b0d4ab2",
+          "specs/cli-distribution/spec.md": "a7a928c42480fc9e802fd12455c874a54ba725ee92ee02155d739eb79ef19880",
+          "specs/toolchain-setup/spec.md": "389bae1a108fc2a3dbc7636a068f7eaf72d75867534a6fcbefbac23aef73c4e6",
+          "tasks.md": "b5da8e60950ffed9c41fd6eec2165827729809d51e131ac1872635db87f7a237"
+        },
+        "mainSpecs": {
+          "openspec/specs/cli-distribution/spec.md": "42f75ea9104248c05593274df8b8fc04fb3e9cc48bf1997ed73cf1ca90475ad7",
+          "openspec/specs/toolchain-setup/spec.md": "9e1949bf73cd315d8cfecde5294a2a421d7e7a84b50f488bf35ff0a90a1ccbe3"
+        },
+        "tasks": {
+          "total": 13,
+          "completed": 13,
+          "remaining": 0
+        }
+      }
     }
   }
 }
