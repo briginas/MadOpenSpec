@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.6.0] · Unreleased
+## [0.6.0] · 2026-12-20
 
 - **Breaking change.** MadOpenSpec now supports only BMAD 7.2.1 repository tickets. Setup installs the planning profile by default. Use `--bmad-profile full` for both complete modules. Conversation and document languages still default independently to English.
 - Connect with `mad-openspec connect --initiative <path>`. Use the ticket index for change creation. The CLI resolves the story file and completes the ticket plan after it verifies the OpenSpec archive. Document and sprint flags have been removed.
@@ -38,6 +38,7 @@
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.6.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.6.0
 [0.5.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.1
 [0.5.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.0
 [0.4.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.4.0
