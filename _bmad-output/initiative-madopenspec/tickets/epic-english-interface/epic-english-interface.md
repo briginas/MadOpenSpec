@@ -7,6 +7,7 @@ sources: ["_bmad-output/initiative-madopenspec/initiative-madopenspec.md"]
 companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md"]
 after: []
 refined: true
+status: done
 risk: medium
 ---
 
