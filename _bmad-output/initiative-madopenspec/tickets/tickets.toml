@@ -11,3 +11,11 @@ title = "BMAD 7 only"
 description = "Maintainers can upgrade verified BMAD 7 projects and direct BMAD 6 users to the last migration toolchain."
 covers = ["R14", "R15", "R16", "R17", "R18", "R19", "R20"]
 after = []
+
+[[epic]]
+id = 3
+slug = "epic-english-interface"
+title = "English interface"
+description = "Developers can use the packaged CLI and documentation in English while retaining their project languages."
+covers = ["R21", "R22", "R23", "R24", "R25", "R26"]
+after = []

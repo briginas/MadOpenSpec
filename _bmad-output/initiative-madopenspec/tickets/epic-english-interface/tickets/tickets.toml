@@ -1,0 +1,14 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Use MadOpenSpec in English"
+description = "Developers can follow the packaged guide through setup, error recovery and story closure in English. Existing projects keep their languages and automation."
+verify = "Install the package in isolation, complete a multilingual ticket, then compare the preview and result of upgrading a separate 0.6.0 project."
+covers = ["R21", "R22", "R23", "R24", "R25", "R26"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "openspec/specs/agent-workflow/spec.md", "openspec/specs/project-integration/spec.md", "openspec/specs/workflow-status/spec.md", "openspec/specs/toolchain-setup/spec.md", "openspec/specs/story-change-preparation/spec.md"]
+references = ["architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-1, AD-2, AD-7 and AD-10", "specification — openspec/specs/workflow-status/spec.md, Text and JSON interfaces"]
+after = []
+hitl = false
+risk = "medium"
+refine = true

@@ -3,7 +3,7 @@ type: initiative
 title: MadOpenSpec
 sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md"]
 companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md"]
-status: done
+status: in-progress
 risk: high
 ---
 
@@ -43,6 +43,15 @@ R1–R13 record the delivered scope through 0.5.x. R14–R20 define 0.6.0 and su
 - R19: The release pipeline shall verify the packaged BMAD 7 workflow without installing or exercising BMAD 6.
 - R20: The usage guide shall direct BMAD 6 maintainers through MadOpenSpec 0.5.1 before upgrading to 0.6.0.
 
+R21–R26 cover the English interface after 0.6.0.
+
+- R21: MadOpenSpec shall present its CLI help, reports, progress and operational logs in English.
+- R22: IF a command fails, THEN MadOpenSpec shall provide its diagnostics and recovery guidance in English, including prose in JSON reports.
+- R23: MadOpenSpec shall ship English public documentation, examples and workflow instructions while keeping agent prompts responsive to the user's language.
+- R24: MadOpenSpec shall preserve command syntax, exit codes, error codes, JSON structure and machine-readable values across the language change.
+- R25: MadOpenSpec shall preserve project language settings, user data and external tool output in their original languages.
+- R26: WHEN upgrading a supported BMAD 7 project from 0.6.0, MadOpenSpec shall refresh unmodified managed skills without overwriting local edits.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -56,6 +65,7 @@ R1–R13 record the delivered scope through 0.5.x. R14–R20 define 0.6.0 and su
 - A second developer can trace each closed story to its archive even after later changes to the same specification.
 - The packaged CLI completes a BMAD 7 ticket and preserves migrated history on upgrade.
 - A rejected BMAD 6 operation leaves the project intact and identifies the migration version.
+- A developer can follow the packaged guide through setup, error recovery and story closure in English while retaining non-English project content.
 
 ## Boundaries
 
@@ -70,3 +80,4 @@ The release supports repository-backed tickets within the project root. External
 ## Notes
 
 - Decision: 2026-12-19 — Reopen the initiative for epic 2. Epic 1 and its archived BMAD 6 input remain historical evidence. The archive is excluded from new planning.
+- Decision: 2026-12-20 — Reopen the initiative for one English interface story in epic 3. Preserve both completed epics and the 0.6.0 product baseline.
