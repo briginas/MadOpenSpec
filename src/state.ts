@@ -1,7 +1,7 @@
 import {asError} from './errors.ts';
 import type {Registry, StoryLink} from './types.ts';
 import {createHash, randomUUID} from 'node:crypto';
-import {readFile, writeFile, mkdir, rename, rm, open} from 'node:fs/promises';
+import {readFile, writeFile, mkdir, rename, rm, open, lstat} from 'node:fs/promises';
 import path from 'node:path';
 import {assertWritablePath} from './paths.ts';
 import {CliError} from './errors.ts';
@@ -77,16 +77,15 @@ export async function writeRegistry(root: string, registry: unknown) {
 
 export const journalFile = '.mad-openspec/migration/pending.json';
 export const migrationPending = () => new CliError('MIGRATION_PENDING',
-  'Миграция BMAD не завершена. Проверьте mad-openspec migrate --finish --initiative <path> --dry-run или восстановите BMAD 6 перед migrate --abort.', {path:journalFile});
+  'Миграция BMAD не завершена. Сохраните журнал и резервные копии. Проверьте повреждения и восстановите проект той версией CLI, которая начала миграцию.', {path:journalFile});
 
 export async function guardMigration(root: string) {
-  const file = await assertWritablePath(root,journalFile);
-  try {await readFile(file);}
-  catch (error) {if (asError(error).code === 'ENOENT') return; throw error;}
+  try {await lstat(await assertWritablePath(root,journalFile));}
+  catch (error) {if (asError(error).code === 'ENOENT') return; throw migrationPending();}
   throw migrationPending();
 }
 
-export async function withProjectLock<T>(root: string, action: () => Promise<T>, {migration = false} = {}): Promise<T> {
+export async function withProjectLock<T>(root: string, action: () => Promise<T>): Promise<T> {
   const file = await assertWritablePath(root, '.mad-openspec/write.lock');
   await mkdir(path.dirname(file), {recursive: true});
   let handle;
@@ -97,7 +96,7 @@ export async function withProjectLock<T>(root: string, action: () => Promise<T>,
   }
   try {
     await handle.writeFile(JSON.stringify({pid: process.pid, startedAt: new Date().toISOString()}));
-    if (!migration) await guardMigration(root);
+    await guardMigration(root);
     return await action();
   } finally {await handle.close(); await rm(file, {force: true});}
 }

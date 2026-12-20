@@ -84,7 +84,7 @@ export async function queryTickets(root: string, initiative: string, ref?: strin
 
 export async function selectInitiative(root: string, explicit?: string) {
   const {output, active} = await installation(root);
-  let selected = explicit ?? (active ? path.resolve(output, active) : undefined);
+  let selected = explicit;
   if (explicit !== undefined && (!explicit.trim() || path.isAbsolute(explicit)))
     throw new CliError('INVALID_ARGUMENTS', '--initiative требует относительный путь от корня проекта');
   if (!selected) {
@@ -103,9 +103,9 @@ export async function selectInitiative(root: string, explicit?: string) {
     };
     await scan(output);
     const paths = [...candidates].sort();
-    if (!paths.length) throw new CliError('BACKLOG_NOT_FOUND', 'Не найдена инициатива BMAD 7', {path: output});
+    if (!paths.length && !active) throw new CliError('BACKLOG_NOT_FOUND', 'Не найдена инициатива BMAD 7', {path: output});
     if (paths.length > 1) throw new CliError('BACKLOG_AMBIGUOUS', `Укажите --initiative <path>: ${paths.join(', ')}`, {candidates: paths});
-    selected = paths[0];
+    selected = active ? path.resolve(output, active) : paths[0];
   }
   const folder = await realpath(await assertWritablePath(root, selected));
   if (!/^initiative-.+/.test(path.basename(folder))) throw new CliError('INVALID_BACKLOG', 'Выберите каталог initiative-<slug>', {path: selected});

@@ -6,91 +6,32 @@ Extract prerequisites deterministically from explicit BMAD story fields and chec
 
 ## Requirements
 
-### Requirement: Extract dependencies from each story's field
-
-For BMAD 6, the `dependencies extract [--json]` command SHALL read the configured backlog and extract the `Dependencies` or `Зависимости` field from each `Story N.M` section. The CLI MUST ignore frontmatter, epic fields, fenced code blocks, and mentions outside the field. The report SHALL include the story ID, title, `extractionState`, `dependsOn`, and diagnostics with the source field and line number.
-
-#### Scenario: Story fields in the worked example
-- **WHEN** story 1.1 declares `только существующий движок и интерфейс; Story 1.2 для завершения этой story не требуется.` and story 1.2 declares `Story 1.1; будущих stories нет.`
-- **THEN** extraction returns `known` and `[]` for 1.1, and `known` and `["1.1"]` for 1.2
-
-#### Scenario: Fields outside a story and references in acceptance criteria
-- **WHEN** a document contains an epic-level Dependencies field, frontmatter with `dependencies: pass`, a fenced example, or a reference to Story 1.2 in acceptance criteria
-- **THEN** none of these supplies a story's dependency field or creates an edge
-
-#### Scenario: Supported field formatting
-- **WHEN** a field uses `**Dependencies:**`, `**Dependencies**:`, or either form with the Russian label `Зависимости`
-- **THEN** the CLI matches the label case-insensitively and reads the field value to the end of its paragraph
-
-### Requirement: Match the complete field value against a closed grammar
-
-The CLI SHALL match the entire field value against the documented closed grammar. A positive list of `Story N.M` references creates required edges. An explicit declaration of no story dependencies yields `[]`. Negated mentions MUST NOT create edges. Any unrecognized remainder MUST yield `unknown` and discard partial matches. The CLI MUST NOT invoke an LLM or infer dependencies from story order or numbers.
-
-#### Scenario: Explicit list of prerequisites
-- **WHEN** the field contains `Story 1.1, Story 1.2.` or `Story 1.1, Story 1.2; будущих stories нет.`
-- **THEN** the direct prerequisites are `["1.1", "1.2"]`
-
-#### Scenario: Explicit declaration of no dependencies
-- **WHEN** the field contains `none`, `нет`, `отсутствуют`, or `нет зависимостей между stories`, optionally followed by a period
-- **THEN** extraction returns `known` and `[]`
-
-#### Scenario: Negating one dependency leaves the list unknown
-- **WHEN** the entire field value is `Story 1.2 не требуется`
-- **THEN** extraction returns `unknown` and `dependsOn: null`
-- **AND** it neither creates an edge to 1.2 nor supplies an empty list
-
-#### Scenario: A positive dependency followed by a negative clause
-- **WHEN** the field contains `Story 1.1; будущих stories нет.`
-- **THEN** the CLI retains the dependency on 1.1 because the final clause only excludes future stories
-
-#### Scenario: Unsupported text after a recognized reference
-- **WHEN** the field contains `Story 1.1; возможно, ещё авторизация`
-- **THEN** the CLI returns `unknown` and `dependsOn: null` with the full source value
-- **AND** it discards the recognized prefix as an incomplete list
-
-### Requirement: Unknown and ambiguous fields
-
-A missing, empty, repeated, or ambiguous field SHALL yield `extractionState: unknown` and `dependsOn: null`. The CLI MUST NOT pick the first duplicate or treat an unknown list as empty. Extraction SHALL exit with 0 only for a fully known, valid graph, with 1 for unknown or invalid data or a read error, and with 2 for invalid arguments. JSON stdout MUST contain one report.
-
-#### Scenario: Missing field
-- **WHEN** a story has no dependency field
-- **THEN** the CLI reports its ID, `unknown`, and a missing-field diagnostic asking for clarification
-
-#### Scenario: Duplicate or conflicting fields
-- **WHEN** a story has two dependency fields, even if one uses `Dependencies` and the other `Зависимости`
-- **THEN** the CLI returns `unknown` and identifies both locations
-
-#### Scenario: Unrecognized wording
-- **WHEN** the full value does not match any supported pattern
-- **THEN** the CLI reports `unknown`, shows the source line, and asks for clarification
-- **AND** it neither calls an LLM nor accepts a manual graph in place of the parser result
-
 ### Requirement: Structural validity of the extracted graph
 
-The CLI MUST detect duplicate story IDs, duplicate edges, references to missing IDs, self-dependencies, and cycles, including cross-epic cycles. Diagnostics SHALL identify the participating IDs and show a closed chain for a cycle. Unknown fields MUST remain unknown during validation, even when the known edges contain no cycle.
+The CLI MUST detect duplicate ticket IDs, duplicate edges, missing targets, self-dependencies and cycles across tickets and epic gates. Diagnostics SHALL identify participants and show a closed chain for a cycle. Uncertain references MUST remain unresolved even in an otherwise acyclic graph.
 
 #### Scenario: Missing prerequisite story
 - **WHEN** story 1.3 explicitly depends on story 9.1, which is absent from the backlog
 - **THEN** the CLI reports `invalid` for that dependency and shows IDs 1.3 and 9.1
 
 #### Scenario: Cross-epic cycle
-- **WHEN** the fields declare that 1.1 depends on 2.1 and 2.1 depends on 1.1
+- **WHEN** structured references link 1.1 to 2.1 and 2.1 to 1.1
 - **THEN** the CLI reports `invalid` and the chain `1.1 -> 2.1 -> 1.1`
 
 #### Scenario: Unknown part of the graph
-- **WHEN** the known edges contain no cycle but one story has an unknown field
-- **THEN** full-backlog extraction exits with 1 and retains `unknown` for that story
+- **WHEN** a ticket has unreliable prerequisite evidence in an otherwise acyclic graph
+- **THEN** full extraction exits with 1 and retains the affected diagnostic
 
 ### Requirement: Read current sources without side effects
 
-Extraction, check, and status SHALL derive the graph from the current configured backlog without using a stored or manually registered graph. Extraction SHALL return the source path and the SHA-256 hash of the bytes read. These commands MUST NOT create locks, metadata, or changes, edit BMAD documents, or update checklists. If data changes after it is read and before the check completes, the check MUST deny permission to start.
+Extraction, check and status SHALL read current ticket evidence without locks, caches, metadata or edits. Extraction SHALL identify the initiative index and report SHA-256 hashes of the sources read. The CLI MUST recheck relevant sources, ownership and completion evidence before returning readiness.
 
 #### Scenario: Dependency changes between calls
-- **WHEN** a story's backlog field changes and the check runs again
-- **THEN** the check uses the new value without requiring registration or cache removal
+- **WHEN** a ticket’s structured prerequisites change between checks
+- **THEN** the next check uses the new references without registration or cache removal
 
 #### Scenario: Source changes during the check
-- **WHEN** the backlog, sprint status, or registry changes after it is read and before the check finishes
+- **WHEN** the connection, ticket tree, registry or required archive evidence changes during a check
 - **THEN** the CLI reports `unknown` and `SOURCE_CHANGED` and denies permission to start
 
 #### Scenario: Read-only commands
@@ -120,7 +61,7 @@ An unlinked prerequisite SHALL count as complete when its BMAD status is unambig
 
 ### Requirement: Targeted pre-implementation check
 
-The `change check --story <N.M> [--json]` command SHALL check the selected story's field, its entire reachable prerequisite graph, and each prerequisite's completion. The result SHALL include `storyId`, `dependencyState`, `dependsOn`, `blockedBy`, and `issues`. Only `ready` allows implementation to proceed. States `blocked`, `unknown`, and `invalid` prevent it. The CLI MUST exit with 0 for `ready`, 1 when it denies permission to start, and 2 for invalid arguments.
+`change check --story N.M [--json]` SHALL verify the selected ticket, all reachable prerequisites and inherited gates, including dependencies of completed tickets. It SHALL return `storyId`, `dependencyState`, `dependsOn`, `epicGates`, `blockedBy` and `issues`. Only `ready` exits with 0. Blocked, unknown and invalid results exit with 1. Invalid arguments exit with 2.
 
 #### Scenario: Incomplete direct dependency
 - **WHEN** story 1.2 depends on incomplete story 1.1
@@ -128,47 +69,47 @@ The `change check --story <N.M> [--json]` command SHALL check the selected story
 - **AND** the message says that story 1.2 is blocked until story 1.1 is complete and includes the current title and status of 1.1
 
 #### Scenario: Dependency chain
-- **WHEN** story 2.1 depends on 1.3, which depends on 1.1, and both prerequisites are incomplete
-- **THEN** the result includes both incomplete prerequisites with their dependency chains from 2.1
-- **AND** the message suggests completing 1.1 first if its field and prerequisites allow it to start
+- **WHEN** 2.1 requires 1.3, which requires 1.1, and both are unfinished
+- **THEN** the result includes both prerequisites and their chains from 2.1
+- **AND** the message identifies 1.1 as the first prerequisite if eligible
 
 #### Scenario: Transitive dependency through a completed story
 - **WHEN** story 2.1 depends on completed story 1.3 but transitive prerequisite 1.1 is incomplete
 - **THEN** the check blocks 2.1 and shows the chain `2.1 -> 1.3 -> 1.1`
 
 #### Scenario: Unknown field on a reachable prerequisite
-- **WHEN** the selected story's field is recognized but a direct or transitive prerequisite has an unknown field
-- **THEN** the check returns `unknown` and exits with 1 even if that prerequisite is marked `done`
-- **AND** it identifies the story ID and the field at issue
+- **WHEN** a reachable ticket has an unreliable `after` field
+- **THEN** the check returns `unknown` and exits with 1 even if that ticket is done
+- **AND** the diagnostic identifies the ticket and source
 
 #### Scenario: Independent story with an unrelated graph error
-- **WHEN** the selected story explicitly declares no dependencies and an unrelated story has an unrecognized field or participates in a separate cycle
-- **THEN** the selected story's check returns `ready` and exits with 0
-- **AND** full-backlog extraction continues to report the unrelated problems
+- **WHEN** the selected ticket has no prerequisites and another branch contains an unresolved reference or cycle
+- **THEN** the selected check returns `ready` and exits with 0
+- **AND** full extraction reports the unrelated problems
 
 #### Scenario: All prerequisites complete
-- **WHEN** the selected and reachable fields are known, the branch is valid, and every prerequisite is verifiably complete
+- **WHEN** all reachable ticket dependencies and gates are known, valid and verifiably complete
 - **THEN** the check returns `ready` with an empty `blockedBy` and exits with 0
 
 ### Requirement: Preparation and recovery remain available
 
-Blocked or unknown dependencies MUST NOT prevent OpenSpec change creation or refinement. Reading dependencies SHALL remain independent of the original change input. Unknown or invalid fields MUST NOT prevent normal close or recovery of an operation already in progress, so prerequisites can still be completed.
+Unfinished, unknown or invalid prerequisites MUST NOT by themselves prevent preparation, refinement, close or recovery. The CLI SHALL read current dependencies independently of the original change input and verify ownership and operation-specific preconditions.
 
 #### Scenario: Prepare a change in advance
 - **WHEN** the developer prepares a change for a story with incomplete or unknown prerequisites
 - **THEN** preparation can proceed and the implementation restriction is reported explicitly
 
 #### Scenario: Correct the field of a story with an existing change
-- **WHEN** the dependency field is updated in BMAD and the CLI reads it again
-- **THEN** the existing change retains its original input hash, marker, artifacts, and link
+- **WHEN** the owner corrects the ticket’s `after` field and the CLI reads it again
+- **THEN** the existing change retains its original input hash, marker, artifacts and link
 
 #### Scenario: Recover a prerequisite story
-- **WHEN** a prerequisite needs another close attempt and its dependency fields are still unrecognized
-- **THEN** the normal close workflow remains available and checks its own preconditions
+- **WHEN** a prerequisite needs another close attempt while its upstream dependencies are unresolved
+- **THEN** close remains available and verifies its own preconditions
 
 ### Requirement: Resolve structured BMAD 7 prerequisites
 
-For BMAD 7, extraction, status and targeted checks SHALL use the versioned interface's structured `after` references and inherited epic gates. They MUST resolve sibling, cross-epic and whole-epic references within the selected initiative and evaluate all reachable prerequisites. The Markdown dependency grammar applies only to BMAD 6.
+Extraction, status and targeted checks SHALL resolve only structured `after` references and inherited epic gates through the BMAD 7.2.1 ticket interface. They MUST evaluate sibling, cross-epic and whole-epic prerequisites within the selected initiative. Ticket order, narrative text and manually supplied graphs MUST NOT establish edges.
 
 #### Scenario: Sibling and cross-epic chain
 - **GIVEN** 2.2 depends on sibling 1 and 2.1 depends on 1.3 in another epic
@@ -192,6 +133,15 @@ For BMAD 7, extraction, status and targeted checks SHALL use the versioned inter
 - **WHEN** the developer checks an affected story
 - **THEN** the CLI reports the unresolved reference or closed cycle chain, returns `invalid` and exits with 1
 - **AND** a separately verifiable branch retains its own result
+
+#### Scenario: Extraction report
+- **WHEN** the developer runs `dependencies extract --json`
+- **THEN** stdout contains a single report with ticket IDs, titles, extraction states, direct dependencies, epic gates and diagnostics
+- **AND** a known valid graph exits with 0, unknown or invalid data or read errors exit with 1 and invalid arguments exit with 2
+
+#### Scenario: Uncertain list
+- **WHEN** the interface cannot establish a ticket’s direct prerequisites because its sources disagree
+- **THEN** the report identifies the affected ticket and source and keeps unresolved dependencies null instead of assuming independence
 
 ### Requirement: Verify BMAD 7 completion from current sources
 
@@ -218,23 +168,3 @@ MadOpenSpec SHALL require `done` for every prerequisite and verify the scoped li
 - **WHEN** a source changes or a previously absent plan appears before the check finishes
 - **THEN** the check returns `unknown` with `SOURCE_CHANGED` and exits with 1
 - **AND** the read creates no lock, plan, cache or change
-
-### Requirement: Preserve dependency decisions across BMAD migration
-
-Migration MUST compare the declared prerequisites and readiness results of every original story with the converted ticket graph, including inherited gates, reachable blockers and linked completion evidence. Unknown or invalid dependencies MUST block migration.
-
-#### Scenario: Unresolved prerequisites
-- **GIVEN** an original dependency declaration is missing, ambiguous or invalid
-- **WHEN** the owner previews or starts migration
-- **THEN** the report identifies the story and source problem and the CLI never substitutes an empty list
-
-#### Scenario: Changed prerequisite
-- **GIVEN** a converted ticket drops a completed dependency or gains an inherited gate
-- **WHEN** the owner checks or finalizes the conversion
-- **THEN** the CLI reports the difference and refuses to switch even if the current readiness result is unchanged
-
-#### Scenario: Equivalent decisions
-- **GIVEN** the source contains both ready and transitively blocked stories
-- **WHEN** migration succeeds
-- **THEN** fresh targeted checks return the same decisions and blocking chains for the mapped stories
-- **AND** review and in-review both remain incomplete

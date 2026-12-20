@@ -3,19 +3,18 @@ import {randomUUID} from 'node:crypto';
 import {isScalar, parseDocument} from 'yaml';
 import {realpath, lstat, writeFile, readFile, rename, rm, link} from 'node:fs/promises';
 import {ticketSnapshot} from './bmad7-snapshot.ts';
-import {bmad7} from './bmad-adapter.ts';
 import {asError, CliError} from './errors.ts';
 import {assertWritablePath} from './paths.ts';
 import {canonicalHash, readRegistry} from './state.ts';
 import type {Project, Registry, StoryLink} from './types.ts';
-import type {TicketTree} from './bmad7.ts';
+import {readTicketTree, type TicketTree} from './bmad7.ts';
 
 export function checkTicketIdentity(tree: TicketTree, id: string, link: StoryLink) {
   const ticket = tree.stories.get(id)?.ticket;
   if (link.original && (!tree.legacyStoryIds.has(id) || tree.legacyKeys.get(id) !== link.original.statusKey ||
       [...tree.legacyKeys.values()].filter(key=>key === link.original!.statusKey).length !== 1))
     throw new CliError('CHANGE_CONFLICT','Ключ v6_key изменён или неоднозначен: '+id,{storyId:id});
-  if (!ticket || link.source !== ticket.index || link.statusKey !== tree.statuses.story(id).key || (link.storyFile && link.storyFile !== ticket.leaf))
+  if (!ticket || link.source !== ticket.index || link.statusKey !== tree.statuses.story(id).key || link.storyFile !== ticket.leaf)
     throw new CliError('CHANGE_CONFLICT', 'Связь не принадлежит выбранному тикету ' + id, {storyId: id});
   if (Boolean(link.archivePath) !== ['closed','archived'].includes(link.phase))
     throw new CliError('CHANGE_CONFLICT', 'Путь архива не соответствует фазе связи ' + id);
@@ -27,7 +26,8 @@ export async function ticketForWrite(project: Project, id: string, registry: Reg
   const initiative = config.bmad.initiative;
   if (!initiative) throw new CliError('INVALID_CONFIG', 'Не выбрана инициатива');
   const snapshot = await ticketSnapshot(root, initiative, {trackRegistry: false});
-  const tree = await bmad7.read(root, initiative, snapshot);
+  // A graph error can block implementation without changing the owner or plan destination.
+  const tree = await readTicketTree(root, initiative, snapshot, {inspectGraph: true});
   const ticket = tree.stories.get(id)?.ticket;
   const target = tree.planTargets.get(id);
   const issue = tree.issues[0];

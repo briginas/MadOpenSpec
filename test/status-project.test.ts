@@ -1,165 +1,182 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {writeFile, mkdir, rm, symlink, readFile} from 'node:fs/promises';
 import path from 'node:path';
-import {runCli} from '../src/cli.ts';
-import {collectProjectStatus} from '../src/status-project.ts';
-import {configuredFixture, makeProjectFixture, readyChangeFixture, snapshot} from './helpers/project.ts';
-import type {BmadConfig, OpenSpec, StatusReport} from '../src/types.ts';
+import {rm, symlink} from 'node:fs/promises';
+import {fixture, initiative, invoke, put, ticket, tree} from './helpers/bmad7.ts';
+import {snapshot} from './helpers/project.ts';
+import {methodManifest} from '../src/bmad7-install.ts';
+import type {StatusReport} from '../src/types.ts';
 
-const config: BmadConfig = {core: {output_folder: 'planning'}, modules: {bmm: {planning_artifacts: '{project-root}/{output_folder}', implementation_artifacts: '{project-root}/planning'}}};
-async function unconnected(t: Parameters<typeof makeProjectFixture>[0]) {
-  const f = await makeProjectFixture(t);
-  await writeFile(path.join(f.root, '_bmad/config.toml'), '# config resolved by fixture\n');
-  return f;
+const index = initiative + '/tickets/tickets.toml';
+const directory = initiative + '/tickets/epic-1/tickets/';
+
+async function views(f: Awaited<ReturnType<typeof fixture>>, code: number, epicAvailable = true) {
+  const before = await snapshot(f.root);
+  const read = async (...flags: string[]) => {
+    const result = await invoke(f, 'status', ...flags);
+    assert.equal(result.code, code, result.out + result.err);
+    assert.equal(result.err, '');
+    assert.deepEqual(await snapshot(f.root), before);
+    return result.out;
+  };
+  const json = await read('--json');
+  assert.equal(await read('--summary', '--json'), json);
+  const report: StatusReport = JSON.parse(json);
+  assert.equal(report.schemaVersion, 1);
+  assert.deepEqual(report.inputs.sprintStatus, {state: 'unknown', path: null});
+  const text = await read(), summary = await read('--summary');
+  const epic = epicAvailable ? await read('--epic', '1') : '';
+  assert.doesNotMatch([text, summary, epic, ...report.summary.nextSteps].join('\n'), /sprint|спринт|пол[ея] Dependencies/i);
+  return {report, text, summary, epic};
 }
-async function invoke(root: string, args: string[], openspec?: OpenSpec, resolveConfig = async () => config) {
-  let stdout = '', stderr = '';
-  const code = await runCli(args, {cwd: root, openspec, resolveConfig, stdout: text => {stdout += text;}, stderr: text => {stderr += text;}});
-  return {code, stdout, stderr};
-}
 
-test('summary and JSON have parity, stable ordering and no writes', async t => {
-  const f = await readyChangeFixture(t), before = await snapshot(f.root);
-  const json = await invoke(f.root, ['status', '--json'], f.adapter);
-  const both = await invoke(f.root, ['status', '--summary', '--json'], f.adapter);
-  assert.equal(json.code, 0); assert.equal(json.stderr, ''); assert.equal(both.stdout, json.stdout);
-  const report: StatusReport = JSON.parse(json.stdout);
-  const summary = await invoke(f.root, ['status', '--summary'], f.adapter);
-  assert.equal(summary.code, 0); assert.match(summary.stdout, /Эпик 1 — Команда/);
-  assert.match(summary.stdout, /Эпик 2 — Отчёты/); assert.match(summary.stdout, /задачи выполнены, ожидает закрытия/);
-  for (const row of report.stories) {assert.ok(summary.stdout.includes(row.storyId)); assert.ok(summary.stdout.includes(row.title!));}
-  assert.deepEqual(await snapshot(f.root), before);
-  assert.equal((await invoke(f.root, ['status', '--summary', '--summary'])).code, 2);
-  assert.equal((await invoke(f.root, ['status', '--summary', '--bogus'])).code, 2);
-  assert.match((await invoke(f.root, ['status', '--help'])).stdout, /--summary/);
-});
-
-test('missing Dependencies allow story selection but keep the implementation check unknown', async t => {
-  const f = await configuredFixture(t);
-  const backlog = ['## Epic 1: Team', '### Story 1.1: Create', '### Story 1.2: Invite'];
-  await writeFile(path.join(f.root, f.paths.epics), backlog.join('\n'));
-
-  const json = await invoke(f.root, ['status', '--json'], f.adapter);
-  assert.equal(json.code, 0);
-  const report: StatusReport = JSON.parse(json.stdout);
-  assert.equal(report.summary.stage, 'ready');
-  assert.match(report.summary.nextSteps.join(' '), /Выберите.*mad-openspec-prepare/);
-  assert.deepEqual(report.stories.map(row => row.storyId), ['1.1', '1.2']);
-  for (const row of report.stories) {
-    assert.equal(row.dependencyState, 'unknown');
-    assert.equal(row.dependsOn, null);
-    const [issue] = row.issues;
-    assert.equal(issue.code, 'DEPENDENCIES_FIELD_MISSING');
-    assert.equal(issue.path, f.paths.epics);
-    assert.ok(backlog[Number(issue.line) - 1].startsWith(`### Story ${row.storyId}:`));
+test('ticket views preserve raw states, sources and counts before and after connection', async t => {
+  const f = await fixture(t);
+  await tree(f.root, [
+    ticket('1.10', 'done'), ticket('1.2', '', [], [], true), ticket('1.1'),
+    ticket('1.3', 'blocked', [1]), ticket('1.4', 'built'), ticket('1.5', 'in-review')
+  ]);
+  for (const connected of [false, true]) {
+    if (connected) assert.equal((await invoke(f, 'connect')).code, 0);
+    const {report, text, summary, epic} = await views(f, 0);
+    assert.equal(report.inputs.connection.state, connected ? 'present' : 'missing');
+    assert.deepEqual(report.inputs.initiative, {path: initiative, state: 'present'});
+    assert.deepEqual(report.inputs.backlog, {path: index, state: 'present'});
+    assert.equal(report.summary.stage, connected ? 'implementation' : 'not-connected');
+    assert.deepEqual(report.summary.activeStoryIds, ['1.3', '1.4', '1.5']);
+    assert.deepEqual(report.summary.counts, {total: 6, 'not-started': 2, prepared: 0, 'in-progress': 3, 'tasks-complete': 0, done: 1, attention: 0, unknown: 0});
+    assert.deepEqual(report.epics[0].counts, report.summary.counts);
+    assert.deepEqual(report.epics[0].storyIds, ['1.1', '1.2', '1.3', '1.4', '1.5', '1.10']);
+    assert.deepEqual(report.stories.map(s => s.bmadStatus), ['planned', 'backlog', 'blocked', 'built', 'in-review', 'done']);
+    for (const row of report.stories) {
+      const id = row.storyId.split('.')[1];
+      const planned = Number(id) > 2;
+      assert.deepEqual(row.ticket, {
+        initiative, epicSlug: 'epic-1', entryId: id, index: directory + 'tickets.toml',
+        leaf: id === '2' ? directory + 'story-2.md' : null,
+        plan: planned ? directory + 'story-item-' + id + '-plan.md' : null,
+        planStatus: planned ? row.bmadStatus : null
+      });
+      assert.equal(row.tasks, null);
+      assert.equal(row.dependencyState, connected ? (id === '3' ? 'blocked' : 'ready') : 'unknown');
+      for (const output of [summary, epic]) {
+        const line = output.split('\n').find(line => line.includes(row.title! + ' '));
+        assert.ok(line);
+        assert.ok(line.includes('BMAD: ' + row.bmadStatus));
+        assert.ok(line.includes(row.ticket.leaf ?? row.ticket.index));
+        assert.ok(line.includes(row.ticket.plan ?? 'без плана'));
+      }
+    }
+    assert.match(epic, /закрыто 1 из 6/);
+    assert.match(summary, /закрыто 1\/6/);
+    for (const output of [text, summary]) {
+      assert.match(output, /историй: 6 .*в работе: 3 .*не начаты: 2 .*закрыты: 1/);
+      assert.match(output, connected ? /ожидает 1.1/ : /mad-openspec connect/);
+      for (const state of ['blocked', 'built', 'in-review']) assert.ok(output.includes('BMAD: ' + state));
+    }
   }
-  const summary = await invoke(f.root, ['status', '--summary'], f.adapter);
-  assert.equal(summary.code, 0);
-  assert.match(summary.stdout, /Историй без поля Dependencies: 2\b/);
-  const check = await invoke(f.root, ['change', 'check', '--story', '1.1', '--json'], f.adapter);
-  assert.equal(check.code, 1);
-  assert.equal(JSON.parse(check.stdout).dependencyState, 'unknown');
+  for (const flag of ['--summary', '--bogus']) assert.equal((await invoke(f, 'status', '--summary', flag)).code, 2);
 });
 
-test('a dependency cycle still requires attention alongside a missing field', async t => {
-  const f = await configuredFixture(t);
-  await writeFile(path.join(f.root, f.paths.epics), [
-    '## Epic 1: Team', '### Story 1.1: Create', '### Story 1.2: Invite', '**Dependencies:** Story 1.1',
-    '## Epic 2: Reports', '### Story 2.1: Build', '**Dependencies:** Story 2.2',
-    '### Story 2.2: Publish', '**Dependencies:** Story 2.1'
-  ].join('\n'));
-  const sprint = path.join(f.root, f.paths.sprintStatus);
-  await writeFile(sprint, await readFile(sprint, 'utf8') + '  2-1-build: backlog\n  2-2-publish: backlog\n');
-
-  const json = await invoke(f.root, ['status', '--json'], f.adapter);
-  assert.equal(json.code, 1);
-  const report: StatusReport = JSON.parse(json.stdout);
-  assert.equal(report.summary.stage, 'attention');
-  const summary = await invoke(f.root, ['status', '--summary'], f.adapter);
-  assert.equal(summary.code, 1);
-  assert.match(summary.stdout, /DEPENDENCY_CYCLE.*2\.1 -> 2\.2 -> 2\.1/);
-  assert.match(summary.stdout, /Историй без поля Dependencies: 1\b/);
+test('damaged plans retain independent tickets and identify their source in every view', async t => {
+  const f = await fixture(t);
+  await tree(f.root, [ticket('1.1', 'done'), ticket('1.2', 'built')]);
+  const plan = directory + 'story-item-1-plan.md';
+  for (const connected of [false, true]) {
+    if (connected) {
+      await tree(f.root, [ticket('1.1', 'done'), ticket('1.2', 'built')]);
+      assert.equal((await invoke(f, 'connect')).code, 0);
+    }
+    await put(f.root, plan, '---\nticket: 1\nstatus: [\n---\n');
+    const {report, text, summary, epic} = await views(f, 1);
+    assert.equal(report.summary.stage, 'attention');
+    assert.equal(report.summary.counts.unknown, 1);
+    assert.equal(report.summary.counts.done, 0);
+    assert.deepEqual(report.epics[0].counts, report.summary.counts);
+    const [broken, healthy] = report.stories;
+    assert.equal(broken.bmadStatus, null);
+    assert.equal(broken.dependencyState, 'unknown');
+    assert.ok(broken.issues.some(issue => issue.code === 'INVALID_TICKET_SOURCE' && issue.path === plan));
+    assert.equal(healthy.workflowState, 'in-progress');
+    assert.equal(healthy.dependencyState, connected ? 'ready' : 'unknown');
+    for (const output of [text, summary, epic]) {
+      assert.ok(output.includes(plan));
+      assert.match(output, /BMAD: built/);
+      assert.match(output, /1\.1 +INVALID_TICKET_SOURCE/);
+    }
+  }
 });
 
-test('unconnected status discovers configured documents without calling OpenSpec or connecting', async t => {
-  const f = await unconnected(t), before = await snapshot(f.root);
-  const result = await invoke(f.root, ['status', '--summary', '--json']);
-  assert.equal(result.code, 0); assert.equal(result.stderr, '');
-  const report: StatusReport = JSON.parse(result.stdout);
-  assert.equal(report.inputs.connection.state, 'missing');
-  assert.deepEqual(report.inputs.backlog, {state: 'present', path: f.paths.epics});
-  assert.deepEqual(report.inputs.sprintStatus, {state: 'present', path: f.paths.sprintStatus});
-  assert.equal(report.summary.stage, 'not-connected'); assert.equal(report.summary.counts['not-started'], 2);
-  assert.ok(report.stories.every(s => s.dependencyState === 'unknown'));
-  assert.match(report.summary.nextSteps.join(' '), /connect/);
-  assert.match((await invoke(f.root, ['status'])).stdout, /backlog не подключён/);
-  assert.deepEqual(await snapshot(f.root), before);
+test('uninstalled Method, absent initiatives and confirmed empty backlogs have distinct guidance', async t => {
+  const f = await fixture(t);
+  const absent = await views(f, 0, false);
+  assert.equal(absent.report.inputs.initiative?.state, 'missing');
+  assert.equal(absent.report.summary.stage, 'planning');
+  assert.match(absent.text, /Создайте локальную инициативу/);
+  await tree(f.root, []);
+  await put(f.root, index, 'epic = []\n');
+  const empty = await views(f, 0, false);
+  assert.equal(empty.report.inputs.backlog.state, 'present');
+  assert.equal(empty.report.summary.counts.total, 0);
+  assert.equal(empty.report.summary.stage, 'planning');
+  assert.match(empty.text, /Подготовьте истории/);
+  await rm(path.join(f.root, methodManifest));
+  const unknown = await views(f, 0, false);
+  assert.equal(unknown.report.inputs.initiative?.state, 'unknown');
+  assert.equal(unknown.report.inputs.backlog.state, 'unknown');
+  assert.equal(unknown.report.summary.stage, 'unknown');
+  assert.match(unknown.text, /mad-openspec setup/);
 });
 
-test('early status distinguishes unknown location, missing documents and empty epics', async t => {
-  const f = await makeProjectFixture(t);
-  let calls = 0;
-  let report = await collectProjectStatus(f.root, {resolveConfig: async () => {calls++; return config;}});
-  assert.equal(calls, 0); assert.equal(report.inputs.backlog.state, 'unknown'); assert.equal(report.issues.length, 0);
-  await writeFile(path.join(f.root, '_bmad/config.toml'), '# config\n');
-  await rm(path.join(f.root, f.paths.sprintStatus));
-  let result = await invoke(f.root, ['status', '--json']);
-  report = JSON.parse(result.stdout);
-  assert.equal(result.code, 0); assert.equal(report.stories.length, 2);
-  assert.equal(report.inputs.sprintStatus.state, 'missing'); assert.equal(report.summary.counts.unknown, 2);
-  assert.equal(report.summary.stage, 'planning'); assert.match(report.summary.nextSteps.join(' '), /sprint-planning/);
-  await writeFile(path.join(f.root, f.paths.epics), '## Epic 1: Empty\n');
-  report = JSON.parse((await invoke(f.root, ['status', '--json'])).stdout);
-  assert.equal(report.epics.length, 1); assert.equal(report.stories.length, 0); assert.notEqual(report.summary.stage, 'complete');
-  await rm(path.join(f.root, f.paths.epics));
-  result = await invoke(f.root, ['status', '--summary', '--json']); report = JSON.parse(result.stdout);
-  assert.equal(result.code, 0); assert.equal(report.inputs.backlog.state, 'missing');
-  assert.match(report.summary.nextSteps.join(' '), /create-epics-and-stories/);
+test('ambiguous selection and damaged saved sources never switch initiatives', async t => {
+  const f = await fixture(t);
+  await tree(f.root);
+  const second = 'out/initiative-second';
+  await tree(f.root, [ticket('1.1', 'done')], second);
+  const ambiguous = await views(f, 1, false);
+  assert.deepEqual(ambiguous.report.inputs.initiative, {state: 'ambiguous', path: null, candidates: [initiative, second]});
+  assert.match(ambiguous.text, /connect --initiative/);
+  assert.equal((await invoke(f, 'connect', '--initiative', initiative)).code, 0);
+  assert.equal((await invoke(f, 'status', '--json')).json.inputs.initiative.path, initiative);
+
+  for (const state of ['invalid', 'missing']) {
+    if (state === 'invalid') await put(f.root, index, '[[epic');
+    else await rm(path.join(f.root, index));
+    const {report, text, summary} = await views(f, 1, false);
+    assert.deepEqual(report.inputs.initiative, {state: 'present', path: initiative});
+    assert.deepEqual(report.inputs.backlog, {state, path: index});
+    assert.equal(report.summary.stage, 'attention');
+    assert.equal(report.summary.counts.done, 0);
+    assert.equal(report.issues[0].path, index);
+    for (const output of [text, summary]) assert.ok(output.includes(index));
+    const before = await snapshot(f.root);
+    const epic = await invoke(f, 'status', '--epic', '1');
+    assert.equal(epic.code, 1);
+    assert.equal(epic.out, '');
+    assert.ok(epic.err.includes(index));
+    assert.deepEqual(await snapshot(f.root), before);
+  }
+
+  await put(f.root, '.mad-openspec/config.json', '{bad');
+  const {report} = await views(f, 1, false);
+  assert.equal(report.inputs.connection.state, 'invalid');
+  assert.equal(report.issues[0].code, 'INVALID_CONFIG');
+  assert.equal(report.stories.length, 0);
 });
 
-test('ambiguous and malformed discovery preserves independent sources and never picks a candidate', async t => {
-  const f = await unconnected(t);
-  await writeFile(path.join(f.root, 'planning/epics-other.md'), '## Epic 9: Other');
-  let result = await invoke(f.root, ['status', '--json']); let report: StatusReport = JSON.parse(result.stdout);
-  assert.equal(result.code, 1); assert.equal(report.inputs.backlog.state, 'ambiguous'); assert.equal(report.inputs.backlog.path, null);
-  assert.deepEqual(report.inputs.backlog.candidates, ['planning/epics-other.md', 'planning/epics.md']);
-  assert.equal(report.inputs.sprintStatus.state, 'present'); assert.equal(report.stories.length, 0);
-  await rm(path.join(f.root, 'planning/epics-other.md'));
-  await writeFile(path.join(f.root, f.paths.sprintStatus), '{bad');
-  result = await invoke(f.root, ['status', '--json']); report = JSON.parse(result.stdout);
-  assert.equal(result.code, 1); assert.equal(report.inputs.sprintStatus.state, 'invalid'); assert.equal(report.stories.length, 2);
-  assert.ok(report.stories.every(s => s.workflowState === 'unknown'));
-  const failed = await invoke(f.root, ['status', '--json'], undefined, async () => {throw new Error('resolver unavailable');});
-  assert.equal(failed.code, 1); assert.equal(JSON.parse(failed.stdout).inputs.backlog.state, 'unknown');
-});
-
-test('connected paths win; corrupt config never falls back to discovery', async t => {
-  const f = await configuredFixture(t);
-  const resolveConfig = async (): Promise<BmadConfig> => {throw new Error('must not discover saved paths');};
-  assert.equal((await invoke(f.root, ['status', '--summary'], f.adapter, resolveConfig)).code, 0);
-  await rm(path.join(f.root, f.paths.sprintStatus));
-  let result = await invoke(f.root, ['status', '--json'], f.adapter, resolveConfig);
-  assert.equal(result.code, 1); assert.equal(JSON.parse(result.stdout).inputs.sprintStatus.state, 'missing');
-  assert.equal(JSON.parse(result.stdout).stories.length, 2);
-  await writeFile(path.join(f.root, '.mad-openspec/config.json'), '{bad');
-  result = await invoke(f.root, ['status', '--summary', '--json'], f.adapter, resolveConfig);
-  assert.equal(result.code, 1); assert.equal(JSON.parse(result.stdout).inputs.connection.state, 'invalid');
-  assert.equal(JSON.parse(result.stdout).issues[0].code, 'INVALID_CONFIG');
-});
-
-test('preconnect discovery refuses external symlinks and config-less registry completion', async t => {
-  const f = await unconnected(t), outside = await makeProjectFixture(t);
-  await rm(path.join(f.root, f.paths.epics));
-  await symlink(path.join(outside.root, outside.paths.epics), path.join(f.root, f.paths.epics));
-  let result = await invoke(f.root, ['status', '--json']);
-  assert.equal(result.code, 1); assert.ok(JSON.parse(result.stdout).issues.some((i: {code: string}) => i.code === 'UNSAFE_PATH'));
-  await rm(path.join(f.root, f.paths.epics));
-  await writeFile(path.join(f.root, f.paths.epics), await readFile(path.join(outside.root, outside.paths.epics)));
-  await mkdir(path.join(f.root, '.mad-openspec'));
-  await writeFile(path.join(f.root, '.mad-openspec/registry.json'), '{"schemaVersion":1,"stories":{}}');
-  await writeFile(path.join(f.root, f.paths.sprintStatus), (await readFile(path.join(f.root, f.paths.sprintStatus), 'utf8')).replace('backlog # other story', 'done # other story'));
-  result = await invoke(f.root, ['status', '--json']);
-  assert.equal(result.code, 1); assert.equal(JSON.parse(result.stdout).summary.counts.done, 0);
-  assert.ok(JSON.parse(result.stdout).stories.every((s: {workflowState: string}) => s.workflowState === 'unknown'));
+test('preconnect inspection rejects foreign tickets and orphaned registries',async t=>{
+  const f = await fixture(t), outside = await fixture(t);
+  await tree(f.root);
+  await tree(outside.root);
+  const file = initiative+'/tickets/tickets.toml';
+  await rm(path.join(f.root,file));
+  await symlink(path.join(outside.root,file),path.join(f.root,file));
+  assert.equal((await invoke(f,'status','--json')).json.issues[0].code,'UNSAFE_PATH');
+  await rm(path.join(f.root,file));
+  await tree(f.root,[ticket('1.1','done')]);
+  await put(f.root,'.mad-openspec/registry.json','{"schemaVersion":1,"stories":{}}');
+  const result = await invoke(f,'status','--json');
+  assert.equal(result.code,1);
+  assert.equal(result.json.summary.counts.done,0);
+  assert.equal(result.json.stories[0].dependencyState,'unknown');
 });

@@ -8,12 +8,11 @@ export interface ProjectConfig {
   migration?: {initiative:string; links:Record<string,string>};
   madOpenSpecVersion?: string;
   schemaVersion: number;
-  bmad: {version: string; manifest: string; epics: string; sprintStatus: string; initiative?: never}
-      | {version: '7.2.1'; manifest: string; initiative: string; epics?: never; sprintStatus?: never};
+  bmad: {version: '7.2.1'; manifest: string; initiative: string};
   openspec: {version: string; root: string; schema: string};
 }
 export interface Project {root: string; config: ProjectConfig}
-export interface ProjectPaths {manifest: string; epics: string; sprintStatus: string; openspecRoot: string}
+export interface ProjectPaths {initiative?: string; openspecRoot?: string}
 export interface TicketEvidence {
   initiative: string;
   epicSlug: string;
@@ -23,17 +22,16 @@ export interface TicketEvidence {
   plan: string | null;
   planStatus: string | null;
 }
-export interface Story {ticket?: TicketEvidence; id: string; title: string | null; text?: string; line?: number; missing?: boolean}
+export interface Story {ticket?: TicketEvidence; id: string; title: string | null; missing?: boolean}
 export interface Epic {id: string; title: string | null}
 
-export interface DependencyField {label: string; line: number; value: string}
 export interface DependencyStory {
   epicGates?: string[];
   storyId: string;
   title: string | null;
   extractionState: 'known' | 'unknown' | 'invalid';
   dependsOn: string[] | null;
-  fields: DependencyField[];
+  fields: [];
   issues: Issue[];
 }
 export interface DependencyExtraction {
@@ -217,8 +215,3 @@ export interface SetupStep {
   result: string;
 }
 export interface SetupReport {schemaVersion: number; dryRun: boolean; steps: SetupStep[]; toolchain: string; issues: Issue[]; nextSteps: string[]}
-export interface BmadConfig {
-  core?: Record<string, unknown>;
-  modules?: {bmm?: Record<string, unknown>};
-  [key: string]: unknown;
-}

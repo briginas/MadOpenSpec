@@ -1,11 +1,21 @@
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execute} from './process.ts';
 import {parse as parseToml} from 'smol-toml';
 import {parse as parseYaml} from 'yaml';
-import {installation, queryTickets, object, version7} from './bmad7-install.ts';
+import {installation, queryTickets, object} from './bmad7-install.ts';
 import type {TicketSnapshot} from './bmad7-snapshot.ts';
-import {CliError, problem} from './errors.ts';
-import type {BmadStatuses, BmadBacklog, BmadReader} from './bmad-adapter.ts';
+import {asError, CliError, problem} from './errors.ts';
 import type {DependencyStory, Epic, Issue, Story, TicketEvidence} from './types.ts';
+
+export interface TicketStatuses {
+  story(id: string): {key: string; status: string};
+  epic(id: string): string | null;
+}
+
+export function compareStoryIds(a: string, b: string) {
+  return a.localeCompare(b, 'en', {numeric: true});
+}
 
 const board = new Map(Object.entries({
   draft: 'backlog', 'ready-for-dev': 'backlog', 'in-progress': 'in-progress', blocked: 'in-progress',
@@ -26,31 +36,42 @@ function invalid(file: string, reason: string): never {
   throw new CliError('INVALID_TICKET_SOURCE', reason + ' (' + file + ')', {path: file});
 }
 
+function ticketIndex(bytes: Buffer, file: string) {
+  try {return parseToml(bytes.toString().replace(/^\uFEFF/, ''));}
+  catch (error) {invalid(file, asError(error).message);}
+}
+
 function frontmatter(snapshot: TicketSnapshot, file: string) {
   const match = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*\r?$/m.exec(snapshot.files.get(file)?.toString() ?? '');
   if (!match || match.index !== 0) invalid(file, 'Нет frontmatter');
-  const data = parseYaml(match[1]);
+  let data;
+  try {data = parseYaml(match[1]);}
+  catch (error) {invalid(file, asError(error).message);}
   if (!object(data)) invalid(file, 'Неверный frontmatter');
   return data;
 }
 
 type Row = Record<string, unknown>;
-type Container = Epic & {slug: string; status: string | null; gates: string[]};
+type Container = Epic & {slug: string; status: string | null; gates: string[]; gateIssue?: Issue};
 const idPattern = /^[1-9]\d*$/;
-function refs(value: unknown, epicId: string, file: string): string[] {
+function refs(value: unknown, epicId: string, file: string, slugs: Map<string, string>): string[] {
   if (!Array.isArray(value)) invalid(file, 'Нет списка after');
   return value.map(v => {
     if (typeof v === 'number' && Number.isSafeInteger(v) && v > 0) return epicId + '.' + v;
     if (typeof v === 'string' && /^(?:[1-9]\d*\.[1-9]\d*|epic-[^/]+)$/.test(v)) return v;
+    // Method returns inherited ticket gates as internal slug/id keys.
+    const key = typeof v === 'string' && /^(epic-[^/]+)\/([1-9]\d*)$/.exec(v);
+    if (key && slugs.has(key[1])) return slugs.get(key[1]) + '.' + key[2];
     invalid(file, `Неверная ссылка after: ${v}`);
   });
 }
 
-async function evidence(root: string, initiative: string, snapshot: TicketSnapshot, epic: Container, row: Row, id: string): Promise<{ticket: TicketEvidence; candidate: string}> {
+async function evidence(root: string, initiative: string, snapshot: TicketSnapshot, epic: Container, row: Row, id: string, lookups?: Row): Promise<{ticket: TicketEvidence; candidate: string}> {
   const home = path.join(initiative, 'tickets', epic.slug);
   const dir = path.join(home, 'tickets');
   const index = path.join(dir, 'tickets.toml');
-  const found = await queryTickets(root, initiative, id);
+  const found = lookups ? lookups[id] : await queryTickets(root, initiative, id);
+  if (!object(found) || found.ref !== id) invalid(index, 'Не удалось подтвердить тикет ' + id);
   for (const key of ['epic', 'id', 'type', 'title', 'file', 'status', 'state', 'after', 'gated_by']) {
     if (JSON.stringify(found[key]) !== JSON.stringify(row[key])) invalid(index, `Расхождение status и find для ${id}: ${key}`);
   }
@@ -72,17 +93,44 @@ async function evidence(root: string, initiative: string, snapshot: TicketSnapsh
   return {candidate, ticket: {initiative, epicSlug: epic.slug, entryId: String(row.id), index, leaf, plan, planStatus: plan ? String(row.status) : null}};
 }
 
-export async function readTicketTree(root: string, initiative: string, snapshot: TicketSnapshot) {
+async function inspectTickets(root: string, initiative: string, inspectGraph: boolean): Promise<{data: Row; lookups?: Row}> {
+  try {return {data: await queryTickets(root, initiative)};}
+  catch (error) {
+    if (!inspectGraph || asError(error).code !== 'INVALID_BACKLOG' || !/cycle through|: after /.test(asError(error).message)) throw error;
+    // Method stops before returning any rows on a missing target or a cycle.
+    // The pinned module can still resolve tickets independently for inspection.
+    const script = fileURLToPath(new URL('../assets/bmad7-graph.py', import.meta.url));
+    const result = await execute('python3', ['-I', '-B', script, root, path.resolve(root, initiative)], {cwd:root, timeout:30000});
+    if (result.code !== 0) throw error;
+    const data = JSON.parse(result.stdout);
+    if (!object(data) || data.folder !== path.basename(initiative) || data.store !== 'repo' || !object(data.found)) throw error;
+    return {data, lookups: data.found};
+  }
+}
+
+// Method deduplicates resolved keys. A shorter list reveals duplicates even
+// when two different spellings name the same target.
+function referenceIssue(raw: unknown, resolved: unknown, error: unknown, file: string, storyId: string): Issue | undefined {
+  if (typeof error === 'string') return {code: 'DEPENDENCY_STORY_MISSING', message: `${storyId}: ${error}`, path: file, storyId};
+  if (!Array.isArray(raw) || !Array.isArray(resolved) || raw.length <= resolved.length) return;
+  const keys = raw.map(ref => typeof ref === 'number' ? storyId.split('.')[0] + '.' + ref : ref);
+  if (new Set(keys).size === keys.length) invalid(file, 'Не удалось подтвердить все зависимости ' + storyId);
+  return {code: 'DEPENDENCY_DUPLICATE', message: `Повторная зависимость ${storyId}: ${JSON.stringify(raw)}`, path: file, storyId};
+}
+
+export async function readTicketTree(root: string, initiative: string, snapshot: TicketSnapshot, {inspectGraph = false} = {}) {
   await installation(root);
   const index = path.join(initiative, 'tickets', 'tickets.toml');
   const bytes = snapshot.files.get(index);
   if (!bytes) invalid(index, 'Не найден индекс инициативы');
   const containerFile = path.join(initiative, path.basename(initiative) + '.md');
   if (frontmatter(snapshot, containerFile).type !== 'initiative') invalid(containerFile, 'Неверный тип инициативы');
-  const declared = parseToml(bytes.toString().replace(/^\uFEFF/, '')).epic;
+  const declared = ticketIndex(bytes, index).epic;
   if (!Array.isArray(declared)) invalid(index, 'Нет списка эпиков');
-  const data = await queryTickets(root, initiative);
+  const {data, lookups} = await inspectTickets(root, initiative, inspectGraph);
   if (data.container_type !== 'initiative' || !Array.isArray(data.epics) || !Array.isArray(data.tickets)) invalid(index, 'Некорректная инициатива');
+  const slugs = new Map<string, string>();
+  for (const entry of declared) if (object(entry)) slugs.set(String(entry.slug), String(entry.id));
   const containers = new Map<string, Container>();
   for (const item of data.epics) {
     if (!object(item) || !idPattern.test(String(item.id)) || typeof item.slug !== 'string' || !/^epic-[^/]+$/.test(item.slug) || containers.has(item.slug))
@@ -92,30 +140,32 @@ export async function readTicketTree(root: string, initiative: string, snapshot:
     if (!object(entry) || entry.slug !== item.slug || [...containers.values()].some(e => e.id === id)) invalid(index, 'Не удалось подтвердить эпик ' + id);
     if (item.folder !== null && (item.folder !== item.slug || typeof item.status !== 'string')) invalid(index, 'Нет данных эпика ' + id);
     const status = item.folder === null ? null : String(item.status || 'in-progress');
+    let gateIssue: Issue | undefined;
     if (status) {
       const file = path.join(initiative, 'tickets', item.slug, item.slug + '.md');
       const metadata = frontmatter(snapshot, file);
+      gateIssue = referenceIssue(metadata.after, item.gated_by, item.error, file, item.slug);
       if (metadata.type !== 'epic' || (metadata.status || 'in-progress') !== status) invalid(file, 'Не подтверждён статус эпика ' + id);
     }
     if (status && !['in-progress','done','dropped'].includes(status)) invalid(index, 'Неизвестный статус эпика ' + id);
-    containers.set(item.slug, {id, slug: item.slug, title: String(entry.title ?? item.slug), status, gates: status ? refs(item.gated_by, id, index) : []});
+    containers.set(item.slug, {id, slug: item.slug, title: String(entry.title ?? item.slug), status, gateIssue, gates: status ? refs(item.gated_by, id, index, slugs) : []});
   }
   if (declared.length !== containers.size) invalid(index, 'Неполный список эпиков');
   const epics = [...containers.values()];
-  const entries = new Map<string, string>();
+  const entries = new Map<string, Row>();
   const legacyKeys = new Map<string,string>();
   const legacyStoryIds = new Set<string>();
   for (const epic of epics) {
     const file = path.join(initiative, 'tickets', epic.slug, 'tickets', 'tickets.toml');
     const bytes = snapshot.files.get(file);
     if (!bytes) continue;
-    const items = parseToml(bytes.toString().replace(/^\uFEFF/, '')).entry ?? [];
+    const items = ticketIndex(bytes, file).entry ?? [];
     if (!Array.isArray(items)) invalid(file, 'Неверный индекс тикетов');
     for (const entry of items) {
       if (!object(entry) || !idPattern.test(String(entry.id))) invalid(file, 'Неверный ID тикета');
       const id = epic.id + '.' + entry.id;
-      if (entries.has(id)) invalid(file, 'Повторный ID ' + id);
-      entries.set(id, file);
+      if (entries.has(id)) throw new CliError('INVALID_BACKLOG', 'Повторный ID ' + id, {storyId: id, path: file});
+      entries.set(id, entry);
       if (typeof entry.v6_key === 'string') {
         legacyKeys.set(id,entry.v6_key);
         if (entry.type === 'story') legacyStoryIds.add(id);
@@ -140,33 +190,57 @@ export async function readTicketTree(root: string, initiative: string, snapshot:
     if (!object(row)) invalid(index, 'Неверный формат тикета');
     const epic = containers.get(String(row.epic));
     const id = String(row.ref);
-    if (!entries.has(id) || !epic || !idPattern.test(String(row.id)) || id !== epic.id + '.' + row.id || stories.has(id)) invalid(index, 'Неоднозначный ID ' + id);
+    if (stories.has(id)) throw new CliError('INVALID_BACKLOG', 'Повторный ID ' + id, {storyId: id, path: index});
+    if (!entries.has(id) || !epic || !idPattern.test(String(row.id)) || id !== epic.id + '.' + row.id) invalid(index, 'Неоднозначный ID ' + id);
     const story: Story = {id, title: typeof row.title === 'string' ? row.title : null};
     stories.set(id, story);
     const declaration: DependencyStory = {storyId: id, title: story.title, fields: [], extractionState: 'known', dependsOn: [], issues: []};
     declarations.push(declaration);
     try {
       if (!story.title?.trim() || !epic.status || !['story', 'spike', 'bug'].includes(String(row.type))) invalid(index, 'Неполный тикет ' + id);
-      const resolved = await evidence(root, initiative, snapshot, epic, row, id);
+      const resolved = await evidence(root, initiative, snapshot, epic, row, id, lookups);
       story.ticket = resolved.ticket;
       planTargets.set(id, resolved.candidate);
       records.set(id, {key: initiative + '#' + id, status: String(row.status || row.state)});
       const source = story.ticket.leaf ?? story.ticket.index;
-      const warning = warnings.find(w => w.epic === epic.slug && (!w.ref || w.ref === id));
-      if (warning || (object(row.drift) && row.drift.after)) invalid(source, `Конфликт зависимостей ${id}: ${JSON.stringify(warning ?? row.drift)}`);
-      const inherited = refs(row.gated_by ?? [], epic.id, source);
+      if (object(row.drift) && row.drift.after) invalid(source, `Конфликт зависимостей ${id}: ${JSON.stringify(row.drift)}`);
+      const entry = entries.get(id)!;
+      const leaf = story.ticket.leaf ? frontmatter(snapshot, story.ticket.leaf) : undefined;
+      const issue = epic.gateIssue ?? referenceIssue(leaf?.after, row.after, row.error, source, id)
+        ?? referenceIssue(entry.after, row.after, undefined, story.ticket.index, id);
+      if (issue) {
+        declaration.extractionState = 'invalid';
+        declaration.dependsOn = null;
+        declaration.issues.push(issue);
+        continue;
+      }
+      const inherited = refs(row.gated_by ?? [], epic.id, source, slugs);
       if (JSON.stringify(inherited) !== JSON.stringify(epic.gates)) invalid(source, 'Несогласованные зависимости эпика ' + id);
-      const direct = refs(row.after, epic.id, source);
+      const direct = refs(row.after, epic.id, source, slugs);
       for (const gate of inherited) if (!direct.includes(gate)) direct.push(gate);
       declaration.dependsOn = direct.filter(ref => !ref.startsWith('epic-'));
       declaration.epicGates = direct.filter(ref => ref.startsWith('epic-'));
+      const warning = warnings.find(w => {
+        if (w.epic !== epic.slug || (w.ref && w.ref !== id)) return false;
+        // Order conflicts name an epic pair, not every ticket in the waiting epic.
+        if (w.flag !== 'order_conflict' || typeof w.after !== 'string') return true;
+        const target = slugs.get(w.after);
+        return !target || direct.some(ref => ref === w.after || ref.startsWith(target + '.'));
+      });
+      if (warning) {
+        const message = `Конфликт зависимостей ${id}: ${JSON.stringify(warning)}`;
+        if (!lookups) invalid(source, message);
+        // Keep resolved edges for cycle diagnosis before withholding uncertain lists.
+        declaration.extractionState = 'unknown';
+        declaration.issues.push({code: 'INVALID_TICKET_SOURCE', message, path: source, storyId: id});
+      }
     } catch (error) {
       declaration.extractionState = 'unknown';
       declaration.dependsOn = null;
       declaration.issues.push({...problem(error), storyId: id});
     }
   }
-  for (const [id, file] of entries) if (!stories.has(id)) invalid(file, 'В ответе нет тикета ' + id);
+  for (const id of entries.keys()) if (!stories.has(id)) invalid(index, 'В ответе нет тикета ' + id);
   for (const message of problems) {
     const owner = declarations.find(d => d.issues.some(issue =>
       typeof issue.path === 'string' && message.includes(path.relative(initiative, issue.path).split(path.sep).join('/'))));
@@ -174,7 +248,7 @@ export async function readTicketTree(root: string, initiative: string, snapshot:
     if (owner) owner.issues.push(issue);
     else issues.push(issue);
   }
-  const statuses: BmadStatuses = {
+  const statuses: TicketStatuses = {
     story(id) {return records.get(id) ?? invalid(index, 'Нет достоверного статуса ' + id);},
     epic: id => epics.find(e => e.id === id)?.status ?? null
   };
@@ -182,10 +256,3 @@ export async function readTicketTree(root: string, initiative: string, snapshot:
 }
 
 export type TicketTree = Awaited<ReturnType<typeof readTicketTree>>;
-
-export const bmad7 = {
-  version: version7,
-  statusKind: ticketKind,
-  epicId: (id: string) => id.split('.')[0],
-  read: readTicketTree
-} satisfies BmadReader & {read(root: string, initiative: string, snapshot: TicketSnapshot): Promise<BmadBacklog>};

@@ -32,16 +32,21 @@ Close MUST NOT run tests, lint, type checking, or builds, require an agent accep
 
 ### Requirement: Archive before marking a story complete
 
-The CLI SHALL use the standard OpenSpec archive operation to update the main specs and archive the change. Only confirmed success SHALL permit marking the selected BMAD story and its registered story file `done` and recording the archive link in the registry. The CLI MUST preserve BMAD planning content and the statuses of other stories and the epic.
+The CLI SHALL use standard OpenSpec archive and verify synchronization, archive location, marker, files and task counts before persisting a receipt. Only then MAY it set the selected ticket plan to `done`. It MUST preserve all other BMAD content and verify the resulting ticket before recording `closed`.
 
 #### Scenario: Successful close
-- **WHEN** OpenSpec has updated the specs and archived the change
-- **THEN** the CLI marks only the linked story `done` and records the actual archive path
-- **AND** it preserves comments and unrelated fields in the BMAD documents
+- **WHEN** OpenSpec confirms archive and synchronization and the CLI verifies the evidence
+- **THEN** the CLI records the actual archive path and receipt before completing the linked plan
+- **AND** the epic, index, leaf, sibling plans and existing plan body remain unchanged
 
 #### Scenario: Archive error or conflict
 - **WHEN** OpenSpec has not confirmed both the spec update and the archive operation
 - **THEN** the CLI reports an error without marking the story complete
+
+#### Scenario: Failure after verified archival
+- **WHEN** the plan write fails after the receipt is durable
+- **THEN** the link stays archived and reports the pending BMAD update
+- **AND** retry verifies ownership, receipt and required main specs and only finishes pending writes without a second archive
 
 ### Requirement: Resume incomplete close operations
 
@@ -101,21 +106,20 @@ A retry after a confirmed archive MUST verify the receipt and ticket ownership, 
 
 ### Requirement: Verify migrated links against original change evidence
 
-Migration SHALL preserve each change ID, input hash, phase, marker and task progress. It MUST keep archive paths, archived bytes and receipts intact and verify original marker ownership separately from the live BMAD 7 ticket identity.
+Upgrades MUST preserve change IDs, input hashes, phases, original source hashes, task progress, archive paths, bytes and receipts. Verify the original marker independently of current ticket ownership, including the scoped key, index, leaf and unique legacy key for migrated links.
 
 #### Scenario: Resume an active change
-- **GIVEN** an active link has manual edits and partially completed tasks
-- **WHEN** the owner migrates and resumes the approved change after a fresh successful check
-- **THEN** the same change and task list are available without regeneration
-- **AND** normal close verifies the archive and completes only the selected BMAD 7 plan
+- **WHEN** the owner resumes an upgraded change after approval and a fresh check
+- **THEN** manual edits and task counts survive and close archives once and completes only the selected plan
 
 #### Scenario: Verify a closed change
-- **GIVEN** a story was closed before migration and later changes updated its main specs
-- **WHEN** the owner migrates, checks a dependent story and retries close
-- **THEN** the original archive, marker, receipt, task counts and current done plan confirm completion
-- **AND** the retry does not rewrite files or repeat the archive
+- **WHEN** later changes update main specs and a dependent is checked or close retried
+- **THEN** the original marker, archive, receipt, task counts and current done plan confirm completion without rewriting or archiving again
 
 #### Scenario: Damaged evidence
-- **GIVEN** a marker, receipt, archive or ticket identity cannot be verified
-- **WHEN** migration checks the project
-- **THEN** the CLI reports the discrepancy and preserves all links without accepting the damaged evidence
+- **WHEN** an ownership anchor, marker, receipt, archive or ticket identity is missing, duplicated or substituted
+- **THEN** the affected link cannot authorize work or close and its evidence stays intact
+
+#### Scenario: New ticket
+- **WHEN** a new story in a migrated initiative has no legacy key
+- **THEN** it can use the normal ticket workflow

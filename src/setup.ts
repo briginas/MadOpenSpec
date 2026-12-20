@@ -1,3 +1,4 @@
+import {guardUpgrade} from './upgrade-guard.ts';
 import type {BmadProfile, SetupOptions, SetupSettings, SetupStep, SetupReport, Installers, Issue} from './types.ts';
 
 interface ConfigMap {[key: string]: unknown}
@@ -188,11 +189,10 @@ async function selectBmadVersion(root: string, settings: SetupSettings,
 
 async function plan(root: string,options: SetupOptions){
   for(const file of ['_bmad','_bmad-output','.gitignore','.agents/skills','.mad-openspec/setup-state.json',options.openspecRoot??'.'])await assertWritablePath(root,file);
-  // Setup can repair tool files even when the separate backlog configuration is invalid.
   let connection;
   try {connection = await readProjectConfig(root);}
   catch (error) {
-    if (!['PROJECT_NOT_INITIALIZED', 'INVALID_CONFIG'].includes(String(asError(error).code))) throw error;
+    if (asError(error).code !== 'PROJECT_NOT_INITIALIZED') throw error;
   }
   if (connection) checkVersion(connection.madOpenSpecVersion ?? null);
   const state = await readSetupState(root);
@@ -270,6 +270,7 @@ export async function setupProject(root: string,options: SetupOptions={},deps: {
     if (p.settings.bmadVersion === version7) await installers.prerequisite?.(version7);
     if(options.dryRun){report.toolchain=p.steps.every(s=>s.action==='skip')?'ready':'planned';return report;}
     return await withProjectLock(root,async()=>{
+      if (p.settings.bmadVersion === version7) await guardUpgrade(root);
       p=await plan(root,options);report.steps=p.steps;report.issues=p.issues;if(p.issues.length)return report;
       for(const s of p.steps)s.result=s.action==='skip'?'skipped':'not-run';
       if(p.settings.bmadVersion === version7 || p.steps.some(s=>s.action!=='skip' && s.action!=='migrate')) await installers.prerequisite?.(p.settings.bmadVersion);

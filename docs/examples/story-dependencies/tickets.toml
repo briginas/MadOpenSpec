@@ -1,0 +1,11 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Show health during combat"
+after = []
+
+[[entry]]
+id = 2
+type = "story"
+title = "Warn about low health"
+after = [1]

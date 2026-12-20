@@ -1,3 +1,4 @@
+import {guardUpgrade} from './upgrade-guard.ts';
 import {asError} from './errors.ts';
 import type {Project, StoryLink, OpenSpec, Hashes} from './types.ts';
 import path from 'node:path';
@@ -6,7 +7,6 @@ import {createHash} from 'node:crypto';
 import {CliError} from './errors.ts';
 import {assertWritablePath, loadProject, isWithin} from './project.ts';
 import {readRegistry, writeRegistry, withProjectLock, canonicalHash} from './state.ts';
-import {bmad} from './bmad-adapter.ts';
 import {ticketForWrite, prepareTicketCompletion} from './bmad7-write.ts';
 import {changeDirectory, verifyMarker, exists} from './create.ts';
 import {archiveSynced} from './openspec.ts';
@@ -47,21 +47,12 @@ async function mainSpecPath(project: Project, relative: string) {
   return file;
 }
 
-async function checkIdentity(project: Project, storyId: string, link: StoryLink) {
-  const {backlog, status} = bmad.sources(project);
-  if (link.source !== backlog || !(await bmad.readBacklog(path.resolve(project.root, link.source))).some(s => s.id === storyId)) throw new CliError('CHANGE_CONFLICT', 'Story связи отсутствует в настроенном backlog');
-  const statuses = await bmad.readStatuses(path.resolve(project.root, status));
-  if (statuses.story(storyId).key !== link.statusKey) throw new CliError('CHANGE_CONFLICT', 'Ключ статуса story изменён');
-}
-
 export async function verifyReceipt(project: Project, storyId: string, link: StoryLink, {checkMain = true} = {}) {
   const receipt = link.receipt;
   if (!receipt?.archive || receipt.archive.change !== link.changeId || !archiveSynced(receipt.archive) || receipt.archive.path !== link.archivePath || !receipt.deltaHashes || !receipt.mainSpecs || !Object.keys(receipt.mainSpecs).length || !link.archivePath) throw recovery();
-  if (project.config.bmad.initiative) {
-    const tasks = receipt.tasks;
-    if (!tasks || !Number.isSafeInteger(tasks.total) || tasks.total < 1 || tasks.completed !== tasks.total || tasks.remaining !== 0)
-      throw new CliError('INVALID_TASK_RECEIPT', 'Нет подтверждённых счётчиков задач в receipt');
-  }
+  const tasks = receipt.tasks;
+  if (!tasks || !Number.isSafeInteger(tasks.total) || tasks.total < 1 || tasks.completed !== tasks.total || tasks.remaining !== 0)
+    throw new CliError('INVALID_TASK_RECEIPT', 'Нет подтверждённых счётчиков задач в receipt');
   const directory = await assertWritablePath(project.root, link.archivePath);
   const archiveRoot = path.resolve(project.root, project.config.openspec.root, 'openspec/changes/archive');
   if (path.dirname(directory) !== archiveRoot || path.basename(directory) !== receipt.archive.archivedAs || await exists(changeDirectory(project, link.changeId))) throw recovery();
@@ -105,30 +96,28 @@ async function activePreflight(project: Project, link: StoryLink, openspec: Open
 
 export async function closeChange(project: Project, changeId: string, openspec: OpenSpec) {
   return withProjectLock(project.root, async () => {
+    await guardUpgrade(project.root);
     project = await loadProject(project.root, openspec);
     const registry = await readRegistry(project.root);
     const matches = Object.entries(registry.stories).filter(([, link]) => link.changeId === changeId);
     if (matches.length !== 1) throw new CliError('CHANGE_CONFLICT', `Нет единственной связи для ${changeId}`);
     const [storyId, link] = matches[0];
-    const selected = project.config.bmad.initiative ? await ticketForWrite(project, storyId, registry) : null;
-    if (!selected) await checkIdentity(project, storyId, link);
+    const selected = await ticketForWrite(project, storyId, registry);
     if (['archiving', 'recovery-required'].includes(link.phase)) {
       if (link.phase !== 'recovery-required') {link.phase = 'recovery-required'; await writeRegistry(project.root, registry);}
       throw recovery();
     }
     if (link.phase === 'closed') {
       await verifyReceipt(project, storyId, link, {checkMain: false});
-      await selected?.verify();
-      if (selected ? selected.record.status !== 'done' : await bmad.completionPending(project, link)) throw new CliError('INCONSISTENT_COMPLETION', 'Закрытый change не согласован со статусом BMAD');
+      await selected.verify();
+      if (selected.record.status !== 'done') throw new CliError('INCONSISTENT_COMPLETION', 'Закрытый change не согласован со статусом BMAD');
       return link;
     }
     if (link.phase !== 'active' && link.phase !== 'archived')
       throw new CliError('CHANGE_NOT_READY', 'Сначала завершите создание change');
     const resume = link.phase === 'archived';
     if (resume) await verifyReceipt(project, storyId, link);
-    const writeCompletion = selected
-      ? prepareTicketCompletion(project, storyId, registry, selected)
-      : () => bmad.completeStory(project, link);
+    const writeCompletion = prepareTicketCompletion(project, storyId, registry, selected);
     const complete = async () => {
       await writeCompletion();
       link.phase = 'closed';
@@ -138,16 +127,14 @@ export async function closeChange(project: Project, changeId: string, openspec: 
     if (resume) return complete();
     const directory = changeDirectory(project, changeId);
     await assertWritablePath(project.root, directory);
-    await verifyMarker(project, storyId, link, directory);
-    const sources = selected ? [] : [...Object.values(bmad.sources(project)), ...(link.storyFile ? [link.storyFile] : [])];
-    const sourceHashes = await mainHashes(project, sources);
-    if (selected?.record.status === 'done') throw new CliError('INCONSISTENT_COMPLETION', 'Тикет уже завершён при открытом change');
-    if (!selected) await bmad.completionPending(project, link);
-    const preflight = await activePreflight(project, link, openspec);
-    if (canonicalHash(await mainHashes(project, sources)) !== canonicalHash(sourceHashes)) throw new CliError('SOURCE_CHANGED', 'Исходные документы изменены во время проверки');
     const deltaHashes = await treeHashes(project, directory);
+    await verifyMarker(project, storyId, link, directory);
+    if (selected.record.status === 'done') throw new CliError('INCONSISTENT_COMPLETION', 'Тикет уже завершён при открытом change');
+    const preflight = await activePreflight(project, link, openspec);
+    if (canonicalHash(await treeHashes(project, directory)) !== canonicalHash(deltaHashes))
+      throw new CliError('SOURCE_CHANGED', 'Файлы изменения обновились во время проверки');
     const mainBefore = await mainHashes(project, preflight.mainPaths);
-    await selected?.verify();
+    await selected.verify();
     link.pending = {deltaHashes, mainBefore};
     link.phase = 'archiving'; await writeRegistry(project.root, registry);
     let archive;
@@ -165,17 +152,17 @@ export async function closeChange(project: Project, changeId: string, openspec: 
     } catch (caught) {const error = asError(caught);
       let unchanged = false;
       try {unchanged = await exists(directory) && canonicalHash(await treeHashes(project, directory)) === canonicalHash(deltaHashes) && canonicalHash(await mainHashes(project, preflight.mainPaths)) === canonicalHash(mainBefore);} catch { /* Cannot prove a no-op. */ }
-      await selected?.verifyRegistry();
+      await selected.verifyRegistry();
       link.phase = unchanged ? 'active' : 'recovery-required';
       await writeRegistry(project.root, registry);
       if (!unchanged) throw recovery();
       throw error;
     }
-    await selected?.verifyRegistry();
+    await selected.verifyRegistry();
     link.archivePath = receipt.archive.path;
     link.receipt = receipt; link.phase = 'archived'; delete link.pending;
     await writeRegistry(project.root, registry);
-    if (selected) await verifyReceipt(project, storyId, link);
+    await verifyReceipt(project, storyId, link);
     return complete();
   });
 }

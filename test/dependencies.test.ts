@@ -3,149 +3,50 @@ import assert from 'node:assert/strict';
 import {readFile, writeFile, rm} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {parseBacklog} from '../src/bmad.ts';
-import {parseDependencyField, extractDependencyGraph, extractDependencies, checkDependencies, readDependencyContext, invalidateChangedCheck} from '../src/dependencies.ts';
+import {tree, ticket, put, initiative, liveReader, invoke} from './helpers/bmad7.ts';
+import {localMethod, nativeTickets, index} from './helpers/upgrade.ts';
+import {ticketScript} from '../src/bmad7-install.ts';
+import {extractDependencies, checkDependencies, readDependencyContext, invalidateChangedCheck} from '../src/dependencies.ts';
 import {configuredFixture, readyChangeFixture, snapshot} from './helpers/project.ts';
 import {createChange} from '../src/create.ts';
 import {closeChange} from '../src/close.ts';
 import {readRegistry, writeRegistry} from '../src/state.ts';
-
-const example = new URL('../docs/examples/story-dependencies/epics.md', import.meta.url);
-const document = (fields: Record<string, string | null>) => {
-  let epic = '', text = '# Epics\n';
-  for (const [id, value] of Object.entries(fields)) {
-    if (epic !== id.split('.')[0]) {epic = id.split('.')[0]; text += `\n## Epic ${epic}: Epic\n`;}
-    text += `\n### Story ${id}: Название ${id}\n\n${value === null ? '' : `**Dependencies:** ${value}\n`}\n`;
-  }
-  return text;
-};
-const parse = (value: string) => parseDependencyField(parseBacklog(document({'1.1': value}))[0], 'epics.md');
-async function setGraph(f: Awaited<ReturnType<typeof configuredFixture>>, fields: Record<string, string | null>, statuses: Record<string, string> = {}) {
-  await writeFile(path.join(f.root, f.paths.epics), document(fields));
-  await writeFile(path.join(f.root, f.paths.sprintStatus), `development_status:\n${Object.keys(fields).map(id => `  ${id.replace('.', '-')}-story: ${statuses[id] ?? 'backlog'}\n`).join('')}`);
-}
-
-test('closed grammar: every supported form and full-value rejection', () => {
-  for (const word of ['нет', 'отсутствуют', 'none', 'нет зависимостей между stories']) for (const suffix of ['', '.']) {
-    const row = parse(word + suffix); assert.equal(row.extractionState, 'known'); assert.deepEqual(row.dependsOn, []);
-  }
-  for (const [value, ids] of [
-    ['Story 2.1', ['2.1']], ['Story 2.1.', ['2.1']], ['Story 2.1, Story 1.2', ['1.2', '2.1']], ['Story 2.1, Story 1.2.', ['1.2', '2.1']],
-    ['Story 2.1; будущих stories нет.', ['2.1']], ['Story 2.1, Story 1.2; будущих stories нет.', ['1.2', '2.1']],
-    ['только существующий движок и интерфейс; Story 1.2 для завершения этой story не требуется.', []]
-  ] as [string, string[]][]) assert.deepEqual(parse(value).dependsOn, ids, value);
-  for (const value of ['', 'Story 1.2 не требуется', 'Story 1.2 не требуется.', 'Story 2.1; возможно, ещё авторизация',
-    'Story 2.1 и Story 1.2', 'Story 2.1, 1.2', 'none; Story 2.1', '- Story 2.1\n- Story 1.2', 'Story 0.1', 'Story 1.02',
-    'Story 2.1; будущих stories нет', 'Нет', 'story 2.1', 'только существующий движок и интерфейс']) {
-    const row = parse(value); assert.equal(row.extractionState, 'unknown', value); assert.equal(row.dependsOn, null);
-    assert.equal(row.issues[0].fields, row.fields);
-  }
-});
-
-test('field boundaries, labels, paragraphs, line numbers and ignored Markdown', async () => {
-  for (const label of ['**Зависимости:**', '**Зависимости**:', '**Dependencies:**', '**dEpEnDeNcIeS**:', '**ЗАВИСИМОСТИ:**']) {
-    const raw = `---\ndependencies: pass\n### Story 9.1: fake\n---\n## Epic 1: A\n**Dependencies:** Story 9.9\n### Story 1.1: A\n\n${label} Story 1.2,\n Story 2.1.\n**Объём:** Something\n\nStory 9.9 is mentioned\n\n~~~markdown\n**Dependencies:** Story 9.9\n### Story 9.9: fake\n~~~\n### Story 1.2: B\n**Dependencies:** none\n## Epic 2: B\n### Story 2.1: C\n**Dependencies:** none\n`;
-    const {report} = extractDependencyGraph(raw, 'epics.md');
-    assert.deepEqual(report.stories.map(s => s.storyId), ['1.1', '1.2', '2.1']);
-    assert.deepEqual(report.stories[0].dependsOn, ['1.2', '2.1']);
-    assert.equal(report.stories[0].fields[0].line, 9);
-    assert.equal(report.stories[0].fields[0].value, 'Story 1.2,\n Story 2.1.');
-  }
-  const missing = extractDependencyGraph(document({'1.1': null}), 'epics.md').report.stories[0];
-  assert.equal(missing.extractionState, 'unknown'); assert.equal(missing.dependsOn, null);
-  for (const second of ['none', 'Story 1.2']) {
-    const row = parse(`none\n\n**Зависимости**: ${second}`);
-    assert.equal(row.extractionState, 'unknown'); assert.equal(row.fields.length, 2);
-    assert.equal(row.issues[0].code, 'DEPENDENCIES_FIELD_AMBIGUOUS');
-  }
-});
-
-test('standalone example is the regression fixture, including negation and epic order', async () => {
-  const raw = await readFile(example, 'utf8');
-  const {report} = extractDependencyGraph(raw, 'epics.md');
-  assert.deepEqual(report.stories.map(s => [s.storyId, s.extractionState, s.dependsOn]), [['1.1', 'known', []], ['1.2', 'known', ['1.1']]]);
-  assert.equal(report.source.sha256, createHash('sha256').update(raw).digest('hex'));
-});
-
-test('graph validates missing IDs, duplicate edges, self-reference, duplicate stories and cross-epic cycles', () => {
-  for (const [value, code] of [['Story 9.1', 'DEPENDENCY_STORY_MISSING'], ['Story 1.1', 'DEPENDENCY_SELF_REFERENCE'], ['Story 1.2, Story 1.2', 'DEPENDENCY_DUPLICATE']]) {
-    const row = extractDependencyGraph(document({'1.1': value, '1.2': 'none'}), 'epics.md').report.stories[0];
-    assert.equal(row.extractionState, 'invalid'); assert.ok(row.issues.some(i => i.code === code));
-  }
-  const cycle = extractDependencyGraph(document({'1.1': 'Story 2.1', '1.2': null, '2.1': 'Story 1.1'}), 'epics.md').report;
-  assert.deepEqual(cycle.stories[0].issues[0].chain, ['1.1', '2.1', '1.1']);
-  assert.equal(cycle.stories[1].extractionState, 'unknown'); assert.equal(cycle.stories[2].extractionState, 'invalid');
-  assert.throws(() => extractDependencyGraph(document({'1.1': 'none'}) + '\n### Story 1.1: Duplicate\n', 'epics.md'), {code: 'INVALID_BACKLOG'});
-});
-
-test('extract reads only current backlog bytes, never writes graph, metadata or lock', async t => {
+test('structured references use shortest chains, visit done intermediates and ignore prose', async t => {
   const f = await configuredFixture(t);
-  await writeFile(path.join(f.root, f.paths.epics), await readFile(example));
-  await rm(path.join(f.root, f.paths.sprintStatus));
-  await writeFile(path.join(f.root, '.mad-openspec/registry.json'), '{broken');
+  const rows = [ticket('1.1'),ticket('1.2','done',[1]),ticket('1.3','',[1]),ticket('2.1','',['1.2','1.3','1.1'])];
+  await tree(f.root, rows);
   const before = await snapshot(f.root);
-  assert.deepEqual((await extractDependencies(f.project)).stories.map(s => s.dependsOn), [[], ['1.1']]);
-  assert.deepEqual(await snapshot(f.root), before);
-  await writeFile(path.join(f.root, f.paths.epics), document({'1.1': 'none', '1.2': 'Story 1.1; unknown tail'}));
-  const changed = await extractDependencies(f.project);
-  assert.equal(changed.stories[1].extractionState, 'unknown'); assert.equal(changed.stories[1].dependsOn, null);
-  assert.notEqual(changed.source.sha256, (await extractDependencyGraph(await readFile(example, 'utf8'), 'epics.md')).report.source.sha256);
+  const graph = await extractDependencies(f.project);
+  assert.equal(graph.source.files![f.paths.index],createHash('sha256').update(before[f.paths.index]).digest('hex'));
+  const check = await checkDependencies(f.project,'2.1');
+  assert.deepEqual(check.blockedBy.map(b=>b.storyId),['1.1','1.3']);
+  assert.deepEqual(check.blockedBy[0].chain,['2.1','1.1']);
+  assert.deepEqual(await snapshot(f.root),before);
+  rows[3].after = ['1.2'];
+  await tree(f.root,rows);
+  assert.deepEqual((await checkDependencies(f.project,'2.1')).blockedBy[0].chain,['2.1','1.2','1.1']);
+  const data = await tree(f.root,rows);
+  await put(f.root,initiative+'/response.json',JSON.stringify({...data,undeclared_after:[{epic:'epic-1',ref:'1.2'}]}));
+  assert.equal((await checkDependencies(f.project,'2.1')).dependencyState,'unknown');
+  assert.equal((await checkDependencies(f.project,'1.1')).dependencyState,'ready');
 });
 
-test('closure: shared prerequisite, shortest chains, order and traversal through done', async t => {
+test('missing targets, duplicates and self references invalidate affected branches',async t=>{
   const f = await configuredFixture(t);
-  await setGraph(f, {'1.1': 'none', '1.2': 'Story 1.1', '1.3': 'Story 1.1', '2.1': 'Story 1.2, Story 1.3, Story 1.1'}, {'1.2': 'done'});
-  const report = await checkDependencies(f.project, '2.1');
-  assert.equal(report.dependencyState, 'blocked');
-  assert.deepEqual(report.blockedBy.map(b => b.storyId), ['1.1', '1.3']);
-  assert.deepEqual(report.blockedBy[0].chain, ['2.1', '1.1']);
-  assert.equal(report.blockedBy[0].title, 'Название 1.1');
-  await setGraph(f, {'1.1': 'none', '1.2': 'Story 1.1', '2.1': 'Story 1.2'}, {'1.2': 'done'});
-  const transitive = await checkDependencies(f.project, '2.1');
-  assert.deepEqual(transitive.blockedBy[0].chain, ['2.1', '1.2', '1.1']);
-  await setGraph(f, {'1.1': null, '1.2': 'Story 1.1', '2.1': 'Story 1.2'}, {'1.1': 'done', '1.2': 'done'});
-  assert.equal((await checkDependencies(f.project, '2.1')).dependencyState, 'unknown');
-});
-
-test('local states preserve independent branches and prioritize invalid over unknown over blocked', async t => {
-  const f = await configuredFixture(t);
-  for (const foreign of [null, 'Story 1.1 не требуется', 'Story 9.1', 'Story 2.1']) {
-    await setGraph(f, {'1.1': 'none', '1.2': foreign, '2.1': 'Story 1.2'});
-    assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'ready');
-    assert.notEqual((await checkDependencies(f.project, '2.1')).dependencyState, 'ready');
-  }
-  await setGraph(f, {'1.1': null, '1.2': 'Story 9.1', '2.1': 'Story 1.1, Story 1.2'});
-  assert.equal((await checkDependencies(f.project, '2.1')).dependencyState, 'invalid');
-  assert.equal((await checkDependencies(f.project, '8.1')).dependencyState, 'invalid');
-});
-
-test('completion: unique unlinked done, review, invalid status/key, corrupt or missing sources', async t => {
-  const f = await configuredFixture(t);
-  for (const status of ['backlog', 'ready-for-dev', 'in-progress', 'review', 'done', 'invented']) {
-    await setGraph(f, {'1.1': 'none', '1.2': 'Story 1.1'}, {'1.1': status});
-    assert.equal((await checkDependencies(f.project, '1.2')).dependencyState, status === 'done' ? 'ready' : status === 'invented' ? 'unknown' : 'blocked');
-  }
-  await writeFile(path.join(f.root, f.paths.sprintStatus), 'development_status:\n  1-1-a: done\n  1-1-b: done\n');
-  assert.equal((await checkDependencies(f.project, '1.2')).dependencyState, 'unknown');
-  await writeFile(path.join(f.root, f.paths.sprintStatus), '{broken');
-  assert.equal((await checkDependencies(f.project, '1.2')).dependencyState, 'unknown');
-  await setGraph(f, {'1.1': 'none', '1.2': 'Story 1.1'}, {'1.1': 'done'});
-  await writeFile(path.join(f.root, '.mad-openspec/registry.json'), '{broken');
-  assert.equal((await checkDependencies(f.project, '1.2')).dependencyState, 'unknown');
-  await rm(path.join(f.root, '.mad-openspec/registry.json'));
-  assert.equal((await checkDependencies(f.project, '1.2')).dependencyState, 'ready');
-  await rm(path.join(f.root, f.paths.epics));
-  assert.equal((await checkDependencies(f.project, '1.2')).dependencyState, 'unknown');
+  await tree(f.root,[ticket('1.1'),ticket('1.2','ready-for-dev',[1,1]),ticket('1.3','',[3]),ticket('1.4','',['9.1'])]);
+  const graph = await extractDependencies(f.project);
+  assert.deepEqual(graph.stories.map(r=>r.issues[0]?.code),[undefined,'DEPENDENCY_DUPLICATE','DEPENDENCY_SELF_REFERENCE','DEPENDENCY_STORY_MISSING']);
+  assert.equal((await checkDependencies(f.project,'1.1')).dependencyState,'ready');
+  assert.equal((await checkDependencies(f.project,'1.2')).dependencyState,'invalid');
 });
 
 test('linked completion requires closed, receipt, archive, marker, BMAD and registered story file', async t => {
   const f = await readyChangeFixture(t);
-  await setGraph(f, {'1.1': 'Story 1.2', '1.2': 'none'});
-  // Preserve registered sprint key for 1.2.
-  const sprint = path.join(f.root, f.paths.sprintStatus);
-  await writeFile(sprint, (await readFile(sprint, 'utf8')).replace('1-2-story:', '1-2-invite-member:'));
+  await tree(f.root,[ticket('1.1','',[2]),ticket('1.2','ready-for-dev')]);
+  await put(f.root,ticketScript,liveReader);
+  const plan = path.join(f.root,f.paths.plan);
   const registry = await readRegistry(f.root);
-  for (const phase of ['creating', 'active', 'archiving', 'archived', 'recovery-required'] as const) {
+  for (const phase of ['creating', 'active', 'archiving', 'recovery-required'] as const) {
     registry.stories['1.2'].phase = phase; await writeRegistry(f.root, registry);
     assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'blocked', phase);
   }
@@ -162,19 +63,10 @@ test('linked completion requires closed, receipt, archive, marker, BMAD and regi
     mutate(); await writeRegistry(f.root, closed);
     assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'unknown');
   }
-  Object.assign(link, JSON.parse(goodRegistry).stories['1.2']);
-  link.storyFile = 'planning/story.md';
-  await writeRegistry(f.root, closed);
-  await writeFile(path.join(f.root, link.storyFile), 'Status: review\n');
-  assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'unknown');
-  await writeFile(path.join(f.root, link.storyFile), 'Status: done\n');
-  assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'ready');
-  await writeFile(path.join(f.root, link.storyFile), 'Status: done\nStatus: done\n');
-  assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'unknown');
   await writeFile(registryFile, goodRegistry);
-  await writeFile(sprint, (await readFile(sprint, 'utf8')).replace('done', 'review'));
+  await writeFile(plan, (await readFile(plan, 'utf8')).replace('done', 'review'));
   assert.equal((await checkDependencies(f.project, '1.1')).dependencyState, 'unknown');
-  await writeFile(sprint, (await readFile(sprint, 'utf8')).replace('review', 'done'));
+  await writeFile(plan, (await readFile(plan, 'utf8')).replace('review', 'done'));
   const archive = path.join(f.root, JSON.parse(goodRegistry).stories['1.2'].archivePath);
   const markerFile = path.join(archive, '.mad-openspec-link.json');
   const marker = await readFile(markerFile);
@@ -187,7 +79,7 @@ test('linked completion requires closed, receipt, archive, marker, BMAD and regi
 
 test('source changes invalidate the snapshot, including initially absent registry', async t => {
   const f = await configuredFixture(t);
-  for (const file of [f.paths.epics, f.paths.sprintStatus, '.mad-openspec/registry.json']) {
+  for (const file of [f.paths.index, f.paths.plan, '.mad-openspec/config.json', '.mad-openspec/registry.json']) {
     const context = await readDependencyContext(f.project);
     const result = await context.check('1.1'); assert.equal(result.dependencyState, 'ready');
     let before: string | null = null;
@@ -201,22 +93,196 @@ test('source changes invalidate the snapshot, including initially absent registr
 
 test('create, refinement identity and close/recovery remain available with unknown/invalid fields', async t => {
   const f = await configuredFixture(t);
-  const epics = path.join(f.root, f.paths.epics), original = await readFile(epics, 'utf8');
-  await writeFile(epics, original.replaceAll('**Dependencies:** none', '**Dependencies:** unsupported'));
+  const data = await tree(f.root,[ticket('1.1'),ticket('1.2','ready-for-dev')]);
+  await put(f.root,ticketScript,liveReader);
+  await put(f.root,initiative+'/response.json',JSON.stringify({...data,unpinned_after:[{epic:'epic-1',ref:'1.2'}]}));
   const link = await createChange(f.project, {storyId: '1.2', input: f.input}, f.adapter);
   const changeDir = path.join(f.root, 'openspec/changes', link.changeId);
   await writeFile(path.join(changeDir, 'design.md'), '# Design\n');
   const tasks = path.join(changeDir, 'tasks.md'); await writeFile(tasks, (await readFile(tasks, 'utf8')).replaceAll('[ ]', '[x]'));
   const before = await snapshot(changeDir);
-  await writeFile(epics, original.replaceAll('**Dependencies:** none', '**Dependencies:** Story 9.1'));
+  data.tickets[1].after = ['9.1'];
+  await put(f.root,initiative+'/response.json',JSON.stringify(data));
   assert.deepEqual(await createChange(f.project, {storyId: '1.2', input: f.input}, f.adapter), link);
   assert.deepEqual(await snapshot(changeDir), before);
-  const sprint = path.join(f.root, f.paths.sprintStatus), oldSprint = await readFile(sprint, 'utf8'), archive = f.adapter.archive;
-  f.adapter.archive = async id => {const result = await archive(id); await writeFile(sprint, '{broken'); return result;};
+  const plan = path.join(f.root, f.paths.plan), oldPlan = await readFile(plan, 'utf8'), archive = f.adapter.archive;
+  f.adapter.archive = async id => {const result = await archive(id); await writeFile(plan, '{broken'); return result;};
   await assert.rejects(closeChange(f.project, link.changeId, f.adapter));
   assert.equal((await readRegistry(f.root)).stories['1.2'].phase, 'archived');
-  await writeFile(sprint, oldSprint);
+  await writeFile(plan, oldPlan);
   await closeChange(f.project, link.changeId, f.adapter);
   assert.equal((await readRegistry(f.root)).stories['1.2'].phase, 'closed');
   const closed = await snapshot(f.root); await closeChange(f.project, link.changeId, f.adapter); assert.deepEqual(await snapshot(f.root), closed);
+});
+
+test('pinned Method isolates invalid references and cycles, including deduplicated keys', async t => {
+  const f = await localMethod(t);
+  await nativeTickets(f.root, true);
+  assert.equal((await invoke(f, 'connect')).code, 0);
+  const original = await readFile(path.join(f.root, index), 'utf8');
+  const check = (id: string) => invoke(f, 'change', 'check', '--story', id, '--json');
+  for (const [after, code] of [
+    ['[99]', 'DEPENDENCY_STORY_MISSING'], ['[1, "1.1"]', 'DEPENDENCY_DUPLICATE'],
+    ['[2]', 'DEPENDENCY_SELF_REFERENCE'], ['["epic-team"]', 'DEPENDENCY_CYCLE']
+  ]) {
+    await put(f.root, index, original.replace('after=[1]', 'after=' + after));
+    const before = await snapshot(f.root);
+    const extraction = await invoke(f, 'dependencies', 'extract', '--json');
+    assert.equal(extraction.code, 1, extraction.out);
+    assert.equal(extraction.json.stories[1]?.extractionState, 'invalid', extraction.out);
+    assert.equal(extraction.json.stories[1].dependsOn, null);
+    const affected = await check('1.2');
+    assert.equal(affected.code, 1, affected.out);
+    assert.equal(affected.json.dependencyState, 'invalid');
+    assert.ok(affected.json.issues.some((issue: {code: string}) => issue.code === code), affected.out);
+    const independent = await check('1.1');
+    assert.equal(independent.code, 0, independent.out);
+    assert.equal(independent.json.dependencyState, 'ready');
+    const status = await invoke(f, 'status', '--json');
+    assert.equal(status.code, 1);
+    assert.deepEqual(status.json.stories.map((r: {dependencyState: string}) => r.dependencyState), ['ready', 'invalid']);
+    assert.deepEqual(await snapshot(f.root), before);
+  }
+
+  await put(f.root, index, original + '\n[[entry]]\nid=2\ntype="story"\ntitle="Duplicate"\n');
+  const duplicate = await invoke(f, 'dependencies', 'extract', '--json');
+  assert.equal(duplicate.code, 1);
+  assert.match(duplicate.json.issues[0].message, /two entries with id 2/);
+  const ambiguous = await check('1.2');
+  assert.equal(ambiguous.code, 1);
+  assert.equal(ambiguous.json.dependencyState, 'invalid');
+});
+
+test('pinned Method distinguishes inherited gates, sibling chains, drift and cross-epic cycles', async t => {
+  const f = await localMethod(t);
+  await nativeTickets(f.root);
+  const base = '_bmad-output/initiative-demo/tickets/';
+  const home = base + 'epic-release/';
+  const rootIndex = await readFile(path.join(f.root, base, 'tickets.toml'), 'utf8');
+  await put(f.root, base + 'tickets.toml', rootIndex + `
+[[epic]]
+id = 2
+slug = "epic-release"
+title = "Release"
+after = [{epic = 1}]
+`);
+  const epic = (after: string) => put(f.root, home + 'epic-release.md',
+    `---\ntype: epic\nstatus: in-progress\nafter: ${after}\n---\n`);
+  await epic('[]');
+  await put(f.root, home + 'tickets/tickets.toml', `
+[[entry]]
+id = 1
+type = "story"
+title = "Ship"
+after = ["1.2"]
+[[entry]]
+id = 2
+type = "story"
+title = "Verify"
+after = [1]
+`);
+  await put(f.root, home + 'tickets/story-ship-plan.md', '---\nticket: 1\nstatus: done\n---\n');
+  const team = await readFile(path.join(f.root, index), 'utf8');
+  await put(f.root, index, team + 'description="Dependencies: 2.2"\n');
+  const connected = await invoke(f, 'connect');
+  assert.equal(connected.code, 0, connected.err);
+  const check = (id: string) => invoke(f, 'change', 'check', '--story', id, '--json');
+  const extract = () => invoke(f, 'dependencies', 'extract', '--json');
+  const valid = await extract();
+  assert.equal(valid.code, 0, valid.out);
+  assert.deepEqual(valid.json.stories.map((r: {dependsOn: string[]}) => r.dependsOn), [[], [], ['1.2'], ['2.1']]);
+  const blocked = await check('2.2');
+  assert.equal(blocked.code, 1);
+  assert.equal(blocked.json.dependencyState, 'blocked');
+  assert.deepEqual(blocked.json.blockedBy[0].chain, ['2.2', '2.1', '1.2']);
+
+  await epic('["1.1"]');
+  const gated = await check('2.2');
+  assert.equal(gated.json.dependencyState, 'blocked', gated.out);
+  assert.deepEqual(gated.json.dependsOn, ['2.1', '1.1']);
+  assert.deepEqual(gated.json.blockedBy[1].chain, ['2.2', '1.1']);
+  await epic('["epic-team"]');
+  const whole = await check('2.2');
+  assert.deepEqual(whole.json.epicGates, ['epic-team']);
+  assert.deepEqual(whole.json.blockedBy.find((row: {storyId: string}) => row.storyId === '1.1').chain, ['2.2', 'epic-team', '1.1']);
+
+  await epic('[]');
+  const leaf = home + 'tickets/story-ship.md';
+  await put(f.root, leaf, '---\ntype: story\nid: 1\nafter: ["1.1"]\n---\n');
+  const uncertain = await extract();
+  assert.equal(uncertain.code, 1);
+  assert.equal(uncertain.json.stories[2].extractionState, 'unknown', uncertain.out);
+  assert.equal(uncertain.json.stories[2].dependsOn, null);
+  const unknown = await check('2.2');
+  assert.equal(unknown.code, 1);
+  assert.equal(unknown.json.dependencyState, 'unknown');
+  assert.ok(unknown.json.issues.some((issue: {path: string}) => issue.path === leaf), unknown.out);
+  await rm(path.join(f.root, leaf));
+
+  await put(f.root, index, team.trimEnd().replace(/after=\[\]$/, 'after=["2.1"]'));
+  const before = await snapshot(f.root);
+  const cycle = await check('2.1');
+  assert.equal(cycle.code, 1);
+  assert.equal(cycle.json.dependencyState, 'invalid', cycle.out);
+  assert.deepEqual(cycle.json.issues.find((issue: {code: string}) => issue.code === 'DEPENDENCY_CYCLE').chain,
+    ['1.2', '2.1', '1.2']);
+  assert.equal((await extract()).code, 1);
+  assert.equal((await check('2.2')).json.dependencyState, 'invalid');
+  assert.equal((await check('1.1')).code, 0);
+  assert.deepEqual(await snapshot(f.root), before);
+});
+
+test('readiness rechecks active markers, archive contents, migration and absent plans', async t => {
+  const f = await readyChangeFixture(t);
+  await tree(f.root, [ticket('1.1','',[2]), ticket('1.2','ready-for-dev')]);
+  await put(f.root, ticketScript, liveReader);
+  const race = async (id: string, file: string) => {
+    const context = await readDependencyContext(f.project);
+    const result = await context.check(id);
+    assert.equal(result.dependencyState, 'ready');
+    const target = path.join(f.root, file);
+    const original = await readFile(target).catch(() => null);
+    await put(f.root, file, '{}');
+    const before = await snapshot(f.root);
+    invalidateChangedCheck(result, await context.verifyUnchanged());
+    assert.equal(result.dependencyState, 'unknown', file);
+    assert.ok(result.issues.some(i => i.code === 'SOURCE_CHANGED'), file);
+    assert.deepEqual(await snapshot(f.root), before);
+    if (original) await writeFile(target, original);
+    else await rm(target);
+  };
+  await race('1.2', 'openspec/changes/story-1-2/.mad-openspec-link.json');
+  const closed = await closeChange(f.project, 'story-1-2', f.adapter);
+  for (const name of ['tasks.md', '.mad-openspec-link.json', 'added.md'])
+    await race('1.1', path.join(closed.archivePath!, name));
+  await race('1.1', '.mad-openspec/migration/pending.json');
+  await race('1.1', path.join(path.dirname(f.paths.plan), 'story-item-1-plan.md'));
+});
+
+test('pinned Method keeps ownership verifiable during preparation and close with a broken graph', async t => {
+  const f = await localMethod(t);
+  await nativeTickets(f.root, true);
+  assert.equal((await invoke(f, 'connect')).code, 0);
+  const original = await readFile(path.join(f.root, index), 'utf8');
+  const input = JSON.parse(await readFile(new URL('./fixtures/change-input.json', import.meta.url), 'utf8'));
+  input.story.source = index;
+  await put(f.root, 'input.json', JSON.stringify(input));
+  const create = ['change','create','--story','1.2','--input','input.json'];
+  await put(f.root, index, original.replace('after=[1]', 'after=[99]'));
+  const tickets = await snapshot(f.root, '_bmad-output');
+  const prepared = await invoke(f, ...create);
+  assert.equal(prepared.code, 0, prepared.err);
+  assert.match(prepared.out, /invalid/);
+  assert.deepEqual(await snapshot(f.root, '_bmad-output'), tickets);
+  const dir = 'openspec/changes/story-1-2';
+  await put(f.root, dir+'/design.md', '# Design');
+  await put(f.root, dir+'/tasks.md', '- [x] 1.1 Complete');
+  await put(f.root, index, original);
+  const before = await snapshot(f.root);
+  assert.equal((await invoke(f, ...create)).code, 0);
+  assert.deepEqual(await snapshot(f.root), before);
+  await put(f.root, index, original.replace('after=[]', 'after=[2]'));
+  const close = await invoke(f, 'change','close','story-1-2');
+  assert.equal(close.code, 0, close.err);
+  assert.equal((await invoke(f, 'change','check','--story','1.2','--json')).json.dependencyState, 'invalid');
 });

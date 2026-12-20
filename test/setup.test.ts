@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {openSkills, openSkillContent} from '../src/openspec-skills.ts';
 import {runCli} from '../src/cli.ts';
-import {readyChangeFixture, snapshot} from './helpers/project.ts';
+import {makeProjectFixture, snapshot} from './helpers/project.ts';
 import {planningSkillIds} from '../src/bmad-profile.ts';
 import {withProjectLock} from '../src/state.ts';
 const api = await import('../src/setup.ts');
@@ -134,8 +134,16 @@ test('setup stops after failure and skips confirmed component on retry',async t=
 test('setup verifies disk result even after successful installer exit',async t=>{
   const root=await fixture(t),i=installers({emptyBmad:true});const r=await setup(root,fresh6, {installers:i});assert.equal(r.toolchain,'failed');assert.deepEqual(i.calls,['bmad']);assert.equal(r.steps[0].result,'failed');
 });
-test('setup preserves existing integration and registry including invalid backlog',async t=>{
-  const root=await fixture(t);await put(root,'.mad-openspec/config.json','existing integration');await put(root,'.mad-openspec/registry.json','existing registry');await put(root,'epics.md','invalid');const i=installers();const r=await setup(root,fresh6, {installers:i});assert.equal(r.toolchain,'ready');assert.equal(await readFile(path.join(root,'.mad-openspec/config.json'),'utf8'),'existing integration');assert.equal(await readFile(path.join(root,'.mad-openspec/registry.json'),'utf8'),'existing registry');
+test('setup preserves damaged connection metadata and registry before installers run',async t=>{
+  const root=await fixture(t);
+  await put(root,'.mad-openspec/config.json','invalid integration');
+  await put(root,'.mad-openspec/registry.json','existing registry');
+  const before=await snapshot(root);
+  const i=installers();
+  const result=await setup(root,{}, {installers:i});
+  assert.equal(result.issues[0].code,'INVALID_CONFIG');
+  assert.deepEqual(i.calls,[]);
+  assert.deepEqual(await snapshot(root),before);
 });
 test('setup rejects stores and custom schemas before BMAD installation',async t=>{
   for(const config of ['store: other\n','schema: custom\n']) {const root=await fixture(t);await put(root,'openspec/config.yaml',config);const i=installers();const r=await setup(root,{}, {installers:i});assert.equal(r.toolchain,'blocked');assert.deepEqual(i.calls,[]);}
@@ -255,7 +263,11 @@ test('BMAD 7 rechecks destinations after preflight and blocks incomplete or mixe
 });
 
 test('ordinary maintenance preserves a connected BMAD 6 backlog and active link', async t => {
-  const {root, paths, adapter} = await readyChangeFixture(t);
+  const {root,paths} = await makeProjectFixture(t);
+  const adapter = (await import('./helpers/openspec.ts')).fakeOpenSpec(root);
+  await put(root,'.mad-openspec/config.json',JSON.stringify({schemaVersion:2,bmad:{...paths,version:'6.12.4'}}));
+  await put(root,'.mad-openspec/registry.json',JSON.stringify({stories:{'1.2':{phase:'active'}}}));
+  await put(root,'openspec/changes/story-1-2/.mad-openspec-link.json','legacy marker');
   await bmadFixture(root);
   await openFixture(root);
   const before = await snapshot(root);
@@ -263,14 +275,12 @@ test('ordinary maintenance preserves a connected BMAD 6 backlog and active link'
     let output = '';
     const code = await runCli([...args,'--json'], {cwd:root, openspec:adapter, stdout:s=>{output+=s;}});
     const report = JSON.parse(output);
-    assert.equal(code, args.length === 1 ? 0 : 1, output);
-    if (args.length > 1) assert.equal(report.issues[0].code, 'SETUP_CONFLICT');
-    else if (args[0] === 'setup') assert.equal(report.steps[0].actual, '6.12.4');
-    else if (args[0] === 'status') assert.deepEqual(report.summary.activeStoryIds, ['1.2']);
+    assert.equal(code,1,output);
+    assert.equal(report.issues[0].code,'BMAD6_UNSUPPORTED');
     const after = await snapshot(root);
     for (const file of [paths.epics, paths.sprintStatus, paths.manifest, '.mad-openspec/config.json',
       '.mad-openspec/registry.json', 'openspec/changes/story-1-2/.mad-openspec-link.json'])
       assert.equal(after[file], before[file], file);
-    assert.equal(JSON.parse(after['.mad-openspec/setup-state.json']).settings.bmadVersion, '6.12.4');
+    assert.deepEqual(after,before);
   }
 });

@@ -11,15 +11,16 @@ Confirm the exact change ID from the user's request and `mad-openspec status --j
 mad-openspec change close story-1-2
 ```
 
-For BMAD 7, confirm the saved initiative and linked ticket in status. Let the CLI update only the selected plan after verifying the archive. For a pending update, resolve the reported problem and retry the same close command. Never run a separate ticket status write or repeat an uncertain archive.
+Confirm the local `ticket.initiative`, owning `ticket.index`, epic and entry against the saved connection and link. Stop on conflicts. Let the CLI update only the selected plan after verifying the archive. For a pending update, resolve the reported problem and retry the same close command. Never run a separate ticket status write or repeat an uncertain archive.
 
 Close verifies the story link, required artifacts, a nonempty checklist with every task complete, and strict OpenSpec validation. It then archives the change and updates BMAD. Report tests, lint, type checks and build results only if they ran during implementation. Close neither runs those checks nor requires an agent report.
 
 | Outcome | What to report or do |
 | --- | --- |
 | Incomplete tasks or invalid change | Report the error code and cause. Resolve the issue in OpenSpec. |
-| Confirmed archive with a pending BMAD update (`archived` / `BMAD_UPDATE_PENDING`) | Correct the BMAD issue identified by the diagnostic and retry close with the same change ID. The retry completes outstanding writes and skips archiving. |
+| Confirmed archive with a pending BMAD update (`archived` / `BMAD_UPDATE_PENDING`) | Correct the BMAD issue identified by the diagnostic and retry close with the same change ID. The CLI rechecks ownership, the receipt, archive and required main specs before finishing only outstanding writes. Preserve the archive and ticket tree. |
 | `RECOVERY_REQUIRED` | Stop automatic retries. The archive outcome is uncertain. Show the state and available evidence and refer to the recovery procedure in the installed package's `docs/usage.md`. Avoid manual status or registry edits, a second merge, or moving archives. |
+| Already closed | Let the CLI verify the original receipt, archive and done plan. Later main spec edits alone do not require a new archive. |
 | Success | Report the change ID, `closed` phase, archive path, BMAD `done` status and any remaining issues. |
 
 After success, run `mad-openspec status --epic N --just-closed N.M` with the saved IDs. If the pre-close phase was already `closed`, run `mad-openspec status --epic N` instead. End the message with the command's fresh stdout verbatim in a plain text code block, after the outcome and any checks. A successful retry from `archived` qualifies for the annotation.

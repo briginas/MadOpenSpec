@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {symlink, access, mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {makeProjectFixture} from './helpers/project.ts';
-import {fakeOpenSpec} from './helpers/openspec.ts';
+import {fixture,tree,put} from './helpers/bmad7.ts';
+import {connectProject} from '../src/connect.ts';
+import {methodManifest} from '../src/bmad7-install.ts';
 const project = await import('../src/project.ts');
 
 test('symlink-escape-is-rejected', async t => {
@@ -28,23 +30,25 @@ test('load-config-rejects-corruption-and-unsupported-shape', async t => {
   await assert.rejects(project.loadConfig(root), {code: 'INVALID_CONFIG'});
 });
 
-test('rejects-version-or-store-mismatch', async t => {
-  const {root, paths} = await makeProjectFixture(t);
-  assert.equal(typeof project.initProject, 'function');
-  await assert.rejects(project.initProject(root, paths, fakeOpenSpec(root, {version: async () => '2.0.0'})), {code: 'UNSUPPORTED_VERSION'});
-  await assert.rejects(project.initProject(root, paths, fakeOpenSpec(root, {context: async () => ({root: {path: '/other/store', source: 'store'}})})), {code: 'UNSUPPORTED_OPENSPEC_ROOT'});
-  await assert.rejects(access(path.join(root, '.mad-openspec/config.json')));
+test('loading a connected project rechecks the pinned Method installation and repository store', async t => {
+  const f = await fixture(t);
+  await tree(f.root);
+  const {root,config} = await connectProject(f.root,{},f);
+  assert.deepEqual(await project.loadProject(root,f.openspec),{root,config});
+  await put(root,'_bmad/custom/ticketing-store-config.toml','[tickets]\nstore="jira"');
+  await assert.rejects(project.loadProject(root,f.openspec),{code:'UNSUPPORTED_STORE'});
+  await put(root,methodManifest,'[bmod]\ncode="method"\nversion="7.0.0"');
+  await assert.rejects(project.loadProject(root,f.openspec),{code:'UNSUPPORTED_VERSION'});
 });
-test('init-is-idempotent-and-never-installs-vendors', async t => {
-  const {root, paths} = await makeProjectFixture(t);
-  const adapter = fakeOpenSpec(root);
-  assert.equal(typeof project.initProject, 'function');
-  const first = await project.initProject(root, paths, adapter);
-  assert.equal(first.config.bmad.version, '6.12.4');
-  const loaded = await project.loadProject(root, adapter);
-  assert.deepEqual(loaded, first);
-  assert.deepEqual(await project.initProject(root, paths, adapter), first);
-  assert.equal(adapter.calls.some(([name]) => ['install', 'init', 'create'].includes(name)), false);
-  await writeFile(path.join(root, paths.manifest), 'installation:\n  version: 7.0.0\n');
-  await assert.rejects(project.loadProject(root, adapter), {code: 'UNSUPPORTED_VERSION'});
+
+test('project loading rejects document connections and mixed schemas', async t => {
+  const {root,paths} = await makeProjectFixture(t);
+  const openspec = {root:'.',version:'2.1.1',schema:'spec-driven'};
+  for (const [schemaVersion,bmad] of [
+    [2,{...paths,version:'6.12.4'}],
+    [3,{...paths,version:'7.2.1',manifest:methodManifest,initiative:'out/initiative-demo'}]
+  ]) {
+    await put(root,'.mad-openspec/config.json',JSON.stringify({schemaVersion,bmad,openspec}));
+    await assert.rejects(project.readProjectConfig(root),{code:'INVALID_CONFIG'});
+  }
 });

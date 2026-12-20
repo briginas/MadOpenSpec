@@ -39,23 +39,15 @@ mad-openspec setup
 
 BMAD uses English for conversations and documents by default. To chat in Russian and keep documents in English, add `--communication-language Russian` to both commands. Set the document language separately with `--document-output-language <language>`. The preview shows both choices.
 
-To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. To start a new BMAD 6 project, add `--bmad-version 6.12.4` instead. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
+To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
 
-Existing projects keep their version. [Updating MadOpenSpec](docs/usage.md#update-madopenspec-in-an-existing-project) and [migrating a BMAD 6 backlog](docs/usage.md#migrate-a-connected-bmad-6-project) are separate operations.
+**Breaking change in 0.6.0.** BMAD 6 projects and the `migrate` command are no longer supported. For a new migration, back up your project and use [MadOpenSpec 0.5.1](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it. For native or already migrated BMAD 7 projects on 0.5.0 or 0.5.1, [preview and run the update](docs/usage.md#update-madopenspec-in-an-existing-project).
 
 ## Connect the backlog
 
 **BMAD 7.** In Codex, use `$bmad-agent-pm` to plan the product and `$bmad-agent-po` to organize stories in a local repository initiative. If the initiative already exists, [connect it directly](docs/usage.md#bmad-721-repository-initiatives). For multiple initiatives, pass `--initiative` with the project-relative path.
 
-**BMAD 6.** If you already have epics and `sprint-status.yaml`, go straight to connection. Otherwise, use the planning skills in order.
-
-| Goal | BMAD skills |
-| --- | --- |
-| Define the product | `$bmad-brainstorming` (optional), `$bmad-product-brief`, `$bmad-prd` |
-| Design it | `$bmad-ux` (if needed), `$bmad-architecture` |
-| Produce the backlog and sprint status | `$bmad-create-epics-and-stories`, `$bmad-sprint-planning` |
-
-For either version, connect the backlog from the project root and check which stories are open.
+Connect the backlog from the project root and check which stories are open.
 
 ```sh
 mad-openspec connect
@@ -69,7 +61,7 @@ Suppose BMAD story `1.2` calls for exporting a report to CSV.
 Invoke each skill in a separate message to your coding agent.
 
 1. **Prepare.** Send `$mad-openspec-prepare story 1.2`. Review the proposal, spec changes, design, and tasks for `story-1-2`. Approve them when they describe the work you want.
-2. **Implement.** Send `$mad-openspec-apply story 1.2`. The agent checks prerequisites, implements the tasks, and runs the project's checks. BMAD 7 uses ticket `after` references. BMAD 6 uses a field such as `**Dependencies:** none` or `**Dependencies:** Story 1.1`. [Dependency examples](docs/usage.md#story-dependencies)
+2. **Implement.** Send `$mad-openspec-apply story 1.2`. The agent checks prerequisites, implements the tasks, and runs the project's checks. BMAD 7 uses ticket `after` references. [Dependency examples](docs/usage.md#story-dependencies)
 3. **Close.** After the checks pass, send `$mad-openspec-close story-1-2`. Review the epic checklist, then commit the code, specs, archive, and updated BMAD and MadOpenSpec records together.
 
 For help choosing the next story, send `$mad-openspec-guide`. For CLI commands, JSON reports, and recovery steps, see the [usage guide](docs/usage.md).
@@ -92,7 +84,7 @@ The smoke suite exercises the source and packaged CLI in temporary projects. Use
 
 ### Verify the release archive locally
 
-The release check installs BMAD 6.12.4 explicitly and BMAD 7.2.1 by default in separate temporary projects. It needs network access. Each project runs a sample story through closure using the same installed package.
+The release check verifies safe refusal of BMAD 6 metadata and completes a sample story with BMAD 7.2.1 using the installed package in temporary projects. Setup needs network access.
 
 ```sh
 candidate=$(mktemp -d)
@@ -102,7 +94,7 @@ npm install --prefix "$candidate/consumer" "$candidate/$archive"
 node scripts/check-package.ts "$candidate/consumer"
 ```
 
-The archive and consumer installation remain in `$candidate` for inspection. A failed check for either version stops the release before the archive is uploaded for publication.
+The archive and consumer installation remain in `$candidate` for inspection. A failed check stops the release before the archive is uploaded for publication.
 
 ## Publish a release
 

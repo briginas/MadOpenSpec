@@ -5,7 +5,6 @@ import path from 'node:path';
 import {Ajv} from 'ajv';
 import {CliError} from './errors.ts';
 import {assertWritablePath} from './project.ts';
-import {bmad} from './bmad-adapter.ts';
 import {withoutFences} from './markdown.ts';
 
 const schema = JSON.parse(await readFile(new URL('../schemas/change-input.schema.json', import.meta.url), 'utf8'));
@@ -41,19 +40,18 @@ export function parseRequirements(text: string) {
   return requirements;
 }
 
-export async function validateInput(project: Project, storyId: string, value: unknown, ticket?: TicketEvidence): Promise<PreparedInput> {
+export async function validateInput(project: Project, storyId: string, value: unknown, ticket: TicketEvidence): Promise<PreparedInput> {
   if (!validateSchema(value)) fail(`JSON не соответствует schema: ${JSON.stringify(validateSchema.errors)}`);
   if (value.story.id !== storyId) fail('ID выбранной story не совпадает со входом');
   const source = await assertWritablePath(project.root, value.story.source);
-  if (source !== path.resolve(project.root, ticket?.index ?? bmad.sources(project).backlog)) fail('Источник story не совпадает с настроенным backlog');
-  if (!ticket && !(await bmad.readBacklog(source)).some(s => s.id === storyId)) fail(`Story ${storyId} отсутствует`);
+  if (source !== path.resolve(project.root, ticket.index)) fail('Источник story не совпадает с индексом тикета');
   checkText(value.title, 'title'); checkText(value.why, 'why', true);
   for (const task of value.tasks ?? []) checkText(task, 'tasks');
   const changeDir = path.resolve(project.root, project.config.openspec.root, 'openspec/changes', `story-${storyId.replace('.', '-')}`);
   const href = (file: string) => path.relative(changeDir, file).split(path.sep).map(part => encodeURIComponent(part).replace(/[()]/g, c => `%${c.charCodeAt(0).toString(16)}`)).join('/');
   const referenceLinks = [];
   const references = [...value.references];
-  if (ticket?.leaf && !references.some(r => r.path === ticket.leaf)) references.push({path:ticket.leaf});
+  if (ticket.leaf && !references.some(r => r.path === ticket.leaf)) references.push({path:ticket.leaf});
   for (const ref of references) {
     const file = await assertWritablePath(project.root, ref.path);
     let content;
@@ -62,7 +60,7 @@ export async function validateInput(project: Project, storyId: string, value: un
     if (ref.requirementId) {
       checkName(ref.requirementId, 'requirementId');
       const id = escaped(ref.requirementId);
-      const declared = ticket && new RegExp(`^[ \\t]*(?:[-*+] |[0-9]+[.)] |#{1,6} )?[*\`]*${id}[*\`]*[ \\t]*(?:[:—–]|--|-[ \\t])`, 'm').test(content);
+      const declared = new RegExp(`^[ \\t]*(?:[-*+] |[0-9]+[.)] |#{1,6} )?[*\`]*${id}[*\`]*[ \\t]*(?:[:—–]|--|-[ \\t])`, 'm').test(content);
       if (!declared && !new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:\\s*[:—-]|\\s*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Требование ${ref.requirementId} отсутствует: ${ref.path}`, {path: ref.path});
     }
     referenceLinks.push(href(file));

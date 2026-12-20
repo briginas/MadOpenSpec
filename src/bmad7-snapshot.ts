@@ -7,18 +7,16 @@ import {snapshotReader} from './snapshot.ts';
 import {asError, CliError} from './errors.ts';
 
 // A new file can turn an unplanned entry into a completed one without changing any index.
-export async function ticketSnapshot(root: string, initiative: string, {trackRegistry = true, trackConnection = true} = {}) {
+export async function ticketSnapshot(root: string, initiative: string, {trackRegistry = true} = {}) {
   const reader = snapshotReader({root});
   const base = await assertWritablePath(root, initiative);
   if (await realpath(base) !== base || !/^initiative-.+/.test(path.basename(base)))
     throw new CliError('INVALID_CONFIG', 'Нужен канонический каталог инициативы', {path: initiative});
   const files = new Map<string, Buffer>();
-  const runtime: Record<string,string|null> = {};
   const dirs = new Map<string, string>();
   const physical = new Map<string, string>();
-  for (const file of [...installationFiles, ...(trackConnection ? ['.mad-openspec/config.json'] : []), ...(trackRegistry ? ['.mad-openspec/registry.json'] : []), '_bmad/scripts/frontmatter.py']) {
+  for (const file of [...installationFiles, '.mad-openspec/config.json', ...(trackRegistry ? ['.mad-openspec/registry.json'] : []), '_bmad/scripts/frontmatter.py']) {
     const bytes = await reader.read(file, true);
-    runtime[file] = bytes && createHash('sha256').update(bytes).digest('hex');
     if (file === ticketScript && !bytes?.length) throw new CliError('MISSING_BMAD', 'Не найден tickets.py', {path: file});
   }
   // When the module ships its script alongside the manifest, a stale runtime must not pass the pin check.
@@ -63,6 +61,6 @@ export async function ticketSnapshot(root: string, initiative: string, {trackReg
     }
     return issues;
   };
-  return {...reader, files, hashes, runtime, verify};
+  return {...reader, files, hashes, verify};
 }
 export type TicketSnapshot = Awaited<ReturnType<typeof ticketSnapshot>>;

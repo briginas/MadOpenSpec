@@ -68,3 +68,10 @@ export async function tree(root: string, rows = [ticket('1.1'),ticket('1.2','',[
   }
   return data;
 }
+
+// Simulate the pinned reader's join on each new invocation, including the read after a write.
+export const liveReader = reader.replace("if action=='status':", `for r in data['tickets']:
+    p=folder/'tickets'/r['epic']/'tickets'/('story-item-'+str(r['id'])+'-plan.md')
+    if p.exists() and 'status: done' in p.read_text().replace('"',''):
+        r.update(status='done',state='done')
+if action=='status':`);

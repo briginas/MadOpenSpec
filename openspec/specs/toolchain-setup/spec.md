@@ -244,12 +244,10 @@ Setup SHALL accept `--bmad-profile planning|full`, default to planning on fresh 
 - **THEN** setup reuses the verified version and profile and skips installation
 - **AND** all persistent contents and modification times remain unchanged, including customizations, unrelated skills, OpenSpec content and setup records
 
-### Requirement: Keep connected BMAD 6 projects on their selected version
+### Requirement: Preserve interrupted profile changes
 
-An existing BMAD 6.12.4 connection MUST stay on BMAD 6 until the owner explicitly completes migration. Setup, update and status MUST NOT start conversion or switch the connected backlog.
+Setup MUST refuse an unfinished BMAD 6 profile change before running installers.
 
-#### Scenario: Ordinary maintenance
-- **GIVEN** a connected BMAD 6 project with existing links
-- **WHEN** the operator runs setup, updates the CLI or inspects status
-- **THEN** the connection keeps its BMAD version, backlog paths and links
-- **AND** a conflicting setup version request stops without conversion
+#### Scenario: Profile backup
+- **WHEN** the previous CLI left a pending profile change
+- **THEN** setup preserves the backup and gives separate recovery instructions for the prior CLI

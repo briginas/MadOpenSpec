@@ -2,7 +2,7 @@ import {test, type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {readFile, rm, symlink, stat} from 'node:fs/promises';
-import {fixture, initiative, invoke, put, ticket, tree, reader} from './helpers/bmad7.ts';
+import {fixture, initiative, invoke, put, ticket, tree, reader, liveReader} from './helpers/bmad7.ts';
 import {snapshot} from './helpers/project.ts';
 import {readRegistry, writeRegistry} from '../src/state.ts';
 import {connectProject} from '../src/connect.ts';
@@ -136,16 +136,18 @@ test('packaged guidance keeps ticket scope, approval, targeted checks and task t
   for (const term of ['ticket.index','ticket.leaf','ticket.plan','missing acceptance criteria','story.source']) assert.ok(prepare.includes(term));
   const apply = await skill('apply');
   for (const term of ['renewed approval','change check --story N.M --json','exact change ID','fresh targeted check','ticket.initiative']) assert.ok(apply.includes(term),term);
-  assert.match(await skill('guide'),/inputs.initiative/);
+  const guide = await skill('guide');
+  assert.match(guide, /inputs.initiative/);
+  assert.match(guide, /connect --initiative/);
+  for (const text of [guide, prepare, apply]) {
+    assert.match(text, /bmad-agent-pm/);
+    assert.match(text, /bmad-agent-po/);
+    assert.doesNotMatch(text, /bmad-sprint-planning|bmad-correct-course|epics\.md|BMAD 6/);
+  }
+  assert.match(apply, /missing, outdated or unclear/);
+  assert.match(await skill('close'), /receipt, archive and required main specs/);
   assert.match(await skill('close'),/selected plan after verifying the archive/);
 });
-
-// Simulate the pinned reader's join on each new invocation, including the read after a write.
-const liveReader = reader.replace("if action=='status':", `for r in data['tickets']:
-    p=folder/'tickets'/r['epic']/'tickets'/('story-item-'+str(r['id'])+'-plan.md')
-    if p.exists() and 'status: done' in p.read_text().replace('"',''):
-        r.update(status='done',state='done')
-if action=='status':`);
 
 async function ready(t: TestContext, status = 'built', hasLeaf = true) {
   const f = await setup(t,status,hasLeaf);
@@ -269,4 +271,44 @@ test('retry preserves concurrent notes, then resumes after a failure between pla
   assert.equal((await stat(path.join(root,plan),{bigint:true})).mtimeNs,info.mtimeNs);
   assert.equal((await readRegistry(root)).stories['1.2'].phase,'closed');
   assert.equal(openspec.calls.filter(([name])=>name==='archive').length,1);
+});
+
+test('blocked preparation reports the restriction on both calls and preserves refinements', async t => {
+  const f = await setup(t);
+  await tree(f.root, [ticket('1.1','built'), ticket('1.2','',[1],[],true)]);
+  const tickets = await snapshot(f.root, initiative);
+  const prepare = async () => {
+    const result = await invoke(f, ...create);
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.out, /Реализация недоступна/);
+    assert.match(result.out, /blocked[\s\S]*1\.1.*built/);
+  };
+  await prepare();
+  await put(f.root, change+'design.md', 'Edited design');
+  await put(f.root, change+'tasks.md', '- [ ] Edited tasks');
+  const before = await snapshot(f.root);
+  await prepare();
+  assert.deepEqual(await snapshot(f.root), before);
+  assert.deepEqual(await snapshot(f.root, initiative), tickets);
+  assert.deepEqual(Object.keys((await readRegistry(f.root)).stories), ['1.2']);
+  assert.equal(f.openspec.calls.filter(([name]) => name === 'create').length, 1);
+});
+
+test('preflight cannot archive different tasks or ownership than it verified', async t => {
+  const f = await ready(t);
+  const before = await snapshot(f.root, initiative);
+  const validate = f.openspec.validate;
+  for (const [file, edit] of [['tasks.md', '- [ ] New task'], ['.mad-openspec-link.json', '{}']]) {
+    const original = await readFile(path.join(f.root, change, file), 'utf8');
+    f.openspec.validate = async id => {
+      const result = await validate(id);
+      await put(f.root, change+file, edit);
+      return result;
+    };
+    assert.match((await invoke(f, ...close)).err, /SOURCE_CHANGED/);
+    assert.equal((await readRegistry(f.root)).stories['1.2'].phase, 'active');
+    assert.deepEqual(await snapshot(f.root, initiative), before);
+    await put(f.root, change+file, original);
+  }
+  assert.equal(f.openspec.calls.some(([name]) => name === 'archive'), false);
 });

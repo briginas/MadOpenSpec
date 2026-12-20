@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile, writeFile, rm, access} from 'node:fs/promises';
 import path from 'node:path';
 import {readyChangeFixture, snapshot} from './helpers/project.ts';
-import {readRegistry, writeRegistry} from '../src/state.ts';
+import {readRegistry} from '../src/state.ts';
 const mod = await import('../src/close.ts');
 
 test('reject-incomplete-or-empty-tasks', async t => {
@@ -14,7 +14,7 @@ test('reject-incomplete-or-empty-tasks', async t => {
     await assert.rejects(mod.closeChange(project, 'story-1-2', adapter), {code: 'INCOMPLETE_TASKS'});
   }
   assert.equal(adapter.calls.some(([name]) => name === 'archive'), false);
-  assert.match(await readFile(path.join(root, 'planning/sprint-status.yaml'), 'utf8'), /ready-for-dev/);
+  assert.match(await readFile(path.join(root, 'out/initiative-demo/tickets/epic-1/tickets/story-item-2-plan.md'), 'utf8'), /ready-for-dev/);
 });
 test('reject-missing-artifacts', async t => {
   const {project, changeDir, adapter} = await readyChangeFixture(t);
@@ -35,7 +35,7 @@ test('archive-before-bmad', async t => {
   const {root, project, adapter} = await readyChangeFixture(t);
   const archive = adapter.archive;
   adapter.archive = async id => {
-    assert.match(await readFile(path.join(root, 'planning/sprint-status.yaml'), 'utf8'), /ready-for-dev # selected/);
+    assert.match(await readFile(path.join(root, 'out/initiative-demo/tickets/epic-1/tickets/story-item-2-plan.md'), 'utf8'), /ready-for-dev/);
     assert.equal((await readRegistry(root)).stories['1.2'].phase, 'archiving');
     return archive(id);
   };
@@ -44,7 +44,7 @@ test('archive-before-bmad', async t => {
   assert.equal(result.phase, 'closed');
   assert.ok(result.archivePath);
   assert.match(result.archivePath, /archive\/2026-11-09-story-1-2/);
-  assert.match(await readFile(path.join(root, 'planning/sprint-status.yaml'), 'utf8'), /done # selected/);
+  assert.match(await readFile(path.join(root, 'out/initiative-demo/tickets/epic-1/tickets/story-item-2-plan.md'), 'utf8'), /done/);
   await access(path.join(root, result.archivePath, '.mad-openspec-link.json'));
   const before = await snapshot(root);
   await mod.closeChange(project, 'story-1-2', adapter);
@@ -61,18 +61,18 @@ test('does-not-run-project-checks', async t => {
 });
 test('resume-after-bmad-write-failure', async t => {
   const {project, root, adapter} = await readyChangeFixture(t);
-  const sprintPath = path.join(root, 'planning/sprint-status.yaml');
-  const before = await readFile(sprintPath, 'utf8');
+  const planPath = path.join(root, 'out/initiative-demo/tickets/epic-1/tickets/story-item-2-plan.md');
+  const before = await readFile(planPath, 'utf8');
   const archive = adapter.archive;
   adapter.archive = async id => {
     const receipt = await archive(id);
-    await writeFile(sprintPath, '{bad YAML');
+    await writeFile(planPath, '{bad YAML');
     return receipt;
   };
   assert.equal(typeof mod.closeChange, 'function');
-  await assert.rejects(mod.closeChange(project, 'story-1-2', adapter), {code: 'INVALID_SPRINT_STATUS'});
+  await assert.rejects(mod.closeChange(project, 'story-1-2', adapter), {code: 'SOURCE_CHANGED'});
   assert.equal((await readRegistry(root)).stories['1.2'].phase, 'archived');
-  await writeFile(sprintPath, before);
+  await writeFile(planPath, before);
   const result = await mod.closeChange(project, 'story-1-2', adapter);
   assert.equal(result.phase, 'closed');
   assert.ok(result.archivePath);
@@ -86,7 +86,7 @@ test('uncertain-archive-needs-recovery', async t => {
   await assert.rejects(mod.closeChange(project, 'story-1-2', adapter), {code: 'RECOVERY_REQUIRED'});
   assert.equal((await readRegistry(root)).stories['1.2'].phase, 'recovery-required');
   await assert.rejects(mod.closeChange(project, 'story-1-2', adapter), {code: 'RECOVERY_REQUIRED'});
-  assert.match(await readFile(path.join(root, 'planning/sprint-status.yaml'), 'utf8'), /ready-for-dev/);
+  assert.match(await readFile(path.join(root, 'out/initiative-demo/tickets/epic-1/tickets/story-item-2-plan.md'), 'utf8'), /ready-for-dev/);
   assert.equal(adapter.calls.filter(([name]) => name === 'archive').length, 1);
 });
 test('unchanged-archive-failure-can-be-retried', async t => {
@@ -99,43 +99,18 @@ test('unchanged-archive-failure-can-be-retried', async t => {
   adapter.archive = archive;
   assert.equal((await mod.closeChange(project, 'story-1-2', adapter)).phase, 'closed');
 });
-test('resume-after-sprint-update-before-story-file', async t => {
-  const {project, root, adapter} = await readyChangeFixture(t);
-  const registry = await readRegistry(root); registry.stories['1.2'].storyFile = 'planning/story.md';
-  await writeRegistry(root, registry);
-  const storyPath = path.join(root, 'planning/story.md');
-  await writeFile(storyPath, 'Status: review\n');
-  const archive = adapter.archive;
-  adapter.archive = async id => {
-    const receipt = await archive(id);
-    await writeFile(storyPath, 'Status: review\nStatus: duplicate\n');
-    return receipt;
-  };
-  assert.equal(typeof mod.closeChange, 'function');
-  await assert.rejects(mod.closeChange(project, 'story-1-2', adapter), {code: 'INVALID_STORY_FILE'});
-  // Simulate one of two idempotent writes having committed before interruption.
-  const sprintPath = path.join(root, 'planning/sprint-status.yaml');
-  await writeFile(sprintPath, (await readFile(sprintPath, 'utf8')).replace('ready-for-dev # selected', 'done # selected'));
-  await writeFile(storyPath, 'Status: review\n');
-  const result = await mod.closeChange(project, 'story-1-2', adapter);
-  assert.equal(result.phase, 'closed');
-  assert.ok(result.archivePath);
-  assert.equal(await readFile(storyPath, 'utf8'), 'Status: done\n');
-  assert.equal(adapter.calls.filter(([name]) => name === 'archive').length, 1);
-});
-
-test('close preserves concurrent sprint edits and stops before archive', async t => {
+test('close preserves concurrent plan edits and stops before archive', async t => {
   const {project, root, paths, adapter, link} = await readyChangeFixture(t);
-  const sprint = path.join(root, paths.sprintStatus);
-  const edited = (await readFile(sprint, 'utf8')).replace('ready-for-dev', 'review');
+  const plan = path.join(root, paths.plan);
+  const edited = (await readFile(plan, 'utf8')).replace('ready-for-dev', 'review');
   const validate = adapter.validate;
   adapter.validate = async id => {
     const result = await validate(id);
-    await writeFile(sprint, edited);
+    await writeFile(plan, edited);
     return result;
   };
   await assert.rejects(mod.closeChange(project, link.changeId, adapter), {code: 'SOURCE_CHANGED'});
-  assert.equal(await readFile(sprint, 'utf8'), edited);
+  assert.equal(await readFile(plan, 'utf8'), edited);
   assert.equal((await readRegistry(root)).stories['1.2'].phase, 'active');
   assert.equal(adapter.calls.some(([name]) => name === 'archive'), false);
 });

@@ -32,13 +32,19 @@ export async function snapshot(root: string, prefix = ''): Promise<Record<string
 }
 
 export async function configuredFixture(t: TestContext) {
-  const fixture = await makeProjectFixture(t);
-  const {fakeOpenSpec} = await import('./openspec.ts');
-  const {initProject} = await import('../../src/project.ts');
-  const adapter = fakeOpenSpec(fixture.root);
-  const project = await initProject(fixture.root, fixture.paths, adapter);
+  const {fixture, tree, ticket, initiative, put, liveReader} = await import('./bmad7.ts');
+  const {connectProject} = await import('../../src/connect.ts');
+  const {ticketScript, methodManifest} = await import('../../src/bmad7-install.ts');
+  const {root, openspec:adapter} = await fixture(t);
+  await tree(root,[ticket('1.1'),ticket('1.2','ready-for-dev')]);
+  await put(root,ticketScript,liveReader);
+  const project = await connectProject(root, {}, {openspec:adapter});
+  const dir = initiative+'/tickets/epic-1/tickets/';
+  const paths = {index:dir+'tickets.toml', plan:dir+'story-item-2-plan.md', manifest:methodManifest};
+  const {ticketForWrite} = await import('../../src/bmad7-write.ts');
+  const selected = await ticketForWrite(project,'1.2',{schemaVersion:1,stories:{}});
   const input = JSON.parse(await readFile(new URL('../fixtures/change-input.json', import.meta.url), 'utf8'));
-  return {...fixture, project, adapter, input};
+  return {root, paths, project, adapter, input, ticket:selected.ticket};
 }
 
 export async function readyChangeFixture(t: TestContext) {

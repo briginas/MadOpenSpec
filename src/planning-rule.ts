@@ -78,7 +78,7 @@ function insertReference(text: string, surface: string) {
 }
 
 export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLICT' | 'UPDATE_CONFLICT',
-  settings: SetupOptions = {}, resolved?: Record<string, string[]>, migrateFrom6 = false) {
+  settings: SetupOptions = {}, resolved?: Record<string, string[]>) {
   const seven = settings.bmadVersion === version7;
   const surface = seven ? 'agent' : 'workflow';
   const writes = new Map<string, string>();
@@ -91,8 +91,7 @@ export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLI
     rule += `\nAddress ${user} in ${chat}. Write BMAD documents and tickets in ${docs}.\n`;
   }
   const existing = await readOptional(root, ruleFile);
-  if (existing === undefined || (seven && migrateFrom6 &&
-      existing === await readFile(new URL('../assets/bmad-planning.md',import.meta.url),'utf8'))) writes.set(ruleFile, rule);
+  if (existing === undefined) writes.set(ruleFile, rule);
   else if (existing !== rule) throw new CliError(conflictCode, `Локальные изменения в ${ruleFile}`, {path: ruleFile});
 
   for (const skill of seven ? ['bmad-agent-pm','bmad-agent-po'] : planningSkills) {

@@ -1,3 +1,4 @@
+import {ticket,tree,initiative,put} from './helpers/bmad7.ts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
@@ -35,7 +36,7 @@ test('corruption-is-not-zero-tasks', async t => {
 test('archived-bmad-pending-is-visible', async t => {
   const {project, root, adapter} = await readyChangeFixture(t);
   const archive = adapter.archive;
-  adapter.archive = async id => {const result = await archive(id); await writeFile(path.join(root, 'planning/sprint-status.yaml'), '{bad'); return result;};
+  adapter.archive = async id => {const result = await archive(id); await writeFile(path.join(root, 'out/initiative-demo/tickets/epic-1/tickets/story-item-2-plan.md'), '---\nticket: 2\nstatus: ready-for-dev\n---\nNotes'); return result;};
   await assert.rejects(closeChange(project, 'story-1-2', adapter));
   assert.equal(typeof mod.collectStatus, 'function');
   const report = await mod.collectStatus(project, adapter);
@@ -57,11 +58,10 @@ test('status-with-no-registry-is-read-only-backlog', async t => {
 test('status dependency fields match addressed checks and preserve lifecycle fields without writes', async t => {
   const {checkDependencies} = await import('../src/dependencies.ts');
   const {readFile} = await import('node:fs/promises');
-  const f = await readyChangeFixture(t), epics = path.join(f.root, f.paths.epics);
-  const original = await readFile(epics, 'utf8');
-  await writeFile(epics, original.replace('**Dependencies:** none', '**Dependencies:** Story 1.2'));
+  const f = await readyChangeFixture(t);
   for (const unknown of [false, true]) {
-    if (unknown) await writeFile(epics, original.replace('**Dependencies:** none', '**Dependencies:** unrecognized'));
+    const data = await tree(f.root,[ticket('1.1','',[2]),ticket('1.2','ready-for-dev')]);
+    if (unknown) await put(f.root,initiative+'/response.json',JSON.stringify({...data,unpinned_after:[{epic:'epic-1',ref:'1.1'}]}));
     const before = await snapshot(f.root), report = await mod.collectStatus(f.project, f.adapter);
     for (const row of report.stories) {
       const check = await checkDependencies(f.project, row.storyId);
@@ -88,8 +88,7 @@ test('summary distinguishes prepared, progress, completed tasks and verified clo
     assert.equal(report.summary.counts[state], 1); assert.equal(report.summary.counts.done, 0);
     assert.deepEqual(report.summary.activeStoryIds, ['1.2']);
     assert.equal(report.stories[0].workflowState, 'not-started');
-    assert.deepEqual(report.epics.map(e => [e.epicId, e.title, e.storyIds]), [['1', 'Команда', ['1.1', '1.2']], ['2', 'Отчёты', []]]);
-    assert.match(formatStatus(report, {overview: true}), /Историй пока нет/);
+    assert.deepEqual(report.epics.map(e => [e.epicId, e.title, e.storyIds]), [['1', 'Title', ['1.1', '1.2']]]);
     assert.deepEqual(await snapshot(f.root), before);
   }
   await closeChange(f.project, 'story-1-2', f.adapter);
@@ -101,30 +100,29 @@ test('summary distinguishes prepared, progress, completed tasks and verified clo
 test('summary keeps lifecycle separate from dependencies and shows all open stories', async t => {
   const {readFile} = await import('node:fs/promises');
   const {formatStatus} = await import('../src/status-text.ts');
-  const f = await readyChangeFixture(t), sprint = path.join(f.root, f.paths.sprintStatus), backlog = path.join(f.root, f.paths.epics);
-  await writeFile(sprint, (await readFile(sprint, 'utf8')).replace('backlog # other story', 'in-progress # other story'));
-  await writeFile(backlog, (await readFile(backlog, 'utf8')).replace('**Dependencies:** none', '**Dependencies:** Story 1.2'));
+  const f = await readyChangeFixture(t);
+  const data = await tree(f.root,[ticket('1.1','in-progress',[2]),ticket('1.2','ready-for-dev')]);
   const report = await mod.collectStatus(f.project, f.adapter);
   assert.equal(report.stories[0].workflowState, 'in-progress'); assert.equal(report.stories[0].dependencyState, 'blocked');
   assert.equal(report.stories[1].workflowState, 'tasks-complete');
   assert.deepEqual(report.summary.activeStoryIds, ['1.1', '1.2']); assert.match(formatStatus(report, {overview: true}), /ожидает 1.2/);
-  await writeFile(backlog, (await readFile(backlog, 'utf8')).replace('Story 1.2\n', 'unrecognized\n'));
+  await put(f.root,initiative+'/response.json',JSON.stringify({...data,unpinned_after:[{epic:'epic-1',ref:'1.1'}]}));
   const unknown = await mod.collectStatus(f.project, f.adapter);
   assert.equal(unknown.stories[0].workflowState, 'in-progress'); assert.equal(unknown.stories[0].dependencyState, 'unknown');
 });
 
 test('summary never counts corrupt or contradictory completion as done', async t => {
   const {readFile} = await import('node:fs/promises');
-  const f = await readyChangeFixture(t), sprint = path.join(f.root, f.paths.sprintStatus);
-  const original = await readFile(sprint, 'utf8');
-  await writeFile(sprint, original.replace('ready-for-dev', 'done'));
+  const f = await readyChangeFixture(t), plan = path.join(f.root, f.paths.plan);
+  const original = await readFile(plan, 'utf8');
+  await writeFile(plan, original.replace('ready-for-dev', 'done'));
   let report = await mod.collectStatus(f.project, f.adapter);
   assert.equal(report.stories[1].workflowState, 'attention'); assert.equal(report.summary.counts.done, 0);
   assert.ok(report.stories[1].issues.some(i => i.code === 'INCONSISTENT_COMPLETION'));
-  await writeFile(sprint, original.replace('ready-for-dev', 'invented'));
+  await writeFile(plan, original.replace('ready-for-dev', 'invented'));
   report = await mod.collectStatus(f.project, f.adapter);
-  assert.equal(report.stories[1].workflowState, 'unknown'); assert.ok(report.stories[1].issues.some(i => i.code === 'UNKNOWN_BMAD_STATUS'));
-  await writeFile(sprint, original);
+  assert.equal(report.stories[1].workflowState, 'unknown'); assert.ok(report.stories[1].issues.some(i => i.code === 'INVALID_TICKET_SOURCE'));
+  await writeFile(plan, original);
   await writeFile(path.join(f.root, '.mad-openspec/registry.json'), '{bad');
   report = await mod.collectStatus(f.project, f.adapter);
   assert.ok(report.stories.every(s => ['unknown', 'attention'].includes(s.workflowState))); assert.equal(report.summary.counts.done, 0);
@@ -132,7 +130,9 @@ test('summary never counts corrupt or contradictory completion as done', async t
 
 test('status accepts an epic-only backlog without declaring completion', async t => {
   const f = await configuredFixture(t);
-  await writeFile(path.join(f.root, f.paths.epics), '## Epic 10: Later\n## Epic 2: First\n');
+  const data = await tree(f.root,[ticket('10.1'),ticket('2.1')]);
+  for (const id of [10,2]) await put(f.root,initiative+'/tickets/epic-'+id+'/tickets/tickets.toml','');
+  await put(f.root,initiative+'/response.json',JSON.stringify({...data,tickets:[]}));
   const report = await mod.collectStatus(f.project, f.adapter);
   assert.deepEqual(report.epics.map(e => e.epicId), ['2', '10']); assert.equal(report.stories.length, 0);
   assert.equal(report.issues.length, 0); assert.equal(report.summary.stage, 'planning');
@@ -144,7 +144,7 @@ test('summary invalidates changed sources and distinguishes unavailable tasks fr
   const tasks = f.adapter.tasks;
   f.adapter.tasks = async id => {
     const result = await tasks(id);
-    const file = path.join(f.root, f.paths.epics);
+    const file = path.join(f.root, initiative+"/tickets/tickets.toml");
     await writeFile(file, (await readFile(file, 'utf8')) + '\n');
     return result;
   };
@@ -156,23 +156,4 @@ test('summary invalidates changed sources and distinguishes unavailable tasks fr
   await rm(path.join(f.changeDir, 'tasks.md'));
   report = await mod.collectStatus(f.project, f.adapter);
   assert.equal(report.stories[1].workflowState, 'unknown'); assert.equal(report.stories[1].tasks, null);
-});
-
-test('unfinished close stays attention and all stories done does not finish an empty epic', async t => {
-  const {readFile} = await import('node:fs/promises');
-  const f = await readyChangeFixture(t);
-  const archive = f.adapter.archive;
-  f.adapter.archive = async id => {const result = await archive(id); await writeFile(path.join(f.root, f.paths.sprintStatus), '{bad'); return result;};
-  const originalSprint = await readFile(path.join(f.root, f.paths.sprintStatus), 'utf8');
-  await assert.rejects(closeChange(f.project, 'story-1-2', f.adapter));
-  let report = await mod.collectStatus(f.project, f.adapter);
-  assert.equal(report.stories[1].workflowState, 'attention'); assert.equal(report.summary.counts.done, 0);
-  await writeFile(path.join(f.root, f.paths.sprintStatus), originalSprint.replace('backlog # other story', 'done # other story'));
-  await closeChange(f.project, 'story-1-2', f.adapter);
-  report = await mod.collectStatus(f.project, f.adapter);
-  assert.equal(report.summary.counts.done, 2); assert.notEqual(report.summary.stage, 'complete');
-  const epicsFile = path.join(f.root, f.paths.epics);
-  await writeFile(epicsFile, (await readFile(epicsFile, 'utf8')).replace('## Epic 2: Отчёты\n', ''));
-  report = await mod.collectStatus(f.project, f.adapter);
-  assert.equal(report.summary.stage, 'complete');
 });

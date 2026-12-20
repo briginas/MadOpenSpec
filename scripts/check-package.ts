@@ -27,9 +27,9 @@ assert.equal(await realpath(installed), installed);
 assert.equal(await realpath(bin), path.join(installed,'dist/bin/mad-openspec.js'));
 assert.equal(run(consumer,['--version']).trim(), version);
 const guide = await readFile(path.join(installed,'docs/usage.md'),'utf8');
-for (const example of ['--bmad-version 6.12.4','7.2.1','migrate --begin --dry-run',
+for (const example of ['mad-openspec@0.5.1','blob/v0.5.1/docs/usage.md','mad-openspec@0.6.0','7.2.1','migrate --begin --dry-run',
   'migrate --finish --initiative','migrate --abort']) assert.ok(guide.includes(example), example);
-for (const asset of ['assets/bmad-7.2.1.json','assets/bmad7-planning.md','assets/bmad-planning.md',
+for (const asset of ['assets/bmad-7.2.1.json','assets/bmad7-graph.py','assets/bmad7-planning.md','assets/bmad-planning.md',
   'schemas/change-input.schema.json','skills/mad-openspec-apply/SKILL.md']) {
   await access(path.join(installed,'dist',asset));
 }
@@ -41,11 +41,12 @@ async function put(root: string, file: string, text: string) {
   await writeFile(target,text);
 }
 
-async function setup(root: string, selected: string, flags: string[]) {
-  const preview = JSON.parse(run(root,['setup',...flags,'--dry-run','--json']));
+async function setup(root: string) {
+  const selected = '7.2.1';
+  const preview = JSON.parse(run(root,['setup','--dry-run','--json']));
   assert.equal(preview.toolchain,'planned');
   assert.deepEqual(await readdir(root),[]);
-  const initial = JSON.parse(run(root,['setup',...flags,'--json']));
+  const initial = JSON.parse(run(root,['setup','--json']));
   const repeat = JSON.parse(run(root,['setup','--json']));
   for (const report of [preview,initial,repeat]) {
     const bmad = report.steps[0];
@@ -56,10 +57,8 @@ async function setup(root: string, selected: string, flags: string[]) {
     assert.equal(bmad.communicationLanguage,'English');
     assert.equal(bmad.documentOutputLanguage,'English');
     assert.equal(bmad.action,report === repeat ? 'skip' : 'install');
-    if (selected === '7.2.1') {
-      assert.equal(bmad.installer,'bmad-method@7.2.1');
-      assert.deepEqual(bmad.modules,{'core-tools':'7.2.1',method:'7.2.1'});
-    }
+    assert.equal(bmad.installer,'bmad-method@7.2.1');
+    assert.deepEqual(bmad.modules,{'core-tools':'7.2.1',method:'7.2.1'});
     if (report !== preview) {
       assert.equal(report.toolchain,'ready');
       assert.equal(bmad.actual,selected);
@@ -68,19 +67,9 @@ async function setup(root: string, selected: string, flags: string[]) {
   assert.ok(repeat.steps.every((step: {action:string})=>step.action === 'skip'));
   assert.ok(!(await readdir(path.join(root,'.mad-openspec'))).includes('config.json'));
   const before = await snapshot(root);
-  const other = selected === '7.2.1' ? '6.12.4' : '7.2.1';
-  const conflict = JSON.parse(run(root,['setup','--bmad-version',other,'--json'],1));
+  const conflict = JSON.parse(run(root,['setup','--bmad-version','6.12.4','--json'],1));
   assert.equal(conflict.issues[0].code,'SETUP_CONFLICT');
   assert.deepEqual(await snapshot(root),before);
-}
-
-async function backlog(root: string) {
-  const source = 'planning/epics.md';
-  const status = 'planning/sprint-status.yaml';
-  await put(root,source,'# Epics\n\n## Epic 1: Welcome\n\n### Story 1.1: Show a greeting\n\n**Dependencies:** none\n');
-  await put(root,status,'development_status:\n  epic-1: in-progress\n  1-1-show-a-greeting: ready-for-dev\n');
-  run(root,['connect','--epics',source,'--sprint-status',status]);
-  return {source,status,done:/^  1-1-show-a-greeting: done$/m};
 }
 
 async function initiative(root: string) {
@@ -91,7 +80,8 @@ async function initiative(root: string) {
   await put(root,dir+'/initiative-demo.md','---\ntype: initiative\ntitle: Demo\n---\n');
   await put(root,dir+'/tickets/tickets.toml','[[epic]]\nid=1\nslug="epic-welcome"\ntitle="Welcome"\n');
   await put(root,epic+'/epic-welcome.md','---\ntype: epic\ntitle: Welcome\nstatus: in-progress\n---\n');
-  await put(root,source,'[[entry]]\nid=1\ntype="story"\ntitle="Show a greeting"\nafter=[]\n');
+  await put(root,source,'[[entry]]\nid=1\ntype="story"\ntitle="Show a greeting"\nafter=[]\n' +
+    '[[entry]]\nid=2\ntype="story"\ntitle="Personalize the greeting"\nafter=[1]\n');
   await put(root,status,'---\nticket: 1\nstatus: ready-for-dev\n---\n');
   run(root,['connect','--initiative',dir]);
   return {source,status,done:/^status: done$/m};
@@ -102,7 +92,7 @@ async function story(root: string, fixture: {source:string; status:string; done:
   const status = () => {
     const report = JSON.parse(run(root,['status','--json']));
     assert.deepEqual(report.issues,[]);
-    assert.equal(report.stories.length,1);
+    assert.deepEqual(report.stories.map((row: {storyId:string}) => row.storyId), ['1.1','1.2']);
     assert.equal(report.stories[0].storyId,'1.1');
     return report.stories[0];
   };
@@ -151,17 +141,89 @@ async function story(root: string, fixture: {source:string; status:string; done:
   assert.equal(link.receipt.mainSpecs[spec],createHash('sha256').update(main).digest('hex'));
 }
 
-async function exercise(selected: string, flags: string[], connect: typeof initiative) {
-  console.log('Checking BMAD '+selected);
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(),'mad-package-')));
-  try {
-    await setup(root,selected,flags);
-    await story(root,await connect(root));
-    console.log('Verified BMAD '+selected+' through closure');
-  } finally {
-    await rm(root,{recursive:true,force:true});
+async function blockedJourney(root: string) {
+  const fixture = await initiative(root);
+  const read = (file: string) => readFile(path.join(root, file), 'utf8');
+  const change = 'story-1-2';
+  const dir = 'openspec/changes/'+change;
+  const title = 'Personalize the greeting';
+  const check = () => ['change','check','--story','1.2','--json'];
+  const blocked = JSON.parse(run(root, check(), 1));
+  assert.equal(blocked.dependencyState, 'blocked');
+  assert.deepEqual(blocked.blockedBy[0].chain, ['1.2','1.1']);
+  const before = await snapshot(root, '_bmad-output');
+  await put(root, 'personal.json', JSON.stringify({
+    schemaVersion:1, story:{id:'1.2',source:fixture.source}, title,
+    why:'Visitors can supply a name.', references:[], tasks:['Check the greeting with and without a name.'],
+    capabilities:[{path:'personalization',purpose:'Personalize the greeting when a visitor supplies their name on startup.',
+      requirements:[{operation:'ADDED',name:title,text:'The application SHALL greet a named visitor by name.',
+        scenarios:[{name:'Named visitor',when:'Ada supplies her name',then:'the output is Hello Ada'}]}]}]
+  }));
+  const create = ['change','create','--story','1.2','--input','personal.json'];
+  assert.match(run(root, create), /blocked/);
+  await put(root, dir+'/design.md', '# Design\n\n## Decisions\n\nRead the first argument as the name.\n');
+  const prepared = await snapshot(root, dir);
+  assert.match(run(root, create), /blocked/);
+  assert.deepEqual(await snapshot(root, dir), prepared);
+  assert.deepEqual(await snapshot(root, '_bmad-output'), before);
+  assert.deepEqual(JSON.parse(run(root, check(), 1)), blocked);
+
+  await story(root, fixture);
+  const ready = JSON.parse(run(root, check()));
+  assert.equal(ready.storyId, '1.2');
+  assert.equal(ready.dependencyState, 'ready');
+  assert.deepEqual(ready.dependsOn, ['1.1']);
+  assert.deepEqual(ready.blockedBy, []);
+  assert.deepEqual(ready.issues, []);
+  await put(root, 'hello.mjs', "console.log(['Hello', ...process.argv.slice(2,3)].join(' '));\n");
+  for (const args of [[], ['Ada']]) {
+    const sample = spawnSync(process.execPath, ['hello.mjs', ...args], {cwd:root,encoding:'utf8',timeout:5000});
+    assert.equal(sample.status, 0, sample.stderr);
+    assert.equal(sample.stdout, ['Hello', ...args].join(' ')+'\n');
   }
+  await put(root, dir+'/tasks.md', (await read(dir+'/tasks.md')).replace('- [ ]','- [x]'));
+  const close = ['change','close',change];
+  run(root, close);
+  const link = JSON.parse(await read('.mad-openspec/registry.json')).stories['1.2'];
+  assert.equal(link.phase, 'closed');
+  assert.equal(link.receipt.archive.path, link.archivePath);
+  assert.equal(link.receipt.archive.specsUpdated, true);
+  assert.deepEqual(link.receipt.tasks, {total:1,completed:1,remaining:0});
+  assert.equal(JSON.parse(await read(link.archivePath+'/.mad-openspec-link.json')).inputHash, link.inputHash);
+  const hash = async (file: string) => createHash('sha256').update(await readFile(path.join(root,file))).digest('hex');
+  for (const [file, digest] of Object.entries(link.receipt.deltaHashes))
+    assert.equal(await hash(path.join(link.archivePath,file)), digest, file);
+  const spec = 'openspec/specs/personalization/spec.md';
+  assert.equal(await hash(spec), link.receipt.mainSpecs[spec]);
+  const row = JSON.parse(run(root, ['status','--json'])).stories.find((item: {storyId:string}) => item.storyId === '1.2');
+  assert.equal(row.phase, 'closed');
+  assert.equal(row.bmadStatus, 'done');
+  assert.equal(row.ticket.index, fixture.source);
+  assert.equal(path.dirname(row.ticket.plan), path.dirname(fixture.source));
+  assert.equal(await read(row.ticket.plan), '---\nticket: 2\nstatus: done\n---\n');
+  const closed = await snapshot(root);
+  run(root, close);
+  assert.deepEqual(await snapshot(root), closed);
+  assert.deepEqual((await readdir(path.join(root,'openspec/changes/archive'))).filter(name=>name.endsWith(change)), [link.receipt.archive.archivedAs]);
 }
 
-await exercise('6.12.4',['--bmad-version','6.12.4'],backlog);
-await exercise('7.2.1',[],initiative);
+const root = await realpath(await mkdtemp(path.join(os.tmpdir(),'mad-package-')));
+try {
+  const legacy = path.join(root,'legacy');
+  await put(legacy,'_bmad/_config/manifest.yaml','installation: { version: 6.12.4 }\n');
+  const before = await snapshot(legacy);
+  for (const command of ['setup','update','connect','status']) {
+    const report = JSON.parse(run(legacy,[command,'--json'],1));
+    assert.equal(report.issues[0].code,'BMAD6_UNSUPPORTED');
+    assert.match(report.issues[0].message,/0\.5\.1/);
+  }
+  assert.deepEqual(await snapshot(legacy),before);
+  console.log('Verified read-only refusal of BMAD 6');
+  const project = path.join(root,'project');
+  await mkdir(project);
+  await setup(project);
+  await blockedJourney(project);
+  console.log('Verified BMAD 7.2.1 through closure');
+} finally {
+  await rm(root,{recursive:true,force:true});
+}

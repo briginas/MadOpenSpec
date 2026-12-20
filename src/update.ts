@@ -1,3 +1,4 @@
+import {guardUpgrade} from './upgrade-guard.ts';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {readFile, realpath} from 'node:fs/promises';
@@ -16,16 +17,19 @@ import {codexTargetUpdate, isLegacyOpenSkill, openSkillContent, openSkills, read
 // Recognized contents of earlier managed MadOpenSpec releases.
 const legacySkills: Record<string, readonly string[]> = {
   'mad-openspec-guide': [
+    'bd272c43981ac7e9be06c3aae6dfd32686eafa42b422d37a7ad204b4d8c128b7',
     '91b9e2b46e10e97feeaf972bf09bf773de50af6f48fb31803b206230568e7806',
     '29f9f88e54cf1c3542367431c21d1740089714bc01f678ac012a93e27a1451b5',
     '9ea185491e139a528ba73af76ba7b892861507f0558e48ff057450d54a67baa6'
   ],
   'mad-openspec-prepare': [
+    'da31e3e37c1a212940ba1b59e3d7628e5fb51404d626568b66fd3ec9c948462a',
     '07f0fefcfa2cb377662e6ec6449aa937317246f7cb59ea13861981dbbdb13428',
     '0f47fd32c752a6d74d06d19ce825cfb59364c81b17dfa9a212e326c49a3310d6',
     'c6b18c58e4446e5c8c2b216213fd713f374bcb1a1acd2a367112c0ec32e0c556'
   ],
   'mad-openspec-apply': [
+    '98aec3e085f0a67be91e7e9a634863a91e1a152a081d5259a16e9f1e43e9dd9e',
     '20c56ad2872f20dc0b707ab120c01d504ea5d8d53784398231fd3a1087c34ec3',
     'f3033a8c3d3f1a8e9de92f734745a7cc8c8de10d8b263bd3baf84167dc25b268',
     '6826fc29e7da084c117a4f2efde8c38af01e314f93d8a0a63336d5ceef483eaa',
@@ -33,6 +37,7 @@ const legacySkills: Record<string, readonly string[]> = {
     '62d0e0177b80f4ff3d63dfd72e82583031d13a7fbc274c2e1da4dc3c0a3172f2'
   ],
   'mad-openspec-close': [
+    '95e3d96bad57dd266ded28f5d2f2960de1bc8981e90eda4b16b3043821a50654',
     '31d055265efa5060606f1396322305fb365a7293ff1e992310b01dcf425bc6b8',
     '4e3cc0690bd2cc4329681a0d7ee8700d39327179987baac0da5db4d4d7a17fa8',
     'e58f9b85c02c2d453c777fcc8fc10bbdef57358fe4e8898c9aad699f8d5dc945',
@@ -68,6 +73,7 @@ async function planOpenSpecUpgrade(root: string, location: string, writes: Map<s
 }
 
 async function planUpdate(root: string) {
+  await guardUpgrade(root);
   const configPath = '.mad-openspec/config.json';
   let config;
   try {config = await readProjectConfig(root);}
@@ -79,16 +85,14 @@ async function planUpdate(root: string) {
     throw new CliError('SETUP_RECOVERY_REQUIRED', 'Сначала завершите прерванный setup с версией CLI исходной установки.');
   }
   const installed = step?.actual ?? step?.expected;
-  for (const version of [config?.madOpenSpecVersion, installed]) {
-    if (version !== undefined && !canUpdate(version)) checkVersion(version);
-  }
+  if (config && !canUpdate(config.madOpenSpecVersion ?? '')) checkVersion(config.madOpenSpecVersion ?? null);
+  if (step && !canUpdate(installed ?? '')) checkVersion(installed ?? null);
 
   const selected = config?.bmad.version ?? state?.settings.bmadVersion;
-  if (config && state?.settings.bmadVersion && selected !== state.settings.bmadVersion)
-    throw new CliError('UPDATE_CONFLICT','Версия BMAD в настройках подключения отличается от setup-state.json');
-  const verified = selected === version7 ? await verifyBmad7(root,state?.settings.bmadProfile) : undefined;
+  if (selected !== version7) throw new CliError('UPDATE_CONFLICT','Не подтверждена версия BMAD 7.2.1');
+  const verified = await verifyBmad7(root,state?.settings.bmadProfile);
   const writes = await planPlanningRule(root, 'UPDATE_CONFLICT',
-    verified ? {...state?.settings,bmadVersion:version7} : {}, verified?.facts);
+    {...state?.settings,bmadVersion:version7}, verified.facts);
   for (const name of madSkills) {
     const relative = path.join('.agents', 'skills', name, 'SKILL.md');
     const bytes = await readManagedSkillFile(root, relative);
@@ -121,10 +125,9 @@ async function planUpdate(root: string) {
     if (openStep) openStep.actual = openStep.expected = openSpecVersion;
     writes.set(setupStatePath, JSON.stringify(state, null, 2) + '\n');
   }
-  const schemaVersion = config?.bmad.initiative ? 3 : 2;
-  if (config && (config.schemaVersion !== schemaVersion || config.madOpenSpecVersion !== cliVersion || config.openspec.version !== openSpecVersion)) {
+  if (config && (config.madOpenSpecVersion !== cliVersion || config.openspec.version !== openSpecVersion)) {
     config.openspec.version = openSpecVersion;
-    writes.set(configPath, JSON.stringify({...config, schemaVersion, madOpenSpecVersion: cliVersion}, null, 2) + '\n');
+    writes.set(configPath, JSON.stringify({...config, madOpenSpecVersion: cliVersion}, null, 2) + '\n');
   }
   return {previousVersion: config?.madOpenSpecVersion ?? installed ?? null, writes};
 }

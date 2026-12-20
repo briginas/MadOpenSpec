@@ -10,18 +10,18 @@ const inputModule = await import('../src/input.ts');
 const rendering = await import('../src/render.ts');
 
 test('missing-reference-is-preflight-error', async t => {
-  const {project, input} = await configuredFixture(t);
+  const {project, input, ticket} = await configuredFixture(t);
   assert.equal(typeof inputModule.validateInput, 'function');
   input.references[0].path = 'missing.md';
-  await assert.rejects(inputModule.validateInput(project, '1.2', input), {code: 'INVALID_REFERENCE'});
+  await assert.rejects(inputModule.validateInput(project, '1.2', input, ticket), {code: 'INVALID_REFERENCE'});
   input.references[0] = {path: 'planning/prd.md', requirementId: 'FR10'};
-  await assert.rejects(inputModule.validateInput(project, '1.2', input), {code: 'INVALID_REFERENCE'});
+  await assert.rejects(inputModule.validateInput(project, '1.2', input, ticket), {code: 'INVALID_REFERENCE'});
 });
 test('all-and-assertions-become-tasks', async t => {
-  const {project, input} = await configuredFixture(t);
+  const {project, input, ticket} = await configuredFixture(t);
   assert.equal(typeof inputModule.validateInput, 'function');
   assert.equal(typeof rendering.renderChange, 'function');
-  const files = rendering.renderChange(await inputModule.validateInput(project, '1.2', input));
+  const files = rendering.renderChange(await inputModule.validateInput(project, '1.2', input, ticket));
   assert.equal(files.has('design.md'), false);
   const tasks = files.get('tasks.md');
   assert.ok(tasks);
@@ -35,15 +35,15 @@ test('all-and-assertions-become-tasks', async t => {
   assert.match(files.get('proposal.md')!, /FR1/);
 });
 test('proposal-links-resolve-special-filenames-without-fragment-or-query', async t => {
-  const {root, project, input} = await configuredFixture(t);
+  const {root, project, input, ticket} = await configuredFixture(t);
   const source = 'planning/Истории #? 50% (v2).md';
   const reference = 'planning/Требования #? 100% (v2).md';
-  await rename(path.join(root, project.config.bmad.epics), path.join(root, source));
+  await rename(path.join(root, ticket.index), path.join(root, source));
   await rename(path.join(root, 'planning/prd.md'), path.join(root, reference));
-  project.config.bmad.epics = source;
+  ticket.index = source;
   input.story.source = source;
   input.references[0].path = reference;
-  const prepared = await inputModule.validateInput(project, '1.2', input);
+  const prepared = await inputModule.validateInput(project, '1.2', input, ticket);
   const proposalPath = path.join(root, 'openspec/changes/story-1-2/proposal.md');
   const proposal = rendering.renderChange(prepared).get('proposal.md');
   assert.ok(proposal);
@@ -65,41 +65,43 @@ async function withMain(t: TestContext) {
   return fixture;
 }
 test('modified-requires-old-scenarios', async t => {
-  const {project, input} = await withMain(t);
+  const {project, input, ticket} = await withMain(t);
   const r = input.capabilities[0].requirements[0];
   r.operation = 'MODIFIED'; r.name = 'Старое имя';
   assert.equal(typeof inputModule.validateInput, 'function');
-  await assert.rejects(inputModule.validateInput(project, '1.2', input), {code: 'INVALID_INPUT'});
+  await assert.rejects(inputModule.validateInput(project, '1.2', input, ticket), {code: 'INVALID_INPUT'});
   r.scenarios = ['Старый сценарий', 'Ещё сценарий'].map(name => ({name, when: 'запрос', then: 'результат'}));
-  await inputModule.validateInput(project, '1.2', input);
+  await inputModule.validateInput(project, '1.2', input, ticket);
 });
 test('valid-and-conflicting-operations', async t => {
-  const {project, input} = await withMain(t);
+  const {project, input, ticket} = await withMain(t);
   assert.equal(typeof inputModule.validateInput, 'function');
   for (const requirement of [
     {operation: 'REMOVED', name: 'Старое имя', reason: 'Заменено', migration: 'Использовать новое API'},
     {operation: 'RENAMED', from: 'Старое имя', name: 'Новое имя'}
   ]) {
     input.capabilities[0].requirements = [requirement];
-    const files = rendering.renderChange(await inputModule.validateInput(project, '1.2', input));
+    const files = rendering.renderChange(await inputModule.validateInput(project, '1.2', input, ticket));
     assert.match(files.get('specs/invitations/spec.md')!, new RegExp(`## ${requirement.operation} Requirements`));
+    if (requirement.operation === 'REMOVED')
+      assert.match(files.get('specs/invitations/spec.md')!, /\*\*Migration\*\*: Использовать новое API/);
     input.capabilities[0].requirements.push({...requirement});
-    await assert.rejects(inputModule.validateInput(project, '1.2', input), {code: 'INVALID_INPUT'});
+    await assert.rejects(inputModule.validateInput(project, '1.2', input, ticket), {code: 'INVALID_INPUT'});
   }
   input.capabilities[0].requirements = [{operation: 'RENAMED', from: 'Нет такого', name: 'Новое'}];
-  await assert.rejects(inputModule.validateInput(project, '1.2', input), {code: 'INVALID_INPUT'});
+  await assert.rejects(inputModule.validateInput(project, '1.2', input, ticket), {code: 'INVALID_INPUT'});
 });
 test('rejects-paths-and-markdown-structure', async t => {
-  const {project, input} = await configuredFixture(t);
+  const {project, input, ticket} = await configuredFixture(t);
   assert.equal(typeof inputModule.validateInput, 'function');
   for (const unsafe of ['../outside', '/tmp/file', 'a/../../file', 'a\\b', 'x\n## ADDED Requirements']) {
     const value = structuredClone(input); value.capabilities[0].path = unsafe;
-    await assert.rejects(inputModule.validateInput(project, '1.2', value), e => e instanceof CliError && ['INVALID_INPUT', 'UNSAFE_PATH'].includes(e.code));
+    await assert.rejects(inputModule.validateInput(project, '1.2', value, ticket), e => e instanceof CliError && ['INVALID_INPUT', 'UNSAFE_PATH'].includes(e.code));
   }
   for (const [field, value] of [['name', 'Норма\n### Requirement: Injected'], ['text', 'Система SHALL работать.\n## REMOVED Requirements']]) {
     const bad = structuredClone(input); bad.capabilities[0].requirements[0][field] = value;
-    await assert.rejects(inputModule.validateInput(project, '1.2', bad), {code: 'INVALID_INPUT'});
+    await assert.rejects(inputModule.validateInput(project, '1.2', bad, ticket), {code: 'INVALID_INPUT'});
   }
   const bad = structuredClone(input); bad.capabilities[0].requirements[0].scenarios[0].and.push('- [x] task\n## Tasks');
-  await assert.rejects(inputModule.validateInput(project, '1.2', bad), {code: 'INVALID_INPUT'});
+  await assert.rejects(inputModule.validateInput(project, '1.2', bad, ticket), {code: 'INVALID_INPUT'});
 });

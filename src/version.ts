@@ -22,8 +22,10 @@ export async function readSetupState(root: string): Promise<SetupState | undefin
   catch (error) {if (asError(error).code === 'ENOENT') return; throw error;}
   try {
     const state = JSON.parse(text);
-    if (state?.schemaVersion !== 1 || !state.settings || !Array.isArray(state.steps) ||
-      state.steps.some((step: SetupStep) => !step || typeof step.id !== 'string')) throw new Error();
+    if (state?.schemaVersion !== 1 || !state.settings || typeof state.settings !== 'object' ||
+      Array.isArray(state.settings) || !Array.isArray(state.steps) ||
+      state.steps.some((step: SetupStep) => !step || typeof step.id !== 'string') ||
+      new Set(state.steps.map((step: SetupStep) => step.id)).size !== state.steps.length) throw new Error();
     return state;
   } catch {throw new CliError('SETUP_CONFLICT', 'Повреждён setup-state.json', {path: file});}
 }
@@ -34,7 +36,7 @@ export function installedSkills(state?: SetupState) {
 
 export function checkVersion(projectVersion: string | null) {
   if (projectVersion === cliVersion) return;
-  const nextStep = projectVersion && !canUpdate(projectVersion)
+  const nextStep = !projectVersion ? 'Восстановите версию проекта из резервной копии.' : !canUpdate(projectVersion)
     ? `Запустите CLI версии ${projectVersion}.` : 'Выполните mad-openspec update.';
   throw new CliError('VERSION_MISMATCH',
     `MadOpenSpec: версия проекта ${projectVersion ?? 'не записана'}, версия CLI ${cliVersion}. ${nextStep}`,
@@ -43,7 +45,7 @@ export function checkVersion(projectVersion: string | null) {
 
 // Add a source release here when its project files have an upgrade path.
 export function canUpdate(version: string) {
-  return ['0.3.3', '0.3.4', '0.3.5', '0.3.6', '0.3.7', '0.3.8', '0.3.9', '0.3.10', '0.4.0', '0.5.0', cliVersion].includes(version);
+  return ['0.5.0', '0.5.1', cliVersion].includes(version);
 }
 
 export async function checkSetupVersion(root: string) {

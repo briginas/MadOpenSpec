@@ -1,5 +1,5 @@
 import {asError} from '../src/errors.ts';
-import type {SetupReport} from '../src/types.ts';
+import {index, localMethod, nativeTickets} from './helpers/upgrade.ts';
 import type {TestContext} from 'node:test';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,10 +8,7 @@ import {promisify} from 'node:util';
 import {readFile, writeFile, readdir, access, mkdir, symlink, copyFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-import {parse} from 'yaml';
-import {makeProjectFixture, readyChangeFixture, snapshot} from './helpers/project.ts';
-import {migrateBmad, planBmadMigration} from '../src/bmad-migration.ts';
-import {planningSkillIds, readBmadCatalog} from '../src/bmad-profile.ts';
+import {makeProjectFixture, snapshot} from './helpers/project.ts';
 import {openSpecBin} from '../src/openspec.ts';
 
 const exec = promisify(execFile);
@@ -30,13 +27,15 @@ async function success(root: string, bin: string, args: string[]) {
   return result;
 }
 async function prepared(t: TestContext, {rootAlias = false, cliBin = cli, dependencyExample = false} = {}) {
-  const f = await makeProjectFixture(t, {prefix: 'Mad проект ; $(literal)-', openspec: false});
-  const original = {prd: await readFile(path.join(f.root, 'planning/prd.md'), 'utf8'), epics: await readFile(path.join(f.root, f.paths.epics), 'utf8'), sprint: await readFile(path.join(f.root, f.paths.sprintStatus), 'utf8')};
+  const f = await localMethod(t,false);
+  await nativeTickets(f.root,dependencyExample);
+  const original = {prd: await readFile(path.join(f.root, 'planning/prd.md'), 'utf8'), index: await readFile(path.join(f.root,index),'utf8')};
   await success(f.root, openSpecBin(), ['init', '--tools', 'none', '--language', 'ru', '--no-animation']);
   if (rootAlias) await symlink('.', path.join(f.root, 'root-alias'));
-  await success(f.root, cliBin, ['connect', '--epics', f.paths.epics, '--sprint-status', f.paths.sprintStatus, '--bmad-manifest', f.paths.manifest, '--openspec-root', rootAlias ? 'root-alias' : '.']);
-  if (dependencyExample) await writeFile(path.join(f.root, f.paths.epics), await readFile(new URL('../docs/examples/story-dependencies/epics.md', import.meta.url)));
-  await writeFile(path.join(f.root, 'input.json'), await readFile(new URL('./fixtures/change-input.json', import.meta.url)));
+  await success(f.root, cliBin, ['connect','--openspec-root',rootAlias ? 'root-alias' : '.']);
+  const input = JSON.parse(await readFile(new URL('./fixtures/change-input.json',import.meta.url),'utf8'));
+  input.story.source = index;
+  await writeFile(path.join(f.root, 'input.json'),JSON.stringify(input));
   await success(f.root, cliBin, ['change', 'create', '--story', '1.2', '--input', 'input.json']);
   const changeDir = path.join(f.root, 'openspec/changes/story-1-2');
   await writeFile(path.join(changeDir, 'design.md'), '# Design\n\n## Context\n\nТестовый проект для проверки файлового workflow.\n\n## Decisions\n\nСквозной тест имитирует доработку артефактов агентом; реализация приложения находится за пределами этой fixture.\n');
@@ -58,7 +57,7 @@ test('connect-create-refine-close-status', async t => {
   assert.equal(pending.summary.counts.done, 0);
   assert.deepEqual(pending.summary.activeStoryIds, ['1.2']);
   const summary = await success(f.root, cli, ['status', '--summary']);
-  assert.match(summary.stdout, /Эпик 1 — Команда/);
+  assert.match(summary.stdout, /Эпик 1 — Team/);
   assert.match(summary.stdout, /задачи выполнены, ожидает закрытия/);
   assert.deepEqual(await snapshot(f.root), beforeStatus);
   await success(f.root, cli, ['change', 'close', 'story-1-2']);
@@ -72,16 +71,14 @@ test('connect-create-refine-close-status', async t => {
   await assert.rejects(access(f.changeDir));
   const marker = JSON.parse(await readFile(path.join(f.root, link.archivePath, '.mad-openspec-link.json'), 'utf8'));
   assert.equal(marker.storyId, '1.2');
-  const sprint = parse(await readFile(path.join(f.root, f.paths.sprintStatus), 'utf8'));
-  assert.equal(sprint.development_status['1-2-invite-member'], 'done');
-  assert.equal(sprint.development_status['1-1-create-team'], 'backlog');
-  assert.equal(sprint.development_status['epic-1'], 'in-progress');
   assert.equal(await readFile(path.join(f.root, 'planning/prd.md'), 'utf8'), f.original.prd);
-  assert.equal(await readFile(path.join(f.root, f.paths.epics), 'utf8'), f.original.epics);
+  assert.equal(await readFile(path.join(f.root, index), 'utf8'), f.original.index);
   const report = JSON.parse((await success(f.root, cli, ['status', '--json'])).stdout);
+  assert.equal(report.stories[0].ticket.plan,null);
+  assert.match(await readFile(path.join(f.root,report.stories[1].ticket.plan),'utf8'),/status: done/);
   assert.equal(report.stories[1].archivePath, link.archivePath);
   const epic = await success(f.root, cli, ['status', '--epic', '1', '--just-closed', '1.2']);
-  assert.match(epic.stdout, /закрыто 1 из 2\n\n○ 1\.1 Создать команду — не начата\n✓ 1\.2 Пригласить участника — закрыта сейчас\n$/);
+  assert.match(epic.stdout, /закрыто 1 из 2\n\n○ 1\.1 Create a team .*без плана — не начата\n✓ 1\.2 Invite a member .*BMAD: done .* — закрыта сейчас\n$/);
   assert.equal(report.stories[1].phase, 'closed');
   assert.equal(report.stories[1].workflowState, 'done');
   assert.equal(report.summary.counts.done, 1);
@@ -91,8 +88,7 @@ test('upgrade preserves a linked story through status, archive and BMAD completi
   const f = await prepared(t);
   const configFile = path.join(f.root, '.mad-openspec/config.json');
   const config = JSON.parse(await readFile(configFile, 'utf8'));
-  config.madOpenSpecVersion = '0.3.10';
-  config.openspec.version = '1.16.0';
+  config.madOpenSpecVersion = '0.5.1';
   await writeFile(configFile, JSON.stringify(config));
 
   const before = await snapshot(f.root);
@@ -133,7 +129,7 @@ test('close-refuses-one-unfinished-task', async t => {
   await access(f.changeDir);
   const registry = JSON.parse(await readFile(path.join(f.root, '.mad-openspec/registry.json'), 'utf8'));
   assert.equal(registry.stories['1.2'].phase, 'active');
-  assert.equal(await readFile(path.join(f.root, f.paths.sprintStatus), 'utf8'), f.original.sprint);
+  assert.equal(await readFile(path.join(f.root, index), 'utf8'), f.original.index);
 });
 test('repeat-close-is-a-bytewise-no-op', async t => {
   const f = await prepared(t);
@@ -189,137 +185,17 @@ test('close-rejects-main-spec-link-to-bmad-content', async t => {
 });
 
 test('connect-rejects-custom-spec-driven-before-writing', async t => {
-  const f = await makeProjectFixture(t);
+  const f = await localMethod(t);
+  await nativeTickets(f.root);
   const override = path.join(f.root, 'openspec/schemas/spec-driven/schema.yaml');
   await mkdir(path.dirname(override), {recursive: true});
   await copyFile(path.join(path.dirname(openSpecBin()), '../schemas/spec-driven/schema.yaml'), override);
   await writeFile(override, (await readFile(override, 'utf8')).replace('name: spec-driven', 'name: spec-driven\n# A project override is not the pinned package contract.'));
   const before = await snapshot(f.root);
-  const result = await run(f.root, cli, ['connect', '--epics', f.paths.epics, '--sprint-status', f.paths.sprintStatus, '--bmad-manifest', f.paths.manifest, '--openspec-root', '.']);
+  const result = await run(f.root, cli, ['connect']);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /UNSUPPORTED_SCHEMA/);
   assert.deepEqual(await snapshot(f.root), before);
-});
-
-test('setup installs real BMAD/OpenSpec without backlog then explicit connect connects it',async t=>{
-  const {mkdtemp,realpath,rm,stat}=await import('node:fs/promises');const os=await import('node:os');
-  const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'Mad setup smoke пробел ')));t.after(()=>rm(root,{recursive:true,force:true}));
-  const dry=JSON.parse((await success(root,cli,['setup','--bmad-version','6.12.4','--dry-run','--json'])).stdout);assert.equal(dry.toolchain,'planned');assert.deepEqual(await readdir(root),[]);
-  const legacyInstructions='User instructions\n<!-- OPENSPEC:START -->\nlegacy instructions\n<!-- OPENSPEC:END -->\n';await writeFile(path.join(root,'AGENTS.md'),legacyInstructions);
-  const installed=JSON.parse((await success(root,cli,['setup','--bmad-version','6.12.4','--json'])).stdout);assert.equal(await readFile(path.join(root,'AGENTS.md'),'utf8'),legacyInstructions);assert.equal(installed.toolchain,'ready');assert.deepEqual(installed.issues,[]);
-  assert.equal(dry.steps[0].profile, 'planning');
-  assert.deepEqual((await readdir(path.join(root, '.agents/skills'))).filter(id => id.startsWith('bmad-')).sort(), [...planningSkillIds].sort());
-  const runtime = path.join(root, '_bmad');
-  const catalog = await readBmadCatalog(path.join(runtime, '_config/skill-manifest.csv'));
-  assert.deepEqual(catalog.map(row => row.canonicalId).sort(), [...planningSkillIds].sort());
-  for (const file of ['_config/bmad-help.csv', 'core/module-help.csv', 'bmm/module-help.csv']) {
-    const rows = await readBmadCatalog(path.join(runtime, file));
-    assert.ok(rows.every(row => row.skill === '_meta' || planningSkillIds.includes(row.skill)));
-  }
-  const files = await readBmadCatalog(path.join(runtime, '_config/files-manifest.csv'));
-  assert.ok(files.every(row => !row.path.includes('/bmad-build/')));
-  assert.ok((await readFile(path.join(runtime, 'config.toml'), 'utf8')).includes(JSON.stringify(path.basename(root))));
-  const expectedRule = await readFile(new URL('../assets/bmad-planning.md', import.meta.url), 'utf8');
-  for (const skill of ['bmad-spec', 'bmad-prd', 'bmad-correct-course', 'bmad-create-epics-and-stories']) {
-    const directory = path.join(root, '.agents/skills', skill);
-    assert.match(await readFile(path.join(directory, 'SKILL.md'), 'utf8'), /workflow\.persistent_facts/);
-    const resolved = await exec('python3', ['-B', '_bmad/scripts/resolve_customization.py',
-      '--project-root', root, '--skill', directory, '--key', 'workflow.persistent_facts'], {cwd: root});
-    const facts = JSON.parse(resolved.stdout)['workflow.persistent_facts'];
-    assert.deepEqual(facts, ['file:{project-root}/.mad-openspec/bmad-planning.md']);
-    assert.equal(await readFile(facts[0].replace('file:{project-root}', root), 'utf8'), expectedRule);
-  }
-  const configFile = path.join(root, 'openspec/config.yaml');
-  const config = parse(await readFile(configFile, 'utf8'));
-  assert.match(config.context, /^All artifacts must be written in en\.$/m);
-  // A project's existing language preference survives subsequent setup runs.
-  const existingConfig = 'schema: spec-driven\ncontext: Write artifacts in German.\n';
-  await writeFile(configFile, existingConfig);
-  await assert.rejects(access(path.join(root,'.mad-openspec/config.json')));
-  const before=await snapshot(root),mtime=(await stat(path.join(root,'.mad-openspec/setup-state.json'))).mtimeMs;
-  const again: SetupReport=JSON.parse((await success(root,cli,['setup','--json'])).stdout);assert.ok(again.steps.every(s=>s.action==='skip'));assert.deepEqual(await snapshot(root),before);assert.equal((await stat(path.join(root,'.mad-openspec/setup-state.json'))).mtimeMs,mtime);
-  // Missing OpenSpec integration is repaired without rerunning BMAD or rewriting existing files.
-  await rm(path.join(root,'.agents/skills/openspec-explore'),{recursive:true});
-  const mixed=JSON.parse((await success(root,cli,['setup','--json'])).stdout);assert.equal(mixed.steps[0].action,'skip');assert.equal(mixed.steps[1].action,'configure');
-  assert.equal(await readFile(configFile, 'utf8'), existingConfig);
-  const fixture=await makeProjectFixture(t);await mkdir(path.join(root,'planning'),{recursive:true});
-  for(const f of ['epics.md','sprint-status.yaml','prd.md'])await copyFile(path.join(fixture.root,'planning',f),path.join(root,'planning',f));
-  await success(root,cli,['connect','--epics','planning/epics.md','--sprint-status','planning/sprint-status.yaml','--bmad-manifest','_bmad/_config/manifest.yaml','--openspec-root','.']);
-  const status=JSON.parse((await success(root,cli,['status','--json'])).stdout);assert.deepEqual(status.issues,[]);assert.equal(status.stories.length,2);
-});
-
-test('connect auto-discovery uses BMAD overrides without setup and preserves saved paths',async t=>{
-  const {createRequire}=await import('node:module');const {rename}=await import('node:fs/promises');
-  const f=await makeProjectFixture(t,{prefix:'Mad auto connect пробел ',openspec:false});
-  await success(f.root,openSpecBin(),['init','--tools','none','--language','ru','--no-animation']);
-  const scripts=path.join(path.dirname(createRequire(import.meta.url).resolve('bmad-method')),'../../src/scripts');await mkdir(path.join(f.root,'_bmad/scripts'),{recursive:true});
-  for(const file of ['resolve_config.py','config_utils.py'])await copyFile(path.join(scripts,file),path.join(f.root,'_bmad/scripts',file));
-  await mkdir(path.join(f.root,'_bmad/custom'),{recursive:true});
-  await writeFile(path.join(f.root,'_bmad/config.toml'),'[core]\noutput_folder = "_bmad-output"\n[modules.bmm]\nplanning_artifacts = "wrong"\nimplementation_artifacts = "wrong"\n');
-  await rename(path.join(f.root,'planning'),path.join(f.root,'Документы backlog'));
-  await writeFile(path.join(f.root,'_bmad/custom/config.toml'),'[modules.bmm]\nplanning_artifacts = "{project-root}/Документы backlog"\nimplementation_artifacts = "{project-root}/Документы backlog"\n');
-  const beforeStatus=await snapshot(f.root);
-  const discovered=JSON.parse((await success(f.root,cli,['status','--summary','--json'])).stdout);
-  assert.equal(discovered.inputs.backlog.path,'Документы backlog/epics.md');
-  assert.equal(discovered.inputs.connection.state,'missing');assert.equal(discovered.summary.stage,'not-connected');
-  assert.equal(discovered.stories.length,2);assert.deepEqual(await snapshot(f.root),beforeStatus);
-  const r=JSON.parse((await success(f.root,cli,['connect','--json'])).stdout);assert.equal(r.sources.epics.origin,'bmad-config');assert.equal(r.config.bmad.epics,'Документы backlog/epics.md');
-  const before=await snapshot(f.root);await success(f.root,cli,['connect']);assert.deepEqual(await snapshot(f.root),before);
-  await writeFile(path.join(f.root,'_bmad/custom/config.toml'),'invalid');await success(f.root,cli,['connect']);assert.equal(JSON.parse((await success(f.root,cli,['status','--json'])).stdout).stories.length,2);
-});
-
-test('real full setup retains all BMAD skills and reuses the profile after a failed OpenSpec step',async t=>{
-  const {mkdtemp,realpath,rm}=await import('node:fs/promises');const os=await import('node:os');const {setupProject}=await import('../src/setup.ts');const {makeInstallers}=await import('../src/installers.ts');
-  const root=await realpath(await mkdtemp(path.join(os.tmpdir(),'Mad partial setup ')));t.after(()=>rm(root,{recursive:true,force:true}));
-  const actual=makeInstallers();const first=await setupProject(root,{bmadVersion:'6.12.4',bmadProfile:'full'}, {installers:{...actual,openspec:async()=>{throw new Error('forced OpenSpec failure');}}});assert.equal(first.toolchain,'failed');assert.equal(first.steps[0].result,'completed');
-  await access(path.join(root, '.agents/skills/bmad-build/SKILL.md'));
-  const retry=await setupProject(root,{}, {installers:{...actual,bmad:async()=>{throw new Error('must skip already installed BMAD');}}});assert.equal(retry.toolchain,'ready');assert.equal(retry.steps[0].action,'skip');
-  assert.equal(retry.steps[0].profile, 'full');
-});
-
-test('migrate full BMAD with a preview, local edit checks, rollback and repeat', async t => {
-  const {root} = await readyChangeFixture(t);
-  // Replace the fixture runtime while retaining its active change, backlog and story link.
-  const {rm} = await import('node:fs/promises');
-  await rm(path.join(root, '_bmad'), {recursive:true});
-  const {makeInstallers} = await import('../src/installers.ts');
-  await makeInstallers().bmad(root, {userName:'Alice', communicationLanguage:'Russian', documentOutputLanguage:'English'});
-  const {setupProject} = await import('../src/setup.ts');
-  const full = await setupProject(root, {bmadProfile:'full'});
-  assert.equal(full.toolchain, 'ready', JSON.stringify(full.issues));
-  const request = {bmadProfile:'planning'} as const;
-  const skillRoot = path.join(root, '.agents/skills/bmad-build');
-  const original = await readFile(path.join(skillRoot, 'SKILL.md'));
-  for (const name of ['custom.md', 'SKILL.md']) {
-    await writeFile(path.join(skillRoot, name), 'local work');
-    const before = await snapshot(root);
-    const result = await setupProject(root, request);
-    assert.equal(result.toolchain, 'blocked');
-    assert.match(result.issues[0].message, /bmad-build/);
-    assert.deepEqual(await snapshot(root), before);
-    if (name === 'SKILL.md') await writeFile(path.join(skillRoot, name), original);
-    else await rm(path.join(skillRoot, name));
-  }
-  const before = await snapshot(root);
-  const preview = await setupProject(root, {...request, dryRun:true});
-  assert.equal(preview.steps[0].action, 'migrate');
-  const removed = preview.steps[0].removeSkills!;
-  assert.ok(removed.includes('bmad-build'));
-  assert.deepEqual(await snapshot(root), before);
-  const migration = await planBmadMigration(root);
-  await assert.rejects(migrateBmad(root, migration, async () => {throw new Error('receipt failed');}), /receipt failed/);
-  assert.deepEqual(await snapshot(root), before);
-  const applied = await setupProject(root, request);
-  assert.equal(applied.toolchain, 'ready', JSON.stringify(applied.issues));
-  const after = await snapshot(root);
-  const catalogs = new Set([...migration.catalogs.keys()].map(file => path.join('_bmad', file)));
-  for (const [file, contents] of Object.entries(before)) {
-    if (removed.some(id => file.startsWith(path.join('.agents', 'skills', id) + path.sep))) assert.ok(!(file in after), file);
-    else if (!catalogs.has(file) && file !== path.join('.mad-openspec', 'setup-state.json')) assert.equal(after[file], contents, file);
-  }
-  assert.deepEqual((await readdir(path.join(root, '.agents/skills'))).filter(id => id.startsWith('bmad-')).sort(), [...planningSkillIds].sort());
-  assert.ok((await setupProject(root)).steps.every(step => step.action === 'skip'));
-  assert.deepEqual(await snapshot(root), after);
 });
 
 test('packed CLI runs inside node_modules and includes runtime assets', async t => {
@@ -343,7 +219,8 @@ test('packed CLI runs inside node_modules and includes runtime assets', async t 
   const empty = path.join(root, 'empty');
   await mkdir(empty);
   assert.equal(JSON.parse((await success(empty, bin, ['setup', '--dry-run', '--json'])).stdout).toolchain, 'planned');
-  assert.ok(manifest.files.some(file => file.path === 'docs/examples/story-dependencies/epics.md'));
+  assert.ok(manifest.files.some(file => file.path === 'docs/examples/story-dependencies/tickets.toml'));
+  assert.ok(!manifest.files.some(file=>/^dist\/src\/migrat/.test(file.path)));
   const docs = await readFile(path.join(installed, 'docs/usage.md'), 'utf8');
   const script = /node --input-type=module - [^\n]+ <<'JS'\n([\s\S]+?)\nJS/.exec(docs)?.[1];
   assert.ok(script);
@@ -387,13 +264,11 @@ test('real bins enforce current standalone dependencies and unblock after prereq
   await success(f.root, cli, ['change', 'close', 'story-1-1']);
   const ready = JSON.parse((await success(f.root, cli, ['change', 'check', '--story', '1.2', '--json'])).stdout);
   assert.equal(ready.dependencyState, 'ready'); assert.deepEqual(ready.blockedBy, []);
-  const epics = path.join(f.root, f.paths.epics), original = await readFile(epics, 'utf8');
-  await writeFile(epics, original.replace('Story 1.1; будущих stories нет.', 'Story 1.1; неизвестный остаток'));
-  const unknownExtract = await run(f.root, cli, ['dependencies', 'extract', '--json']);
-  assert.equal(unknownExtract.code, 1); assert.equal(JSON.parse(unknownExtract.stdout).stories[1].dependsOn, null);
-  const unknown = await run(f.root, cli, ['change', 'check', '--story', '1.2', '--json']);
-  assert.equal(unknown.code, 1); assert.equal(JSON.parse(unknown.stdout).dependencyState, 'unknown');
-  assert.equal(JSON.parse((await success(f.root, cli, ['change', 'check', '--story', '1.1', '--json'])).stdout).dependencyState, 'ready');
+  const epics = path.join(f.root,index), original = await readFile(epics, 'utf8');
+  await writeFile(epics, original.replace('after=[1]', 'after=[99]'));
+  const invalid = await run(f.root, cli, ['change', 'check', '--story', '1.2', '--json']);
+  assert.equal(invalid.code,1);
+  assert.notEqual(JSON.parse(invalid.stdout).dependencyState,'ready');
   await writeFile(epics, original);
   assert.equal(JSON.parse((await success(f.root, cli, ['change', 'check', '--story', '1.2', '--json'])).stdout).dependencyState, 'ready');
 });

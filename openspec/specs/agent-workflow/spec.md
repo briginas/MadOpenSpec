@@ -8,7 +8,7 @@ Guide Codex through work on BMAD stories and OpenSpec changes. The agent and use
 
 ### Requirement: Analysis before change creation
 
-The preparation skill SHALL direct the agent to read the selected story, related BMAD documents, current specs, and relevant changes. The agent SHALL identify capabilities and requirements and discuss conflicts or ambiguities with the user. The agent MUST obtain dependencies from `dependencies extract --json` and MUST NOT replace an unknown result with its own graph or infer dependencies from story numbers.
+The preparation skill SHALL resolve the selected initiative, index entry, epic, optional leaf and existing plan. It MUST compare the ticket with related requirements, accepted specs and active changes, resolve material ambiguity with the user and obtain dependencies from `dependencies extract --json` without inferring edges.
 
 #### Scenario: Prepare an existing story
 - **WHEN** the user selects a story for implementation
@@ -16,25 +16,24 @@ The preparation skill SHALL direct the agent to read the selected story, related
 - **AND** the agent extracts dependencies from the current backlog through the CLI and uses its diagnostics
 
 #### Scenario: Use dependencies extracted by the CLI
-- **WHEN** the CLI extracts dependency fields from the stories
-- **THEN** the agent uses the recognized IDs and explicit empty lists without registering its own JSON graph
-- **AND** the agent leaves other stories without new changes and makes no automatic edits to BMAD planning content
+- **WHEN** the CLI reports structured references and inherited epic gates
+- **THEN** the agent uses those IDs, gates and known empty lists without registering its own graph
+- **AND** other tickets and BMAD content remain untouched
 
 #### Scenario: Unknown dependency field
-- **WHEN** the CLI reports an unrecognized, missing, or duplicate field on the selected story or a prerequisite
-- **THEN** the agent identifies the field and asks the user to clarify it
-- **AND** the agent suggests a supported field value for the user to enter through the normal BMAD workflow
-- **AND** the agent preserves the unknown result without assuming independence, adding all earlier stories, or falling back to an LLM
+- **WHEN** the CLI cannot establish a structured prerequisite or inherited gate
+- **THEN** the agent identifies the affected ticket, source and diagnostic and asks for clarification through the ticket owner
+- **AND** the agent retains uncertainty without inferring edges from order or prose
 
 #### Scenario: Clarification in chat
-- **WHEN** the user explains a dependency but the strict parser still rejects the current BMAD field
+- **WHEN** the user explains a dependency while structured references remain inconsistent
 - **THEN** the agent keeps implementation on hold
-- **AND** a fresh CLI check must confirm the corrected field before implementation starts
+- **AND** a fresh targeted check must confirm the corrected source
 
 #### Scenario: Prepare a blocked story
-- **WHEN** prerequisites are incomplete or their dependency fields are unknown
-- **THEN** the agent can prepare and refine the change
-- **AND** the agent identifies the stories to complete or fields to clarify before implementation
+- **WHEN** a prerequisite is unfinished or its evidence is uncertain
+- **THEN** the agent can prepare or refine the linked change
+- **AND** the agent explains the blocking chain or diagnostic before implementation
 
 ### Requirement: Change refinement and approval
 
@@ -168,10 +167,9 @@ The apply skill SHALL distinguish implementation adjustments from changes to an 
 - **AND** it uses the decision without asking the user to choose the behavior again
 
 #### Scenario: Update affected BMAD sources
-- **WHEN** the changed criterion affects BMAD planning content
-- **THEN** the agent identifies the installed workflows owning the story, epic, requirements source (PRD or `SPEC.md`) and architecture and uses the owners to update the affected artifacts
-- **AND** apply makes no direct BMAD edits, including to `epics.md`
-- **AND** if a required workflow cannot update an artifact, the agent names the workflow, artifact and blocker and keeps implementation paused
+- **WHEN** a changed outcome affects the ticket, epic, PRD or architecture
+- **THEN** the agent routes revisions through the installed BMAD 7 owners and pauses implementation and task completion
+- **AND** apply leaves planning files untouched and identifies any blocked handoff
 
 #### Scenario: Reconcile completed work and resume the same story
 - **WHEN** the affected BMAD documents reflect the decision
@@ -179,42 +177,6 @@ The apply skill SHALL distinguish implementation adjustments from changes to an 
 - **AND** it retains work and completion marks supported by the revised criteria and reopens tasks needing changes
 - **AND** after strict validation succeeds it presents the revised plan for approval
 - **AND** only after approval does it invoke MadOpenSpec apply for the same story and require a fresh successful `mad-openspec change check --story N.M --json` before resuming OpenSpec implementation
-
-### Requirement: Reconcile product plans with current capability specifications
-
-Once the change scope is known, BMAD planning skills SHALL compare the request and current SPEC or PRD with the requirements and scenarios of affected capabilities in the configured OpenSpec root's `openspec/specs/`, including direct OpenSpec changes. They SHALL identify accepted behavior, the requested delta and constraints to retain.
-
-#### Scenario: Product requirement has drifted
-- **GIVEN** the SPEC defers yard editing and the current OpenSpec requirement accepts moving benches within the yard
-- **WHEN** the user asks to rotate benches through bmad-spec or bmad-prd
-- **THEN** before recording requirements the skill identifies movement as accepted, rotation as new, and the yard boundary as a constraint
-- **AND** agreed changes go through the skill owning the SPEC or PRD and detailed scenarios stay in OpenSpec
-
-#### Scenario: Validation finds a discrepancy
-- **WHEN** bmad-spec or bmad-prd is validating a document with a stale requirement
-- **THEN** it reports the discrepancy and leaves the requirements intact
-
-#### Scenario: Ambiguous sprint change
-- **WHEN** a discrepancy leaves two materially different sprint plans plausible
-- **THEN** bmad-correct-course identifies the conflicting statements and asks the user to resolve them before preparing its sprint change proposal
-
-#### Scenario: Direct story decomposition from older documents
-- **GIVEN** previously prepared planning documents still defer yard editing, movement within the yard has since been accepted in OpenSpec, and the request adds rotation
-- **WHEN** the user invokes bmad-create-epics-and-stories directly
-- **THEN** it reconciles the inputs and uses the document owner to correct the stale requirement before forming affected stories
-- **AND** the backlog covers rotation while preserving the boundary and excludes work to implement movement again
-
-#### Scenario: A comparison becomes stale
-- **WHEN** the affected scope or relevant source specifications have changed since an earlier comparison
-- **THEN** the skill refreshes the affected comparison before relying on it for a planning decision
-
-#### Scenario: Reuse a current comparison
-- **WHEN** a previous comparison covers the request and its sources are still current
-- **THEN** the skill may use its results directly
-
-#### Scenario: No applicable requirements
-- **WHEN** the main specs directory is absent, empty or contains no requirements relevant to the change
-- **THEN** the skill continues normal planning
 
 ### Requirement: Review and apply a BMAD 7 ticket
 
@@ -235,6 +197,18 @@ The agent SHALL resolve the selected ticket from the connected initiative, compa
 - **WHEN** a fresh `mad-openspec change check --story N.M --json` succeeds with `ready` for that ticket
 - **THEN** the agent invokes OpenSpec apply for the verified change ID and tracks tasks there
 - **AND** it leaves the BMAD plan untouched and runs the applicable project checks
+
+#### Scenario: Guide a disconnected project
+- **WHEN** guide finds multiple local initiatives and no selected connection
+- **THEN** it lists the reported paths for explicit selection and offers the corresponding connect command without sprint discovery
+
+#### Scenario: Approval no longer applies
+- **WHEN** the agreed outcome changed after an earlier approval
+- **THEN** apply waits for approval of the revised linked change and a new successful check for the same ticket before resuming
+
+#### Scenario: Close an interrupted ticket
+- **WHEN** the CLI reports a pending plan update after verified archive
+- **THEN** close directs retry for the same change through MadOpenSpec and leaves the ticket tree and archive to the CLI
 
 ### Requirement: Reconcile BMAD 7 requirements and tickets with accepted behavior
 

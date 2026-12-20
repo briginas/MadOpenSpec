@@ -21,8 +21,8 @@ test('one-story-only', async t => {
   const registry = await readRegistry(root);
   assert.equal(registry.schemaVersion, 1);
   assert.deepEqual(Object.keys(registry.stories), ['1.2']);
-  assert.equal(registry.stories['1.2'].source, 'planning/epics.md');
-  assert.equal(registry.stories['1.2'].statusKey, '1-2-invite-member');
+  assert.equal(registry.stories['1.2'].source, 'out/initiative-demo/tickets/epic-1/tickets/tickets.toml');
+  assert.equal(registry.stories['1.2'].statusKey, 'out/initiative-demo#1.2');
   assert.match(await readFile(path.join(changeDir, 'proposal.md'), 'utf8'), /Story 1.2/);
   await assert.rejects(access(path.join(root, 'openspec/changes/story-1-1')));
 });

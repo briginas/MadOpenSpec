@@ -8,7 +8,7 @@ Connect MadOpenSpec to an existing BMAD and OpenSpec project, verify tool versio
 
 ### Requirement: Explicit connection to an existing project
 
-For BMAD 6.12.4, `connect` SHALL record the existing `epics.md` backlog, `sprint-status.yaml` and manifest paths, resolving omitted document paths from effective BMAD configuration including overrides. For BMAD 7.2.1, it SHALL record one existing local repository initiative. In both cases it SHALL record the local OpenSpec root and validate sources and tool compatibility without installing tools or creating BMAD files.
+`connect` SHALL validate an existing local BMAD 7.2.1 initiative and local OpenSpec root and save their relative paths and version pins. It MUST preserve an existing selection and leave tickets, links and specifications untouched.
 
 #### Scenario: Connect a valid project
 - **WHEN** the user supplies existing paths and supported versions
@@ -20,12 +20,12 @@ For BMAD 6.12.4, `connect` SHALL record the existing `epics.md` backlog, `sprint
 - **THEN** the CLI reports an error without creating a new OpenSpec root
 
 #### Scenario: Connect without installing
-- **WHEN** the user omits document paths, the BMAD configuration identifies one valid epics file and sprint status file, and the tools are compatible
-- **THEN** the command validates the documents and records their paths without installing or updating components
+- **WHEN** the project has exactly one eligible initiative and the user omits `--initiative`
+- **THEN** the CLI validates and records that initiative and the default or supplied `--openspec-root` without installing or updating components
 
 #### Scenario: Missing backlog
-- **WHEN** the user runs `connect` before creating the required documents
-- **THEN** the command returns an error listing the missing sources
+- **WHEN** no eligible initiative or required ticket index exists
+- **THEN** the command identifies the missing source
 - **AND** it creates neither a placeholder backlog nor an integration configuration
 
 #### Scenario: Legacy command name
@@ -34,18 +34,17 @@ For BMAD 6.12.4, `connect` SHALL record the existing `epics.md` backlog, `sprint
 - **AND** it performs neither connection nor installation
 
 #### Scenario: Connect an existing ticket tree
-- **GIVEN** a compatible BMAD 7.2.1 repository store with one selected initiative
-- **WHEN** the developer runs `connect` without BMAD 6 documents
+- **WHEN** the developer selects a compatible local initiative with `connect --initiative <path>`
 - **THEN** the CLI saves the version pins and project-relative source paths and reports the selected initiative
 - **AND** tickets, plans, registry links and OpenSpec content remain unchanged
 
 ### Requirement: Verify tool compatibility
 
-The CLI MUST support BMAD 6.12.4 and local BMAD 7.2.1 repository stores for connection and inspection. Both integrations MUST use OpenSpec 2.1.1 with the `spec-driven` schema. Before modifying the project, it SHALL verify the actual versions and the local OpenSpec root. An incompatible or unknown version, an external tracker or an external OpenSpec store SHALL stop the write and produce a diagnostic.
+The CLI MUST verify the local BMAD Method 7.2.1 repository ticket interface and OpenSpec 2.1.1 with the local `spec-driven` schema before connection. Incompatible, missing or external tools or stores MUST produce diagnostics before writes.
 
 #### Scenario: Unsupported BMAD version
-- **WHEN** the installed BMAD version is neither 6.12.4 nor 7.2.1
-- **THEN** a command that would modify the project fails before writing
+- **WHEN** the installed BMAD version is unknown or differs from 7.2.1
+- **THEN** the CLI refuses the operation before writing and preserves applicable upgrade or recovery guidance
 
 #### Scenario: Root redirects to an external store
 - **WHEN** OpenSpec resolves the supplied path to a different root
@@ -58,15 +57,15 @@ The CLI MUST support BMAD 6.12.4 and local BMAD 7.2.1 repository stores for conn
 
 ### Requirement: Stable story IDs and link registry
 
-The CLI SHALL identify each story by its `N.M` ID, unique within the connected BMAD 6 backlog or selected BMAD 7 initiative and independent of the title. The registry SHALL record the story ID, source document, exact BMAD 6 status key or scoped BMAD 7 ticket identity, change ID, and actual archive path after close. A linked ID cannot be reassigned to another story.
+The CLI SHALL resolve `N.M` within the saved initiative by epic and entry, independently of title. Each link MUST retain the owning index, scoped `statusKey`, automatically resolved `storyFile` when present, change ID and eventual archive path. The CLI MUST verify original migration evidence separately and never transfer ownership.
 
 #### Scenario: Title of a linked story changes
 - **WHEN** the user inspects the link for the original story ID
 - **THEN** it identifies the same change regardless of the new title
 
 #### Scenario: Ambiguous BMAD record
-- **WHEN** zero or multiple keys in `development_status` match the source story
-- **THEN** a command that would modify the project reports the error without selecting a key
+- **WHEN** no unique ticket matches the recorded identity or the same number belongs to another initiative
+- **THEN** the CLI refuses reuse and preserves the connection, registry and change
 
 ### Requirement: Safe writes and interruption recovery
 
@@ -84,102 +83,25 @@ The CLI MUST confine writes to the configured project after resolving symlinks, 
 - **WHEN** the registry exists but cannot be read or fails structural validation
 - **THEN** the CLI reports corruption and preserves the file without replacing it with an empty registry
 
-### Requirement: Resolve source paths from BMAD configuration
-
-On the first BMAD 6 connection, `connect` SHALL resolve omitted document paths from the effective BMAD configuration, including overrides. It SHALL locate epics under `planning_artifacts` and sprint status under `implementation_artifacts`, and validate a sole candidate before connecting. Missing sources SHALL produce an error. Ambiguous results SHALL require explicit paths without an interactive prompt. Configuration errors MUST NOT trigger a fallback to default paths.
-
-#### Scenario: Custom directories and overrides
-- **WHEN** the user omits paths and the effective BMAD configuration points to custom directories with one epics file and one sprint status file
-- **THEN** connect validates those files and connects the backlog
-- **AND** it reports the resolved paths and how it determined them
-
-#### Scenario: Multiple candidates
-- **WHEN** discovery finds multiple candidates for one document
-- **THEN** connect returns `BACKLOG_AMBIGUOUS` and a stable list of candidates
-- **AND** it asks the user to specify `--epics` or `--sprint-status` without selecting the first file or prompting interactively
-
-#### Scenario: One explicit path
-- **WHEN** the user supplies the path to one document
-- **THEN** connect skips discovery for that document and validates the supplied path
-- **AND** it resolves the other document's path independently
-
-#### Scenario: All paths supplied explicitly
-- **WHEN** the user supplies all required paths and the documents are valid
-- **THEN** connect links the backlog without invoking the resolver or requiring Python
-
-#### Scenario: Invalid BMAD configuration
-- **WHEN** the resolver fails or cannot resolve a required directory
-- **THEN** connect reports the configuration error and stops
-- **AND** it does not search a hard-coded `_bmad-output` directory in place of the configured location
-
-#### Scenario: BMAD is not installed
-- **WHEN** the user runs connect in a project without BMAD
-- **THEN** the command reports the missing tool without installing it or creating an integration configuration
-
-#### Scenario: Backlog already connected
-- **WHEN** a valid integration configuration exists and BMAD now points to different directories
-- **THEN** connect retains the registered paths and existing story links
-
 ### Requirement: Pin and explicitly update the project CLI version
 
-A newly connected project SHALL record the running package version. Project commands SHALL diagnose a missing or different pin before doing workflow work and give a recovery command. Help and version SHALL remain available. Status SHALL report the diagnostic through its normal report.
+Connections SHALL pin the CLI version. Workflow commands MUST reject missing or mismatched pins with recovery instructions. Update SHALL support native and migrated BMAD 7 projects from 0.5.0 and 0.5.1 with or without setup receipts.
 
 #### Scenario: Existing connected project
-- **GIVEN** a legacy 0.3.3 connection without a CLI version
-- **WHEN** the operator runs `mad-openspec update` from the project root
-- **THEN** it upgrades the configuration and managed skills to the running release and preserves story links, planning documents and unrelated settings
+- **WHEN** an eligible project updates
+- **THEN** the CLI refreshes managed skills and pins while retaining the initiative, OpenSpec root, settings, ticket tree, registry and active and archived changes
 
 #### Scenario: Different release
-- **GIVEN** the configured release differs from the running CLI
-- **WHEN** the operator runs a workflow command
-- **THEN** it reports both versions and stops before performing project operations
+- **WHEN** an unsupported pin is present
+- **THEN** status, targeted checks and update including preview stop with version recovery instructions
 
 #### Scenario: Repeat or preview an update
-- **GIVEN** a configured project or a project prepared only with setup
-- **WHEN** the operator previews the update with `--dry-run --json` or repeats a completed update
-- **THEN** it reports the outcome and leaves persistent files intact
+- **WHEN** the operator previews or repeats an update
+- **THEN** preview lists the actual intended writes and retry lists none after success, with no persistent changes or timestamp updates
 
 #### Scenario: Modified skill
-- **GIVEN** a managed skill contains local edits
-- **WHEN** the user runs update
-- **THEN** it identifies the conflicting file and preserves the old version and user edits
-
-### Requirement: Migrate project-local OpenSpec installations
-
-Update SHALL upgrade supported 1.16.0 connections and completed setup receipts to 2.1.1, refresh managed project skills, and retain active changes, archives, BMAD records and project settings. Preview SHALL list the writes. Conflicts SHALL preserve user edits. Repeating an update SHALL leave persistent files untouched.
-
-#### Scenario: Connected story in progress
-- **WHEN** a project with an active linked change upgrades
-- **THEN** status identifies the same story and change, and close can archive it and mark the story done
-
-#### Scenario: Setup-only installation
-- **WHEN** a project upgrades before connecting a backlog
-- **THEN** update refreshes the skills at its configured OpenSpec root and updates the setup receipt
-
-#### Scenario: Local skill edits
-- **WHEN** a managed skill differs from the recognized original and the target version
-- **THEN** update reports the conflicting path before writing project files
-
-### Requirement: BMAD 6 adapter compatibility
-
-MadOpenSpec SHALL use a shared adapter for BMAD 6.12.4 story identity, source evidence, declared dependencies, current statuses and completion writes. MadOpenSpec SHALL retain approval, readiness decisions and archive verification.
-
-#### Scenario: Inspect and prepare an existing project
-- **GIVEN** a BMAD 6.12.4 project with existing story links
-- **WHEN** a developer inspects status, extracts dependencies, checks a story or prepares a change
-- **THEN** the CLI preserves text, JSON, exit codes, source paths and hashes, exact status keys and registry schema 1
-- **AND** the project requires no migration or installer change
-
-#### Scenario: Reject unreliable source evidence
-- **WHEN** BMAD records are malformed, ambiguous or change during a check or guarded write
-- **THEN** the CLI preserves the existing diagnostics and conflict checks
-- **AND** read-only commands leave project files unchanged and conflicting writes do not overwrite concurrent edits
-
-#### Scenario: Resume completion after an interruption
-- **GIVEN** a verified archive with pending BMAD writes
-- **WHEN** the developer retries close
-- **THEN** MadOpenSpec verifies the receipt and uses the adapter to finish only pending updates to the selected sprint entry and registered story file
-- **AND** the CLI preserves unrelated records and records closure without a second archive
+- **WHEN** a managed skill contains local edits
+- **THEN** update identifies the conflicting path before replacing any files
 
 ### Requirement: Select a local BMAD 7 initiative
 
@@ -202,65 +124,46 @@ The CLI SHALL use the BMAD 7.2.1 ticket interface for a repository store inside 
 - **WHEN** the developer attempts connection or inspection
 - **THEN** the CLI identifies the unsupported store or path, makes no changes and cannot report readiness
 
-### Requirement: Preview and coordinate a connected BMAD migration
+### Requirement: Refuse legacy projects before workflow operations
 
-MadOpenSpec SHALL provide a read-only preview before and after the BMAD 7.2.1 document migration. It SHALL capture the verified BMAD 6 baseline only on explicit request and leave document conversion to BMAD. Only an explicit, verified finalization MAY switch the connection.
+The CLI MUST reject BMAD 6 projects before installation, connection, workflow work or update. Legacy evidence takes precedence over ordinary pin advice. Help and version remain available.
 
-#### Scenario: Preview before conversion
-- **GIVEN** a connected BMAD 6.12.4 project
-- **WHEN** the operator previews migration
-- **THEN** the report lists expected story mappings by ID and sprint key, affected paths, pending verification and blockers
-- **AND** no file, lock, backup or ticket is created or modified
+#### Scenario: Independent evidence
+- **WHEN** the connection, setup receipt or installed manifest alone identifies BMAD 6
+- **THEN** text and supported JSON diagnostics identify the source and the 0.5.1 route, including the connection prerequisite, without writes
 
-#### Scenario: Record the baseline
-- **GIVEN** the source and links are consistent
-- **WHEN** the operator starts migration
-- **THEN** MadOpenSpec records the source evidence, statuses, dependency results and link evidence needed for recovery and comparison
-- **AND** the original connection remains in place and the operator receives instructions for the BMAD step
+#### Scenario: Conflicting evidence
+- **WHEN** current installations disagree or metadata is damaged
+- **THEN** the CLI reports a conflict without guessing or writing
 
-#### Scenario: Preview the converted project
-- **GIVEN** BMAD has converted the documents and installed its supported local runtime
-- **WHEN** the operator previews finalization for one initiative
-- **THEN** the report shows the actual mapping, affected files and any discrepancies without writing
-- **AND** a successful preview alone leaves the original connection and registry intact
+#### Scenario: Historical files
+- **WHEN** only archived sources, backups or completed migration records point to BMAD 6
+- **THEN** these records do not block BMAD 7 operations
 
-### Requirement: Match migrated stories to their original sources
+#### Scenario: Former command
+- **WHEN** a user invokes migrate
+- **THEN** the CLI rejects the unavailable command without conversion and omits it from current help
 
-Migration SHALL require a unique match for every original story using its exact sprint key in `v6_key`, its numeric epic and story IDs, preserved source evidence and the selected local initiative. It MUST verify the mapped status and all links before switching any of them.
+### Requirement: Guard an unfinished migration
 
-#### Scenario: Verified local mapping
-- **GIVEN** a matching original backlog, sprint record and converted ticket
-- **WHEN** the owner finalizes migration
-- **THEN** the saved BMAD 7 connection and live registry paths identify the selected initiative and its ticket sources
-- **AND** unlinked stories remain unlinked and title changes alone do not reassign any link
+The CLI MUST preserve pending evidence, refuse writes and withhold positive readiness before and after a connection switch. It SHALL check before operations, under the write lock and during source rechecks.
 
-#### Scenario: Ambiguous or conflicting evidence
-- **GIVEN** a required key is absent, repeated or assigned to a different ID, a source differs from the baseline or a status does not correspond
-- **WHEN** the owner checks or finalizes the mapping
-- **THEN** the report identifies the affected records and paths and no link is reassigned
+#### Scenario: Pending or damaged journal
+- **WHEN** pending.json exists even with a BMAD 7 connection
+- **THEN** the CLI preserves all files and directs investigation and recovery to the originating CLI
 
-#### Scenario: Unsafe operation
-- **GIVEN** a link is mid-creation, pending archive recovery or awaiting a BMAD completion write, or the target is external
-- **WHEN** the owner requests migration
-- **THEN** the CLI explains which operation to resolve or source to correct before proceeding and preserves existing links
+#### Scenario: Concurrent start
+- **WHEN** the journal appears during inspection
+- **THEN** the result cannot authorize work
 
-### Requirement: Recover an interrupted connection switch
+### Requirement: Reject retired document options
 
-MadOpenSpec SHALL persist enough evidence to resume a verified migration or restore the original connection with the matching BMAD 6 files. It MUST prevent competing writes and positive readiness decisions during an incomplete transition. Recovery MUST preserve unrelated edits and never repeat a document conversion, change creation or archive.
+The CLI MUST omit retired document options from help and reject them as invalid arguments before changing any project files.
 
-#### Scenario: Interrupted BMAD conversion
-- **GIVEN** a baseline exists and BMAD has moved only some files
-- **WHEN** the operator follows the documented recovery procedure
-- **THEN** the operator can restore the matching BMAD 6 sources and resume the original workflow after verification
-- **AND** an incomplete tree cannot be accepted as a converted project
+#### Scenario: Retired connection flags
+- **WHEN** a caller passes `--epics`, `--sprint-status` or `--bmad-manifest` to `connect`, including alongside a valid initiative
+- **THEN** the CLI exits with 2 and leaves the project snapshot unchanged
 
-#### Scenario: Interrupted publication
-- **GIVEN** the process stops after writing only part of the verified target state
-- **WHEN** the operator retries with the same evidence
-- **THEN** the CLI recognizes already published files, finishes pending writes and verifies the complete result
-- **AND** another retry preserves files and timestamps
-
-#### Scenario: Conflicting edit
-- **GIVEN** a tracked file matches neither the saved original nor the verified target
-- **WHEN** the operator attempts recovery
-- **THEN** the CLI identifies the conflict and preserves the file and recovery evidence
+#### Scenario: Manual leaf override
+- **WHEN** a caller passes `--story-file` to `change create`
+- **THEN** the CLI exits with 2 without creating a link or changing any files

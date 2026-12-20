@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile, unlink, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {stripVTControlCharacters} from 'node:util';
-import {formatMigration, type MigrationReport} from '../src/migration-report.ts';
-import {readyChangeFixture, makeProjectFixture, snapshot} from './helpers/project.ts';
+import {fixture,initiative,put,ticket,tree} from './helpers/bmad7.ts';
+import {makeProjectFixture, snapshot} from './helpers/project.ts';
 const mod = await import('../src/cli.ts');
 async function invoke(argv: string[], cwd: string, openspec?: import('../src/types.ts').OpenSpec, stdoutIsTTY = false) {
   let stdout = '', stderr = '';
@@ -31,6 +31,21 @@ test('cli-invalid-arguments-exit-two', async t => {
     assert.match(result.stderr, /INVALID_ARGUMENTS/);
   }
 });
+async function readyChangeFixture(t: Parameters<typeof fixture>[0]) {
+  const {root,openspec:adapter} = await fixture(t);
+  await tree(root,[ticket('1.1'),ticket('1.2')]);
+  const index = initiative+'/tickets/epic-1/tickets/tickets.toml';
+  const input = JSON.parse(await readFile(new URL('./fixtures/change-input.json',import.meta.url),'utf8'));
+  input.story.source = index;
+  await put(root,'input.json',JSON.stringify(input));
+  assert.equal((await invoke(['connect'],root,adapter)).code,0);
+  assert.equal((await invoke(['change','create','--story','1.2','--input','input.json'],root,adapter)).code,0);
+  const changeDir = path.join(root,'openspec/changes/story-1-2');
+  const tasks = path.join(changeDir,'tasks.md');
+  await writeFile(tasks,(await readFile(tasks,'utf8')).replaceAll('[ ]','[x]'));
+  return {root,adapter,changeDir,index};
+}
+
 test('compact status lists open stories and counts unstarted stories', async t => {
   const {root, adapter} = await readyChangeFixture(t);
   const json = await invoke(['status', '--json'], root, adapter);
@@ -62,45 +77,18 @@ test('story progress follows current OpenSpec order and checkboxes', async t => 
     stdout: 'Прогресс по истории 1.2 · готово 3 из 3\n\n✓ 1.1 First\n✓ 1.2 Second\n✓ 1.3 Third\n'
   });
 });
-test('epic checklist follows current story states and highlights only verified closure', async t => {
-  const {root, paths, changeDir, adapter} = await readyChangeFixture(t);
-  const epic = (...flags: string[]) => invoke(['status', '--epic', '1', ...flags], root, adapter);
-  const annotated = () => epic('--just-closed', '1.2');
-  const tasks = path.join(changeDir, 'tasks.md');
-  const sprint = path.join(root, paths.sprintStatus);
-  const backlog = path.join(root, paths.epics);
-  const doneTasks = await readFile(tasks, 'utf8');
-  const initialSprint = await readFile(sprint, 'utf8');
-  await writeFile(sprint, initialSprint.replace('backlog # other story', 'in-progress # other story'));
-  await writeFile(tasks, doneTasks.replace('[x]', '[ ]'));
-  assert.deepEqual(await epic(), {code: 0, stderr: '', stdout:
-    'Прогресс по эпику 1 — Команда · закрыто 0 из 2\n\n→ 1.1 Создать команду — в работе\n→ 1.2 Пригласить участника — в работе, задачи 5/6\n'});
-  await writeFile(tasks, doneTasks);
-  await writeFile(sprint, initialSprint);
-  await writeFile(backlog, (await readFile(backlog, 'utf8')).replace('**Dependencies:** none', '**Dependencies:** Story 1.2'));
-  assert.match((await epic()).stdout, /○ 1\.1 Создать команду — ожидает 1\.2\n○ 1\.2 Пригласить участника — задачи выполнены, ожидает закрытия/);
-  assert.equal((await annotated()).code, 1);
-  assert.equal((await invoke(['change', 'close', 'story-1-2'], root, adapter)).code, 0);
-  assert.deepEqual(await annotated(), {code: 0, stderr: '', stdout:
-    'Прогресс по эпику 1 — Команда · закрыто 1 из 2\n\n○ 1.1 Создать команду — не начата\n✓ 1.2 Пригласить участника — закрыта сейчас\n'});
-  await writeFile(sprint, (await readFile(sprint, 'utf8')).replace('backlog # other story', 'done # other story'));
-  assert.deepEqual(await annotated(), {code: 0, stderr: '', stdout:
-    'Прогресс по эпику 1 — Команда · закрыто 2 из 2\n\n✓ 1.1 Создать команду\n✓ 1.2 Пригласить участника — закрыта сейчас\n'});
-  assert.doesNotMatch((await epic()).stdout, /закрыта сейчас/);
-  assert.equal((await epic('--just-closed', '1.1')).code, 1);
-});
-test('epic checklist handles empty, absent and unreadable backlogs and validates selection', async t => {
-  const {root, paths, adapter} = await readyChangeFixture(t);
+test('epic checklist validates selection, closure and availability', async t => {
+  const {root,index,adapter} = await readyChangeFixture(t);
   const status = (...flags: string[]) => invoke(['status', ...flags], root, adapter);
-  assert.deepEqual(await status('--epic', '2'), {code: 0, stderr: '', stdout:
-    'Прогресс по эпику 2 — Отчёты · закрыто 0 из 0\n\nИсторий пока нет.\n'});
+  assert.equal((await status('--epic','1','--just-closed','1.2')).code,1);
+  assert.match((await status('--epic','1')).stdout,/закрыто 0 из 2/);
   for (const flags of [['--epic', '0'], ['--epic', '1', '--json'], ['--epic', '1', '--summary'], ['--just-closed', '1.2'], ['--epic', '1', '--just-closed', '2.1']]) {
     assert.equal((await status(...flags)).code, 2);
   }
   const absent = await status('--epic', '3');
   assert.equal(absent.code, 1);
   assert.match(absent.stderr, /EPIC_NOT_FOUND/);
-  await unlink(path.join(root, paths.epics));
+  await unlink(path.join(root,index));
   const unavailable = await status('--epic', '1');
   assert.equal(unavailable.code, 1);
   assert.equal(unavailable.stdout, '');
@@ -120,14 +108,8 @@ test('story progress prints diagnostics without a checklist when unavailable', a
   assert.match(missing.stderr, /UNLINKED_STORY/);
   assert.equal((await progress('bad')).code, 2);
 });
-test('compact and epic views group missing fields and color only terminal labels', async t => {
-  const {root, paths, changeDir, adapter} = await readyChangeFixture(t);
-  const epics = path.join(root, paths.epics);
-  const sprint = path.join(root, paths.sprintStatus);
-  const additional = Array.from({length: 8}, (_, i) => i + 1);
-  await writeFile(epics, (await readFile(epics, 'utf8')).replace('**Dependencies:** none', '')
-    + additional.map(id => `### Story 2.${id}: Later ${id}\n`).join(''));
-  await writeFile(sprint, await readFile(sprint, 'utf8') + additional.map(id => `  2-${id}-later: backlog\n`).join(''));
+test('compact and summary views color only terminal labels', async t => {
+  const {root,changeDir,adapter} = await readyChangeFixture(t);
   await writeFile(path.join(changeDir, 'tasks.md'), Array.from({length: 7}, (_, i) => `- [ ] 1.${i + 1} Task`).join('\n'));
   const {NO_COLOR, TERM} = process.env;
   t.after(() => {
@@ -141,17 +123,13 @@ test('compact and epic views group missing fields and color only terminal labels
     const plain = await invoke(args, root, adapter);
     const tty = await invoke(args, root, adapter, true);
     assert.equal(plain.code, 0);
-    assert.match(plain.stdout, /подготовлены: 1 · не начаты: 9/);
+    assert.match(plain.stdout, /подготовлены: 1 · не начаты: 1/);
     assert.match(plain.stdout, /подготовлена · story-1-2 · задачи 0\/7 · прямых зависимостей нет/);
-    assert.match(plain.stdout, /Dependencies: 9 \(1\.1, 2\.1–2\.8\)/);
-    assert.equal(plain.stdout.split('Зависимости не указаны').length, 2);
-    assert.doesNotMatch(plain.stdout, /DEPENDENCIES_FIELD_MISSING|\[\]/);
-    assert.equal(plain.stdout.includes('Later 8'), flags.includes('--summary'));
+    assert.equal(plain.stdout.includes('Title 1.1'), flags.includes('--summary'));
     assert.equal(stripVTControlCharacters(tty.stdout), plain.stdout);
     assert.match(tty.stdout, /\x1b\[34mподготовлена\x1b\[39m/);
-    assert.match(tty.stdout, /\x1b\[33mЗависимости не указаны\x1b\[39m/);
     const json = await invoke([...args, '--json'], root, adapter, true);
-    assert.equal(JSON.parse(json.stdout).stories.length, 10);
+    assert.equal(JSON.parse(json.stdout).stories.length, 2);
     assert.equal(json.stdout, (await invoke([...args, '--json'], root, adapter)).stdout);
     process.env.NO_COLOR = '1';
     assert.equal((await invoke(args, root, adapter, true)).stdout, plain.stdout);
@@ -176,7 +154,6 @@ test('setup CLI supports dry-run JSON without integration and rejects invalid ar
     [[], '7.2.1', 'planning'],
     [['--bmad-profile','full'], '7.2.1', 'full'],
     [['--bmad-version','7.2.1'], '7.2.1', 'planning'],
-    [['--bmad-version','6.12.4'], '6.12.4', 'planning']
   ] as const) {
     const result = await invoke(['setup','--dry-run','--json',...args],root);
     assert.equal(result.code,0,result.stdout);
@@ -203,163 +180,75 @@ test('setup CLI supports dry-run JSON without integration and rejects invalid ar
   await writeFile(path.join(root,'file'),'x');
   assert.match((await invoke(['setup','--help'],root)).stdout,/--bmad-version/);
 });
-test('connect replaces init and accepts explicit paths without Python',async t=>{
-  const {root,paths}=await makeProjectFixture(t);const {fakeOpenSpec}=await import('./helpers/openspec.ts');const adapter=fakeOpenSpec(root);
-  const old=await invoke(['init'],root,adapter);assert.equal(old.code,2);assert.match(old.stderr,/connect/);
-  const r=await invoke(['connect','--epics',paths.epics,'--sprint-status',paths.sprintStatus,'--bmad-manifest',paths.manifest,'--openspec-root','.','--json'],root,adapter);assert.equal(r.code,0);assert.equal(JSON.parse(r.stdout).sources.epics.origin,'explicit');
+test('retired options fail during argument parsing, including with otherwise valid arguments',async t=>{
+  const f = await fixture(t);
+  await tree(f.root);
+  const {root,openspec} = f;
+  const help = (await invoke(['--help'],root)).stdout;
+  const check = async (command:string[],flag:string,valid:string[])=>{
+    assert.ok(!help.includes(flag));
+    assert.equal((await invoke([...command,'--help'],root,openspec)).stdout,help);
+    const before = await snapshot(root);
+    for (const args of [[flag,'legacy.md'],[...valid,flag,'legacy.md'],[flag+'=legacy.md',...valid],[flag,'legacy.md','--help']]) {
+      const result = await invoke([...command,...args],root,openspec);
+      assert.equal(result.code,2,result.stdout+result.stderr);
+      assert.match(result.stderr,/INVALID_ARGUMENTS/);
+      assert.ok(result.stderr.includes(flag));
+      assert.deepEqual(await snapshot(root),before);
+    }
+  };
+  for (const flag of ['--epics','--sprint-status','--bmad-manifest']) {
+    await check(['connect'],flag,['--initiative',initiative,'--openspec-root','.']);
+  }
+  assert.equal(openspec.calls.length,0);
+  assert.equal((await invoke(['connect'],root,openspec)).code,0);
+  await put(root,'input.json',await readFile(new URL('./fixtures/change-input.json',import.meta.url),'utf8'));
+  await check(['change','create'],'--story-file',['--story','1.2','--input','input.json']);
+  assert.equal(openspec.calls.some(([name])=>name==='create'),false);
 });
+
 test('connect operational errors produce one JSON report',async t=>{
-  const {root}=await makeProjectFixture(t);const {fakeOpenSpec}=await import('./helpers/openspec.ts');const adapter=fakeOpenSpec(root);
-  // Explicit missing document bypasses the resolver and still produces one JSON error.
-  const r=await invoke(['connect','--epics','missing.md','--sprint-status','planning/sprint-status.yaml','--json'],root,adapter);assert.equal(r.code,1);assert.equal(JSON.parse(r.stdout).issues.length,1);assert.equal(r.stderr,'');
+  const {root,openspec}=await fixture(t);
+  const result=await invoke(['connect','--json'],root,openspec);
+  assert.equal(result.code,1);
+  assert.equal(JSON.parse(result.stdout).issues[0].code,'BACKLOG_NOT_FOUND');
+  assert.equal(result.stderr,'');
 });
 
 test('dependency CLI contracts, local results, source refresh, readonly and JSON errors', async t => {
-  const {configuredFixture, snapshot} = await import('./helpers/project.ts');
-  const {rm} = await import('node:fs/promises');
-  const {root, paths, adapter} = await configuredFixture(t);
-  const epics = path.join(root, paths.epics);
-  await writeFile(epics, await readFile(new URL('../docs/examples/story-dependencies/epics.md', import.meta.url)));
+  const {root,openspec:adapter} = await fixture(t);
+  await tree(root);
+  assert.equal((await invoke(['connect'],root,adapter)).code,0);
   const before = await snapshot(root);
-  let extracted = await invoke(['dependencies', 'extract', '--json'], root);
+  const extracted = await invoke(['dependencies', 'extract', '--json'], root);
   assert.equal(extracted.code, 0); assert.equal(extracted.stderr, '');
   assert.deepEqual(JSON.parse(extracted.stdout).stories.map((s: {dependsOn: string[]}) => s.dependsOn), [[], ['1.1']]);
-  let check = await invoke(['change', 'check', '--story', '1.2', '--json'], root);
+  const check = await invoke(['change', 'check', '--story', '1.2', '--json'], root);
   assert.equal(check.code, 1); assert.equal(check.stderr, '');
   const report = JSON.parse(check.stdout); assert.equal(report.dependencyState, 'blocked');
-  assert.deepEqual(report.blockedBy[0].chain, ['1.2', '1.1']); assert.equal(report.blockedBy[0].bmadStatus, 'backlog');
+  assert.deepEqual(report.blockedBy[0].chain, ['1.2', '1.1']); assert.equal(report.blockedBy[0].bmadStatus, 'planned');
   const text = await invoke(['change', 'check', '--story', '1.2'], root);
-  assert.match(text.stdout, /Story 1.2 заблокирована: сначала выполните story 1.1/); assert.match(text.stdout, /Show health during combat/);
-  let status = await invoke(['status', '--json'], root, adapter);
+  assert.match(text.stdout, /Story 1.2 заблокирована: сначала выполните story 1.1/); assert.match(text.stdout, /Title 1.1/);
+  const status = await invoke(['status', '--json'], root, adapter);
   assert.equal(status.code, 0); assert.deepEqual(JSON.parse(status.stdout).stories[1].blockedBy, report.blockedBy);
   assert.deepEqual(JSON.parse(status.stdout).stories[1].issues, []);
   assert.deepEqual(await snapshot(root), before);
-  const original = await readFile(epics, 'utf8');
-  await writeFile(epics, original.replace('Story 1.1; будущих stories нет.', 'Story 1.1; неизвестный хвост'));
-  extracted = await invoke(['dependencies', 'extract', '--json'], root); assert.equal(extracted.code, 1);
-  assert.equal(JSON.parse(extracted.stdout).stories[1].dependsOn, null);
-  check = await invoke(['change', 'check', '--story', '1.2', '--json'], root); assert.equal(JSON.parse(check.stdout).dependencyState, 'unknown');
-  const independent = await invoke(['change', 'check', '--story', '1.1', '--json'], root); assert.equal(independent.code, 0);
-  status = await invoke(['status', '--json'], root, adapter); assert.equal(status.code, 1);
-  assert.equal(JSON.parse(status.stdout).stories[0].dependencyState, 'ready'); assert.equal(JSON.parse(status.stdout).stories[1].dependsOn, null);
-  await writeFile(epics, original.replace('Story 1.1; будущих stories нет.', 'Story 9.1'));
-  const invalid = await invoke(['status', '--json'], root, adapter);
-  assert.equal(invalid.code, 1); assert.equal(JSON.parse(invalid.stdout).stories[1].dependencyState, 'invalid');
-  assert.equal(JSON.parse(invalid.stdout).stories[0].dependencyState, 'ready');
-  assert.ok(JSON.parse(invalid.stdout).stories[1].issues.some((i: {code: string}) => i.code === 'DEPENDENCY_STORY_MISSING'));
-  await writeFile(epics, original.replace('Story 1.1; будущих stories нет.', 'Story 1.1; неизвестный хвост'));
-  // A chat answer is not a parser override: until bytes change, repeated checks remain unknown.
-  assert.equal(JSON.parse((await invoke(['change', 'check', '--story', '1.2', '--json'], root)).stdout).dependencyState, 'unknown');
+  await tree(root,[ticket('1.1'),ticket('1.2','',['9.1'])]);
+  const invalid = await invoke(['status','--json'],root,adapter);
+  assert.equal(invalid.code,1);
+  assert.deepEqual(JSON.parse(invalid.stdout).stories.map((row:{dependencyState:string})=>row.dependencyState),['ready','invalid']);
+  assert.equal((await invoke(['change','check','--story','1.1','--json'],root)).code,0);
   const help = (await invoke(['--help'], root)).stdout;
   assert.match(help, /dependencies extract/); assert.match(help, /change check/); assert.doesNotMatch(help, /dependencies (set|register|import)/);
   for (const args of [['dependencies', 'extract', '--bogus', '--json'], ['dependencies', 'extract', '--json', '--json'], ['change', 'check', '--json'], ['change', 'check', '--story', 'bad', '--json'], ['change', 'check', '--story', '1.2', '--input', 'graph.json', '--json']]) {
     const result = await invoke(args, root); assert.equal(result.code, 2); assert.equal(result.stderr, ''); assert.equal(JSON.parse(result.stdout).issues[0].code, 'INVALID_ARGUMENTS');
   }
-  await rm(path.join(root, paths.sprintStatus)); await writeFile(path.join(root, '.mad-openspec/registry.json'), '{bad');
-  await writeFile(epics, original);
-  assert.equal((await invoke(['dependencies', 'extract', '--json'], root)).code, 0);
-  check = await invoke(['change', 'check', '--story', '1.2', '--json'], root); assert.equal(check.code, 1); assert.equal(JSON.parse(check.stdout).dependencyState, 'unknown');
-  await rm(epics);
-  extracted = await invoke(['dependencies', 'extract', '--json'], root); assert.equal(extracted.code, 1); assert.equal(JSON.parse(extracted.stdout).issues.length, 1);
+  await tree(root);
+  await put(root,'.mad-openspec/registry.json','{bad');
+  assert.equal((await invoke(['dependencies','extract','--json'],root)).code,0);
+  assert.equal(JSON.parse((await invoke(['change','check','--story','1.2','--json'],root)).stdout).dependencyState,'unknown');
   await writeFile(path.join(root, '.mad-openspec/config.json'), '{bad');
   for (const args of [['dependencies', 'extract', '--json'], ['change', 'check', '--story', '1.2', '--json']]) {
     const result = await invoke(args, root); assert.equal(result.code, 1); assert.equal(result.stderr, ''); assert.equal(JSON.parse(result.stdout).issues[0].code, 'INVALID_CONFIG');
   }
-});
-
-test('CLI refuses a ready result when backlog, sprint or registry changes during check', async t => {
-  const fs = (await import('node:fs/promises')).default;
-  const {syncBuiltinESMExports} = await import('node:module');
-  const {configuredFixture} = await import('./helpers/project.ts');
-  const f = await configuredFixture(t), originalRead = fs.readFile;
-  for (const relative of [f.paths.epics, f.paths.sprintStatus, '.mad-openspec/registry.json']) {
-    const target = path.join(f.root, relative);
-    let old: Buffer | null = null;
-    try {old = await originalRead(target);} catch {}
-    let fired = false;
-    const mock = t.mock.method(fs, 'readFile', async (...args: Parameters<typeof fs.readFile>) => {
-      const result = await (originalRead as Function)(...args);
-      if (!fired && String(args[0]) === path.join(f.root, f.paths.sprintStatus)) {
-        fired = true; await fs.writeFile(target, old === null ? '{"schemaVersion":1,"stories":{}}' : Buffer.concat([old, Buffer.from('\n')]));
-      }
-      return result;
-    });
-    syncBuiltinESMExports();
-    try {
-      const result = await invoke(['change', 'check', '--story', '1.1', '--json'], f.root);
-      assert.equal(result.code, 1); const report = JSON.parse(result.stdout);
-      assert.equal(report.dependencyState, 'unknown'); assert.ok(report.issues.some((i: {code: string}) => i.code === 'SOURCE_CHANGED'));
-    } finally {mock.mock.restore(); syncBuiltinESMExports(); if (old === null) await fs.rm(target); else await fs.writeFile(target, old);}
-  }
-});
-
-test('migration accepts one action and requires a relative initiative only for finish', async t => {
-  const {root} = await makeProjectFixture(t);
-  const before = await snapshot(root);
-  for (const argv of [['--help'], ['migrate', '--help']]) {
-    const help = await invoke(argv, root);
-    assert.equal(help.code, 0);
-    for (const command of ['--begin', '--finish --initiative <path>', '--abort'])
-      assert.ok(help.stdout.includes('migrate ' + command));
-  }
-  for (const flags of [[], ['--dry-run'], ['--begin','--finish'], ['--abort','--begin'],
-    ['--finish','--abort','--initiative','out'], ['--finish'], ['--finish','--initiative',' '],
-    ['--finish','--initiative',root], ['--finish','--initiative'], ['--begin','--initiative','out'],
-    ['--abort','--initiative','out'], ['--abort','--dry-run'], ['--begin','--begin'],
-    ['--begin','--unknown'], ['--begin','extra'], ['--finish','--initiative=a','--initiative=b']]) {
-    const text = await invoke(['migrate', ...flags], root);
-    assert.equal(text.code, 2, JSON.stringify(flags));
-    assert.equal(text.stdout, '');
-    assert.match(text.stderr, /INVALID_ARGUMENTS/);
-    const json = await invoke(['migrate', ...flags, '--json'], root);
-    assert.equal(json.code, 2, JSON.stringify(flags));
-    assert.equal(json.stderr, '');
-    const report = JSON.parse(json.stdout);
-    assert.equal(report.schemaVersion, 1);
-    assert.equal(report.issues[0].code, 'INVALID_ARGUMENTS');
-    assert.deepEqual(report.nextSteps, ['mad-openspec migrate --help']);
-  }
-  assert.deepEqual(await snapshot(root), before);
-});
-
-test('migration reports the selected operation without claiming success on an unconnected project', async t => {
-  const {root} = await makeProjectFixture(t);
-  const before = await snapshot(root);
-  for (const action of ['begin','finish','abort']) {
-    const initiative = action === 'finish' ? 'out/initiative-demo' : null;
-    const flags = ['migrate', '--' + action, ...(initiative ? ['--initiative', initiative] : [])];
-    for (const dryRun of action === 'abort' ? [false] : [false,true]) {
-      const args = dryRun ? [...flags, '--dry-run'] : flags;
-      const result = await invoke([...args, '--json'], root);
-      assert.equal(result.code, 1, result.stdout);
-      assert.equal(result.stderr, '');
-      const report = JSON.parse(result.stdout);
-      assert.equal(report.action, action);
-      assert.equal(report.initiative, initiative);
-      assert.equal(report.dryRun, dryRun);
-      assert.ok(report.issues.length);
-      const text = await invoke(args, root);
-      assert.equal(text.code, 1);
-      assert.ok(text.stdout.includes(report.issues[0].code));
-      assert.equal(text.stdout.includes('предпросмотр'), dryRun);
-    }
-  }
-  assert.deepEqual(await snapshot(root), before);
-});
-
-test('migration reports show provisional and verified mappings, paths, diagnostics and next steps', () => {
-  const report: MigrationReport = {
-    schemaVersion: 1, action: 'finish', dryRun: true, initiative: 'out/initiative-demo',
-    mappings: [
-      {storyId:'1.1', statusKey:'1-1-team', ticketId:'1.1', index:'epic-team/tickets/tickets.toml', changeId:'story-1-1'},
-      {storyId:'1.2', statusKey:'1-2-invite', ticketId:'1.2', index:null, changeId:null}
-    ],
-    files: ['.mad-openspec/registry.json'], issues: [{code:'MISSING_KEY',message:'Нет v6_key',storyId:'1.2',path:'tickets.toml'}],
-    nextSteps: ['Проверьте ключ']
-  };
-  assert.deepEqual(JSON.parse(formatMigration(report, true)), report);
-  const text = formatMigration(report, false);
-  for (const value of ['out/initiative-demo', '1-1-team', 'story-1-1', 'epic-team/tickets/tickets.toml',
-    '1-2-invite', 'ожидает проверки', '.mad-openspec/registry.json', 'MISSING_KEY', 'Нет v6_key', 'Проверьте ключ'])
-    assert.ok(text.includes(value), value);
 });

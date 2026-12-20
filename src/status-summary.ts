@@ -1,14 +1,11 @@
-import type {Epic, Issue, StatusReport, StatusRow, WorkflowCounts, WorkflowState} from './types.ts';
-import {bmad, compareStoryIds, type BmadReader, type BmadStatuses} from './bmad-adapter.ts';
+import type {Epic, StatusReport, StatusRow, WorkflowCounts, WorkflowState} from './types.ts';
+import {compareStoryIds, ticketKind, type TicketStatuses} from './bmad7.ts';
 
-const missingDependenciesCode = 'DEPENDENCIES_FIELD_MISSING';
-export const requiresAttention = (issue: Issue) => issue.code !== missingDependenciesCode;
-
-export function workflowState(row: StatusRow, reliable = true, statusKind: BmadReader['statusKind'] = bmad.statusKind): WorkflowState {
+export function workflowState(row: StatusRow, reliable: boolean): WorkflowState {
   if (row.phase && !['active', 'closed'].includes(row.phase)) return 'attention';
   if (row.issues.some(i => i.code === 'INCONSISTENT_COMPLETION')) return 'attention';
   if (!reliable || row.issues.length || row.bmadStatus === null) return 'unknown';
-  const kind = statusKind(row.bmadStatus);
+  const kind = ticketKind(row.bmadStatus);
   if (kind === 'attention') return kind;
   if (row.phase === 'closed') return kind === 'done' ? 'done' : 'attention';
   if (row.phase === 'active') {
@@ -30,12 +27,12 @@ export function countStories(rows: StatusRow[]): WorkflowCounts {
 export function emptyStatus(): StatusReport {
   return {
     schemaVersion: 1, stories: [], issues: [], epics: [],
-    inputs: {connection: {state: 'unknown', path: '.mad-openspec/config.json'}, backlog: {state: 'unknown', path: null}, sprintStatus: {state: 'unknown', path: null}},
+    inputs: {initiative: {state: 'unknown', path: null}, connection: {state: 'unknown', path: '.mad-openspec/config.json'}, backlog: {state: 'unknown', path: null}, sprintStatus: {state: 'unknown', path: null}},
     summary: {stage: 'unknown', counts: countStories([]), activeStoryIds: [], nextSteps: []}
   };
 }
 
-export function summarizeStatus(report: StatusReport, epics: Epic[], statuses: BmadStatuses | null) {
+export function summarizeStatus(report: StatusReport, epics: Epic[], statuses: TicketStatuses | null) {
   report.stories.sort((a, b) => compareStoryIds(a.storyId, b.storyId));
   const byId = new Map(epics.map(e => [e.id, e]));
   // Preserve orphaned registry stories without inventing a known epic title.
@@ -46,45 +43,31 @@ export function summarizeStatus(report: StatusReport, epics: Epic[], statuses: B
   });
   const counts = countStories(report.stories);
   const activeStoryIds = report.stories.filter(s => s.phase !== null && s.phase !== 'closed' || ['in-progress', 'tasks-complete'].includes(s.workflowState)).map(s => s.storyId);
-  const {connection, backlog, sprintStatus} = report.inputs;
+  const {connection, initiative} = report.inputs;
   let stage: StatusReport['summary']['stage'];
   const nextSteps: string[] = [];
-  if (report.issues.some(requiresAttention) || report.stories.some(s => s.issues.some(requiresAttention))) {
+  if (report.issues.length || report.stories.some(s => s.issues.length)) {
     stage = 'attention';
-    nextSteps.push('Устраните указанную диагностику и повторите status.');
-  } else if (report.inputs.initiative) {
-    if (connection.state !== 'present') {
-      stage = 'not-connected';
-      nextSteps.push('Подключите инициативу: mad-openspec connect.');
-    } else if (!counts.total) {
-      stage = 'planning';
-      nextSteps.push('Подготовьте истории в инициативе BMAD 7.');
-    } else if (counts.done === counts.total && !report.epics.some(e => !e.storyIds.length)) {
-      stage = 'complete';
-    } else {
-      stage = activeStoryIds.length ? 'implementation' : 'ready';
-      nextSteps.push('Проверьте зависимости: mad-openspec change check --story N.M --json.');
-    }
-  } else if (backlog.state === 'unknown') {
+    nextSteps.push(initiative?.state === 'ambiguous'
+      ? 'Выберите инициативу командой mad-openspec connect --initiative <path>.'
+      : 'Устраните указанную ошибку и повторите status.');
+  } else if (initiative?.state === 'unknown') {
     stage = 'unknown';
-    nextSteps.push('Настройте BMAD (mad-openspec setup) или подключите готовые документы через connect с явными путями.');
-  } else if (backlog.state !== 'present' || !counts.total || sprintStatus.state !== 'present') {
+    nextSteps.push('Установите BMAD 7 командой mad-openspec setup.');
+  } else if (initiative?.state === 'missing') {
     stage = 'planning';
-    if (backlog.state !== 'present' || !counts.total) nextSteps.push('Подготовьте epics и stories: $bmad-create-epics-and-stories.');
-    if (sprintStatus.state !== 'present') nextSteps.push('Подготовьте sprint status: $bmad-sprint-planning.');
+    nextSteps.push('Создайте локальную инициативу BMAD 7.');
+  } else if (!counts.total || (counts.done === counts.total && report.epics.some(e => !e.storyIds.length))) {
+    stage = 'planning';
+    nextSteps.push('Подготовьте истории в инициативе BMAD 7.');
   } else if (connection.state !== 'present') {
     stage = 'not-connected';
-    nextSteps.push('Подключите backlog: mad-openspec connect.');
-  } else if (activeStoryIds.length) {
-    stage = 'implementation';
-    if (counts['tasks-complete']) nextSteps.push('Для stories с выполненными tasks завершите проверки кода, затем выполните mad-openspec change close <change-id>.');
-    if (counts.prepared || counts['in-progress']) nextSteps.push('Продолжите выбранную story через $mad-openspec-apply; перед реализацией требуется успешный change check.');
+    nextSteps.push('Подключите инициативу командой mad-openspec connect.');
   } else if (counts.done === counts.total) {
-    stage = report.epics.some(e => e.storyIds.length === 0) ? 'planning' : 'complete';
-    if (stage === 'planning') nextSteps.push('Подготовьте stories для пустых epics: $bmad-create-epics-and-stories.');
+    stage = 'complete';
   } else {
-    stage = 'ready';
-    nextSteps.push('Выберите следующую story и подготовьте change через $mad-openspec-prepare.');
+    stage = activeStoryIds.length ? 'implementation' : 'ready';
+    nextSteps.push('Проверьте зависимости командой mad-openspec change check --story N.M --json.');
   }
   report.summary = {stage, counts, activeStoryIds, nextSteps};
   return report;

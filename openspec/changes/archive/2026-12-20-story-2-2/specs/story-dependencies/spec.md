@@ -1,0 +1,139 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Structural validity of the extracted graph
+
+The CLI MUST detect duplicate ticket IDs, duplicate edges, missing targets, self-dependencies and cycles across tickets and epic gates. Diagnostics SHALL identify participants and show a closed chain for a cycle. Uncertain references MUST remain unresolved even in an otherwise acyclic graph.
+
+#### Scenario: Missing prerequisite story
+- **WHEN** story 1.3 explicitly depends on story 9.1, which is absent from the backlog
+- **THEN** the CLI reports `invalid` for that dependency and shows IDs 1.3 and 9.1
+
+#### Scenario: Cross-epic cycle
+- **WHEN** structured references link 1.1 to 2.1 and 2.1 to 1.1
+- **THEN** the CLI reports `invalid` and the chain `1.1 -> 2.1 -> 1.1`
+
+#### Scenario: Unknown part of the graph
+- **WHEN** a ticket has unreliable prerequisite evidence in an otherwise acyclic graph
+- **THEN** full extraction exits with 1 and retains the affected diagnostic
+
+### Requirement: Read current sources without side effects
+
+Extraction, check and status SHALL read current ticket evidence without locks, caches, metadata or edits. Extraction SHALL identify the initiative index and report SHA-256 hashes of the sources read. The CLI MUST recheck relevant sources, ownership and completion evidence before returning readiness.
+
+#### Scenario: Dependency changes between calls
+- **WHEN** a ticket’s structured prerequisites change between checks
+- **THEN** the next check uses the new references without registration or cache removal
+
+#### Scenario: Source changes during the check
+- **WHEN** the connection, ticket tree, registry or required archive evidence changes during a check
+- **THEN** the CLI reports `unknown` and `SOURCE_CHANGED` and denies permission to start
+
+#### Scenario: Read-only commands
+- **WHEN** the developer runs extraction, check, or status, regardless of the result
+- **THEN** project files remain byte-for-byte identical, and the command creates no metadata or lock
+
+### Requirement: Targeted pre-implementation check
+
+`change check --story N.M [--json]` SHALL verify the selected ticket, all reachable prerequisites and inherited gates, including dependencies of completed tickets. It SHALL return `storyId`, `dependencyState`, `dependsOn`, `epicGates`, `blockedBy` and `issues`. Only `ready` exits with 0. Blocked, unknown and invalid results exit with 1. Invalid arguments exit with 2.
+
+#### Scenario: Incomplete direct dependency
+- **WHEN** story 1.2 depends on incomplete story 1.1
+- **THEN** the check returns `blocked` and exits with 1
+- **AND** the message says that story 1.2 is blocked until story 1.1 is complete and includes the current title and status of 1.1
+
+#### Scenario: Dependency chain
+- **WHEN** 2.1 requires 1.3, which requires 1.1, and both are unfinished
+- **THEN** the result includes both prerequisites and their chains from 2.1
+- **AND** the message identifies 1.1 as the first prerequisite if eligible
+
+#### Scenario: Transitive dependency through a completed story
+- **WHEN** story 2.1 depends on completed story 1.3 but transitive prerequisite 1.1 is incomplete
+- **THEN** the check blocks 2.1 and shows the chain `2.1 -> 1.3 -> 1.1`
+
+#### Scenario: Unknown field on a reachable prerequisite
+- **WHEN** a reachable ticket has an unreliable `after` field
+- **THEN** the check returns `unknown` and exits with 1 even if that ticket is done
+- **AND** the diagnostic identifies the ticket and source
+
+#### Scenario: Independent story with an unrelated graph error
+- **WHEN** the selected ticket has no prerequisites and another branch contains an unresolved reference or cycle
+- **THEN** the selected check returns `ready` and exits with 0
+- **AND** full extraction reports the unrelated problems
+
+#### Scenario: All prerequisites complete
+- **WHEN** all reachable ticket dependencies and gates are known, valid and verifiably complete
+- **THEN** the check returns `ready` with an empty `blockedBy` and exits with 0
+
+### Requirement: Preparation and recovery remain available
+
+Unfinished, unknown or invalid prerequisites MUST NOT by themselves prevent preparation, refinement, close or recovery. The CLI SHALL read current dependencies independently of the original change input and verify ownership and operation-specific preconditions.
+
+#### Scenario: Prepare a change in advance
+- **WHEN** the developer prepares a change for a story with incomplete or unknown prerequisites
+- **THEN** preparation can proceed and the implementation restriction is reported explicitly
+
+#### Scenario: Correct the field of a story with an existing change
+- **WHEN** the owner corrects the ticket’s `after` field and the CLI reads it again
+- **THEN** the existing change retains its original input hash, marker, artifacts and link
+
+#### Scenario: Recover a prerequisite story
+- **WHEN** a prerequisite needs another close attempt while its upstream dependencies are unresolved
+- **THEN** close remains available and verifies its own preconditions
+
+### Requirement: Resolve structured BMAD 7 prerequisites
+
+Extraction, status and targeted checks SHALL resolve only structured `after` references and inherited epic gates through the BMAD 7.2.1 ticket interface. They MUST evaluate sibling, cross-epic and whole-epic prerequisites within the selected initiative. Ticket order, narrative text and manually supplied graphs MUST NOT establish edges.
+
+#### Scenario: Sibling and cross-epic chain
+- **GIVEN** 2.2 depends on sibling 1 and 2.1 depends on 1.3 in another epic
+- **WHEN** the developer extracts dependencies and checks 2.2
+- **THEN** extraction reports 2.1 as the direct dependency of 2.2
+- **AND** an unfinished 1.3 blocks 2.2 with the chain 2.2 → 2.1 → 1.3 even if 2.1 is done
+
+#### Scenario: Whole epic and inherited gate
+- **GIVEN** a ticket or its enclosing epic requires a whole upstream epic
+- **WHEN** the developer checks the ticket
+- **THEN** the check requires the upstream epic to be done and traverses its members and their prerequisites
+- **AND** an unfinished member or an open epic appears in the blocking chain
+
+#### Scenario: Known empty list
+- **GIVEN** the ticket interface resolves no direct prerequisites or inherited gates
+- **WHEN** the developer extracts the ticket's dependencies
+- **THEN** the list is known and empty regardless of ticket order or narrative mentions
+
+#### Scenario: Invalid graph
+- **GIVEN** an `after` reference cannot be resolved or forms a cycle through tickets or epic gates
+- **WHEN** the developer checks an affected story
+- **THEN** the CLI reports the unresolved reference or closed cycle chain, returns `invalid` and exits with 1
+- **AND** a separately verifiable branch retains its own result
+
+#### Scenario: Extraction report
+- **WHEN** the developer runs `dependencies extract --json`
+- **THEN** stdout contains a single report with ticket IDs, titles, extraction states, direct dependencies, epic gates and diagnostics
+- **AND** a known valid graph exits with 0, unknown or invalid data or read errors exit with 1 and invalid arguments exit with 2
+
+#### Scenario: Uncertain list
+- **WHEN** the interface cannot establish a ticket’s direct prerequisites because its sources disagree
+- **THEN** the report identifies the affected ticket and source and keeps unresolved dependencies null instead of assuming independence
+
+## REMOVED Requirements
+
+### Requirement: Extract dependencies from each story's field
+
+**Reason**: Document sections no longer identify tickets.
+
+**Migration**: Use BMAD 7 structured `after` references and epic gates. Inspect the resolved list and diagnostics with `dependencies extract --json`.
+
+### Requirement: Match the complete field value against a closed grammar
+
+**Reason**: Prose cannot establish structured edges.
+
+**Migration**: Use BMAD 7 structured `after` references and epic gates. Inspect the resolved list and diagnostics with `dependencies extract --json`.
+
+### Requirement: Unknown and ambiguous fields
+
+**Reason**: The ticket interface determines whether a prerequisite list is known.
+
+**Migration**: Use BMAD 7 structured `after` references and epic gates. Inspect the resolved list and diagnostics with `dependencies extract --json`.

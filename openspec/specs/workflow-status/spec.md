@@ -16,14 +16,14 @@ The full JSON report SHALL include each story's ID, title, BMAD status, linked a
 - **AND** default text counts the remaining stories and the epic overview lists them individually
 
 #### Scenario: Waiting for a prerequisite
-- **WHEN** a story's dependency field identifies an incomplete prerequisite
-- **THEN** status shows `dependencyState: blocked` and the blocking story's ID, title, state, and dependency chain
-- **AND** this blocker alone neither adds an error to `issues` nor changes the successful exit code
+- **WHEN** a structured prerequisite is incomplete
+- **THEN** status shows the blocker’s ID, title, raw status and chain with `dependencyState: blocked`
+- **AND** a normal blocker alone adds no issue and status exits with 0
 
 #### Scenario: Independent story
-- **WHEN** a story explicitly declares that it has no story dependencies
-- **THEN** status shows `dependencyState: ready`, `dependsOn: []`, and `blockedBy: []`
-- **AND** incomplete independent stories with lower numbers do not block it
+- **WHEN** the ticket interface resolves no direct dependencies or inherited gates
+- **THEN** connected status reports `ready` with empty dependencies and blockers
+- **AND** lower numbered unfinished tickets do not block it
 
 ### Requirement: Text and JSON interfaces
 
@@ -34,53 +34,14 @@ The CLI SHALL use the same source data for text status and `status --json`. JSON
 - **THEN** stdout contains one valid JSON document with every story and diagnostic underlying both text views
 
 #### Scenario: Unknown dependency list
-- **WHEN** a story's field is missing, duplicated, or only partially recognized
-- **THEN** JSON contains `dependsOn: null`, state `unknown`, and a diagnostic identifying the source field
-- **AND** the text output reports that the dependencies are unknown
-- **AND** an empty `blockedBy` does not imply readiness
+- **WHEN** the selected entry and its leaf disagree about prerequisites
+- **THEN** JSON shows `dependsOn: null`, `unknown` readiness and the conflicting source
+- **AND** text reports the uncertainty even if the blocker list is empty
 
-### Requirement: Report errors and incomplete operations
-
-Status SHALL detect missing or ambiguous links, corrupt data, incomplete operations, and problems with dependency fields or the graph. Unavailable counts SHALL remain unknown. Status SHALL extract the graph from the current backlog with the strict parser. It MUST NOT perform open-ended analysis of content drift, invoke an LLM, or repair files.
-
-#### Scenario: Archive exists before BMAD update
-- **WHEN** the registry records an incomplete close after archiving
-- **THEN** status reports the pending BMAD update and tells the user that close can be retried
-- **AND** the archive alone does not authorize dependent stories to start
-
-#### Scenario: Task file is unreadable
-- **WHEN** status cannot obtain task counts from OpenSpec
-- **THEN** it reports a diagnostic and unknown counts without declaring completion
-
-#### Scenario: Read project state
-- **WHEN** the user runs status on a healthy or damaged project
-- **THEN** project file contents remain unchanged
-
-#### Scenario: Stories without a Dependencies field
-- **WHEN** `DEPENDENCIES_FIELD_MISSING` is the only diagnostic
-- **THEN** status determines the project stage as usual and exits with 0
-- **AND** the summary counts stories that omit the field, and JSON retains `dependencyState: unknown` and the backlog path and line number for each one
-
-#### Scenario: Story selection and implementation check
-- **WHEN** a connected backlog is ready for selection and story 1.1 omits the field
-- **THEN** status reports stage `ready` and suggests choosing a story for preparation
-- **AND** `change check --story 1.1` reports `unknown` and exits with 1 until the dependencies are clarified
-- **AND** a missing field yields `dependsOn: null`. An empty list requires an explicit declaration such as `**Dependencies:** none`.
-
-#### Scenario: Cycle alongside a missing field
-- **WHEN** one story omits the field and two other stories depend on each other
-- **THEN** status reports stage `attention`, shows the cycle chain, and exits with 1
-- **AND** the summary counts each story that omits its own field once, including when its diagnostic also appears on a dependent story
-
-#### Scenario: Invalid field or dependency graph
-- **WHEN** a field value is unrecognized, a source is unavailable, or the extracted graph contains a structural error
-- **THEN** status reports `unknown` or `invalid`, includes the diagnostic in `issues`, and exits with 1
-- **AND** available story fields and change states remain visible
-
-#### Scenario: Unknown field on an unrelated branch
-- **WHEN** one story has an unknown field and another has recognized prerequisites and does not depend on it
-- **THEN** status shows `unknown` and diagnostics for the first story and evaluates the second independently
-- **AND** status can exit with 1 without changing the result of the second story's targeted check
+#### Scenario: Schema 1 compatibility
+- **WHEN** a client reads ticket status before or after connection
+- **THEN** the report keeps `inputs.sprintStatus` with state `unknown` and path `null`
+- **AND** the placeholder never triggers discovery, affects stage or produces sprint advice
 
 ### Requirement: Compact workflow summary
 
@@ -101,14 +62,14 @@ Status SHALL provide a `--summary` view that groups stories by epic, shows title
 Status SHALL derive `workflowState` from the BMAD status, verified link, and task counts. An open change MUST NOT imply that implementation has started. Completed tasks MUST NOT imply closure. Status SHALL show unknown or conflicting data explicitly, exclude those stories from confirmed completions, and report dependency state separately.
 
 #### Scenario: Open change and task progress
-- **WHEN** a verified active change has a nonempty task list
-- **THEN** completing all tasks yields `tasks-complete`, completing some tasks or having BMAD status `in-progress` or `review` yields `in-progress`, and otherwise zero completed tasks yields `prepared`
-- **AND** `prepared` indicates no recorded progress, while `tasks-complete` indicates that checks and closure are still required
+- **WHEN** a verified active link has a nonempty checklist and a consistent open ticket
+- **THEN** all tasks checked yields `tasks-complete`, partial completion or ongoing BMAD work yields `in-progress`, and otherwise zero completed tasks yields `prepared`
+- **AND** completed tasks alone do not confirm closure or passing checks
 
 #### Scenario: Closure and backlog
-- **WHEN** a story has no change link and its BMAD status is `backlog`/`ready-for-dev`, `in-progress`/`review`, or `done`
-- **THEN** its workflow state is `not-started`, `in-progress`, or `done`, respectively
-- **AND** a linked story reaches `done` only after its `closed` phase is confirmed and BMAD agrees that it is `done`
+- **WHEN** an unlinked ticket is planned, in backlog, in progress or done
+- **THEN** planned and backlog count as `not-started`, ongoing work including `blocked`, `in-review` and `built` counts as `in-progress`, and only done counts as complete
+- **AND** a linked ticket needs both a verified closed link and a done plan
 
 #### Scenario: Damaged data and unfinished operations
 - **WHEN** data is unavailable, a status is unrecognized, or the evidence conflicts
@@ -117,21 +78,21 @@ Status SHALL derive `workflowState` from the BMAD status, verified link, and tas
 
 ### Requirement: Document availability before connection
 
-Status SHALL report the connection state and availability of the backlog and sprint status for BMAD 6 or the initiative and ticket sources for BMAD 7 both before and after `connect`. Saved paths SHALL take precedence. Before connection, discovery SHALL use BMAD configuration and the rules used by `connect`. Status MUST distinguish a missing, ambiguous, or damaged source from one whose availability is unknown. Status MUST NOT create a configuration, choose an ambiguous source, or install tools.
+Status SHALL report the connection, initiative and ticket index using saved paths first and the same local selection rules as connect otherwise. It MUST distinguish missing, unknown, ambiguous and damaged sources without installing tools, writing configuration or selecting an ambiguous initiative.
 
 #### Scenario: Documents ready before connection
-- **WHEN** the project is disconnected but its BMAD configuration unambiguously identifies accessible documents
-- **THEN** status shows epics, stories, and available BMAD statuses, reports the missing connection, and suggests `connect`
-- **AND** it leaves dependency readiness for implementation unconfirmed until connection
+- **WHEN** a disconnected project has one readable local initiative
+- **THEN** status reports available tickets, epic counts and raw states and recommends `mad-openspec connect`
+- **AND** it withholds readiness until connected
 
 #### Scenario: Incomplete project
-- **WHEN** BMAD configuration is absent or the configured BMAD 6 directories lack a backlog or sprint status
-- **THEN** status reports an unknown location or confirmed absence for each document, preserves available data, and gives the next step
-- **AND** expected absence before connection is a normal result, while a read error, resolver error, or ambiguous source produces exit code 1
+- **WHEN** the installation location is unknown or an initiative has no tickets
+- **THEN** status distinguishes unavailable paths from a confirmed empty backlog and gives the appropriate setup or planning advice
+- **AND** expected absence before connection alone is normal while ambiguous or unreadable sources produce exit code 1
 
 #### Scenario: Damaged connection
-- **WHEN** the saved configuration is damaged or points to unavailable documents
-- **THEN** status reports a diagnostic and exits with 1 without falling back to other discovered files or presenting empty lists as proof that no stories exist
+- **WHEN** the saved connection is damaged or its selected index cannot be read
+- **THEN** status reports the diagnostic and exits with 1 without switching initiatives or inferring that all work is complete
 
 #### Scenario: Inspect an unconnected initiative
 - **GIVEN** BMAD 7 identifies one local initiative
@@ -141,18 +102,6 @@ Status SHALL report the connection state and availability of the backlog and spr
 #### Scenario: Ambiguous initiative before connection
 - **WHEN** more than one local initiative is available and none is selected
 - **THEN** status reports the candidates, exits with 1 and leaves the project disconnected
-
-### Requirement: At-a-glance status
-Default text SHALL show project counts by recorded workflow state, open stories with known task progress and dependency readiness, and actionable diagnostics. Both text views SHALL summarize missing dependency fields once with the affected story IDs. The epic overview SHALL retain all stories, source availability, and next steps.
-
-#### Scenario: One prepared change and nine unspecified dependency lists
-- **WHEN** a verified change has zero of seven tasks complete and nine unstarted stories omit their dependency field
-- **THEN** default text shows the prepared story's title, change ID and 0/7 progress, counts the nine unstarted stories and identifies them in one missing-field warning
-- **AND** the overview lists all ten titles in numeric order within their epics
-
-#### Scenario: Unavailable inputs
-- **WHEN** a required document is unavailable
-- **THEN** the compact view identifies the affected input and includes the next step and any actionable diagnostic
 
 ### Requirement: Terminal status colors
 Text views SHALL highlight workflow and diagnostic labels in an interactive terminal. Prepared and in-progress labels use blue, closed uses green, unspecified or waiting dependencies use yellow, and errors use red. Titles, counts and identifiers remain readable in the terminal's normal color.
@@ -207,3 +156,38 @@ Status SHALL report each story's initiative, epic and entry IDs, title, source, 
 - **WHEN** the developer requests status
 - **THEN** the report identifies the affected source, retains independently verified rows and exits with 1
 - **AND** the affected story has no confirmed readiness or completion
+
+### Requirement: Report ticket and change failures
+
+Status SHALL report inaccessible or ambiguous records, invalid graphs and unfinished writes without repairing files. It MUST preserve verifiable rows and distinguish unavailable counts from zero.
+
+#### Scenario: Pending BMAD write
+- **WHEN** a verified archive awaits a plan update
+- **THEN** status identifies the pending update and recommends retrying close for that change
+- **AND** dependent work remains blocked
+
+#### Scenario: Uncertain archive
+- **WHEN** a link is in archiving or requires recovery
+- **THEN** status directs the operator to inspect evidence before any repeat operation
+
+#### Scenario: Unreadable task list
+- **WHEN** OpenSpec cannot supply the checklist
+- **THEN** status reports the error and unknown counts without declaring completion
+
+#### Scenario: Independent branch
+- **WHEN** a ticket has conflicting evidence or a cycle outside the selected branch
+- **THEN** status reports attention, identifies affected IDs and available cycle chains and exits with 1
+- **AND** an independently verifiable ticket retains its own readiness and progress
+
+### Requirement: Show ticket progress at a glance
+
+Default text SHALL show lifecycle counts, open stories with known task progress, readiness and actionable diagnostics. The summary MUST retain all stories, available sources and next steps.
+
+#### Scenario: Prepared ticket with an unfinished prerequisite
+- **WHEN** one linked ticket has zero of seven tasks checked and an outstanding prerequisite
+- **THEN** text identifies the prepared ticket, change ID, 0/7 progress and blocker separately
+- **AND** the overview lists all ticket titles in numeric order within each epic
+
+#### Scenario: Unavailable ticket source
+- **WHEN** a required source cannot be read
+- **THEN** text identifies the affected input and a recovery step without directing the user to sprint planning

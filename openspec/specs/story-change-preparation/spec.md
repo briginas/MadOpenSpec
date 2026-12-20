@@ -76,7 +76,7 @@ The preparation skill SHALL defer to the target project's language rules for age
 
 ### Requirement: Prepare a local BMAD 7 ticket
 
-For a connected BMAD 7.2.1 repository initiative, creation SHALL bind the selected ID to its owning epic index and scoped ticket identity. It MUST validate the input against that ticket, preserve its requirement references and reuse only a verified link. Preparation MUST leave the ticket tree unchanged.
+Creation SHALL require the owning epic index as `story.source` and validate schema 1 input and references against the selected local ticket. It MUST resolve any leaf automatically, reuse only a verified scoped link and leave the entire ticket tree unchanged.
 
 #### Scenario: Prepare with or without a story file
 - **GIVEN** a selected entry with sufficient requirements in its own record or linked sources
@@ -100,3 +100,12 @@ For a connected BMAD 7.2.1 repository initiative, creation SHALL bind the select
 - **GIVEN** the ticket already has a verified change
 - **WHEN** the developer prepares it with different input
 - **THEN** the CLI identifies the existing change for refinement and leaves its files intact
+
+#### Scenario: Prepare while blocked
+- **WHEN** the selected ticket has an unfinished prerequisite and valid change input
+- **THEN** creation records one change and leaves the prerequisite, plans and ticket index unchanged
+- **AND** repeating the request after manual edits preserves those edits and the implementation restriction
+
+#### Scenario: Migrated ownership mismatch
+- **WHEN** a migrated link’s original marker matches but its current scoped key or owning index belongs to a different ticket
+- **THEN** the CLI refuses reuse without replacing the original evidence

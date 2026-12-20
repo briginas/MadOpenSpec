@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "story": {"id": "1.2", "source": "planning/epics.md"},
+  "story": {"id": "1.2", "source": "out/initiative-demo/tickets/epic-1/tickets/tickets.toml"},
   "title": "Приглашение участника",
   "why": "Владелец команды должен приглашать участников по электронной почте.",
   "references": [{"path": "planning/prd.md", "requirementId": "FR1"}],

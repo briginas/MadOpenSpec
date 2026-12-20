@@ -49,7 +49,7 @@ test('discovery, explicit selection and repeat connection preserve scoped identi
   assert.equal((await invoke(f,'change','close','story-1-1')).code,1);
   assert.deepEqual(await snapshot(f.root),connected);
   await rm(path.join(f.root,'.mad-openspec/config.json'));
-  assert.equal((await invoke(f,'connect','--json')).json.config.bmad.initiative,'out/initiative-alt');
+  assert.equal((await invoke(f,'connect','--json')).json.issues[0].code,'BACKLOG_AMBIGUOUS');
 });
 
 test('reject escapes, missing readers and conflicting registry keys before saving', async t => {
