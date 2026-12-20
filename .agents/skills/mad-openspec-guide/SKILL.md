@@ -15,7 +15,7 @@ Use `inputs`, `summary`, `epics`, `stories` and `issues` from the same report. R
 
 Exit code 1 can accompany a usable JSON report. Explain the available facts and the specific diagnostic. If the command fails, the JSON is invalid or required fields are missing, identify what remains unknown. An incomplete report cannot establish that the project has no work. Leave installation repairs to an explicit request.
 
-If status reports `VERSION_MISMATCH`, report the project and CLI versions and the recovery instruction before selecting a story. For a native or migrated BMAD 7 project on 0.5.0 or 0.5.1, preview the upgrade with `mad-openspec update --dry-run`.
+If status reports `VERSION_MISMATCH`, report the project and CLI versions and the recovery instruction before selecting a story. For a native or migrated BMAD 7 project on 0.5.0, 0.5.1 or 0.6.0, preview the upgrade with `mad-openspec update --dry-run`.
 
 For `BMAD6_UNSUPPORTED`, point to the [0.5.1 migration procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) before upgrading. For `MIGRATION_PENDING`, preserve the journal and backups and recover with the CLI that started the migration. Stop before choosing a ticket in either case.
 
@@ -53,7 +53,7 @@ Dependency state does not prevent prepare or close. For `attention` or `unknown`
 
 State what is ready, what remains and why the recommended action follows. Identify any unknown checks, approvals or early BMAD stages.
 
-Use `request_user_input_async` for choices when available. Ask in the user's language. If several stories qualify, offer one option per story with its actual `storyId` and title. Use the submitted choice to focus the recommendation. When the recommended action has a command, offer that exact command as a ready reply, for example `$mad-openspec-prepare story 1.4`. Substitute the selected story's actual `storyId` or linked `changeId`. If cards are unavailable, show the same options in text. Wait for a submitted reply before invoking the selected skill.
+Use `request_user_input_async` for choices when available. Localize the question and prose choices to the user's language. Keep commands and identifiers exact. If several stories qualify, offer one option per story with its actual `storyId` and title. Use the submitted choice to focus the recommendation. When the recommended action has a command, offer that exact command as a ready reply, for example `$mad-openspec-prepare story 1.4`. Substitute the selected story's actual `storyId` or linked `changeId`. If cards are unavailable, show the same options in text. Wait for a submitted reply before invoking the selected skill.
 
 For example, when a story is prepared and approval is unknown:
 
