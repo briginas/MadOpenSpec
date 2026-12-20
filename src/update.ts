@@ -17,18 +17,21 @@ import {codexTargetUpdate, isLegacyOpenSkill, openSkillContent, openSkills, read
 // Recognized contents of earlier managed MadOpenSpec releases.
 const legacySkills: Record<string, readonly string[]> = {
   'mad-openspec-guide': [
+    'eda1f32394420286611c43c715df25c46b7eaec84ea75d62908ece1064090d0f',
     'bd272c43981ac7e9be06c3aae6dfd32686eafa42b422d37a7ad204b4d8c128b7',
     '91b9e2b46e10e97feeaf972bf09bf773de50af6f48fb31803b206230568e7806',
     '29f9f88e54cf1c3542367431c21d1740089714bc01f678ac012a93e27a1451b5',
     '9ea185491e139a528ba73af76ba7b892861507f0558e48ff057450d54a67baa6'
   ],
   'mad-openspec-prepare': [
+    '31a70d8e8f437a7258087f7d8d8995aac32b3e3a1b917416be8cf155600842a0',
     'da31e3e37c1a212940ba1b59e3d7628e5fb51404d626568b66fd3ec9c948462a',
     '07f0fefcfa2cb377662e6ec6449aa937317246f7cb59ea13861981dbbdb13428',
     '0f47fd32c752a6d74d06d19ce825cfb59364c81b17dfa9a212e326c49a3310d6',
     'c6b18c58e4446e5c8c2b216213fd713f374bcb1a1acd2a367112c0ec32e0c556'
   ],
   'mad-openspec-apply': [
+    '404dcdb6ba3b7f469b730b1e0b4d4690dab3389cbca2da2296cf16ed2abc70d0',
     '98aec3e085f0a67be91e7e9a634863a91e1a152a081d5259a16e9f1e43e9dd9e',
     '20c56ad2872f20dc0b707ab120c01d504ea5d8d53784398231fd3a1087c34ec3',
     'f3033a8c3d3f1a8e9de92f734745a7cc8c8de10d8b263bd3baf84167dc25b268',
@@ -37,6 +40,7 @@ const legacySkills: Record<string, readonly string[]> = {
     '62d0e0177b80f4ff3d63dfd72e82583031d13a7fbc274c2e1da4dc3c0a3172f2'
   ],
   'mad-openspec-close': [
+    'ba2681ceef8db1d2ca8fc8eb8887f8c927fd532545cfda7ebc072964150fc475',
     '95e3d96bad57dd266ded28f5d2f2960de1bc8981e90eda4b16b3043821a50654',
     '31d055265efa5060606f1396322305fb365a7293ff1e992310b01dcf425bc6b8',
     '4e3cc0690bd2cc4329681a0d7ee8700d39327179987baac0da5db4d4d7a17fa8',
@@ -50,7 +54,7 @@ async function planOpenSpecUpgrade(root: string, location: string, writes: Map<s
   const config = await assertWritablePath(openRoot, 'openspec/config.yaml');
   const doc = parseDocument(await readFile(config, 'utf8'));
   if (doc.errors.length || doc.has('store') || (doc.get('schema') ?? 'spec-driven') !== 'spec-driven' || doc.get('skillsScope') === 'global') {
-    throw new CliError('UPDATE_CONFLICT', `Требуется локальная конфигурация OpenSpec: ${config}`, {path: config});
+    throw new CliError('UPDATE_CONFLICT', `A local OpenSpec configuration is required: ${config}`, {path: config});
   }
 
   const openspec = makeOpenSpec({cwd: openRoot});
@@ -64,7 +68,7 @@ async function planOpenSpecUpgrade(root: string, location: string, writes: Map<s
     if (bytes?.equals(Buffer.from(target))) continue;
     const file = path.relative(root, path.join(openRoot, relative));
     if (bytes && !isLegacyOpenSkill(name, bytes)) {
-      throw new CliError('UPDATE_CONFLICT', `Локальные изменения в ${file}. Сохраните их и восстановите поставляемый файл перед обновлением.`, {path: file});
+      throw new CliError('UPDATE_CONFLICT', `Local changes in ${file}. Save them and restore the packaged file before updating.`, {path: file});
     }
     writes.set(file, target);
   }
@@ -79,17 +83,17 @@ async function planUpdate(root: string) {
   try {config = await readProjectConfig(root);}
   catch (error) {if (asError(error).code !== 'PROJECT_NOT_INITIALIZED') throw error;}
   const state = await readSetupState(root);
-  if (!config && !state) throw new CliError('PROJECT_NOT_INITIALIZED', 'Сначала выполните mad-openspec setup или connect.');
+  if (!config && !state) throw new CliError('PROJECT_NOT_INITIALIZED', 'Run mad-openspec setup or mad-openspec connect first.');
   const step = installedSkills(state);
   if (state && (!step || !['completed', 'skipped'].includes(step.result))) {
-    throw new CliError('SETUP_RECOVERY_REQUIRED', 'Сначала завершите прерванный setup с версией CLI исходной установки.');
+    throw new CliError('SETUP_RECOVERY_REQUIRED', 'Finish the interrupted setup with the original CLI version first.');
   }
   const installed = step?.actual ?? step?.expected;
   if (config && !canUpdate(config.madOpenSpecVersion ?? '')) checkVersion(config.madOpenSpecVersion ?? null);
   if (step && !canUpdate(installed ?? '')) checkVersion(installed ?? null);
 
   const selected = config?.bmad.version ?? state?.settings.bmadVersion;
-  if (selected !== version7) throw new CliError('UPDATE_CONFLICT','Не подтверждена версия BMAD 7.2.1');
+  if (selected !== version7) throw new CliError('UPDATE_CONFLICT','Could not verify BMAD version 7.2.1');
   const verified = await verifyBmad7(root,state?.settings.bmadProfile);
   const writes = await planPlanningRule(root, 'UPDATE_CONFLICT', state?.settings, verified.facts);
   for (const name of madSkills) {
@@ -99,7 +103,7 @@ async function planUpdate(root: string) {
     if (bytes) {
       if (bytes.equals(Buffer.from(target))) continue;
       if (!legacySkills[name].includes(createHash('sha256').update(bytes).digest('hex'))) {
-        throw new CliError('UPDATE_CONFLICT', `Локальные изменения в ${relative}. Сохраните их и восстановите поставляемый файл перед обновлением.`, {path: relative});
+        throw new CliError('UPDATE_CONFLICT', `Local changes in ${relative}. Save them and restore the packaged file before updating.`, {path: relative});
       }
     }
     writes.set(relative, target);
@@ -109,10 +113,10 @@ async function planUpdate(root: string) {
   if (config?.openspec.version === legacyOpenSpecVersion) roots.add(config.openspec.root);
   if (state && openStep) {
     if (!['completed', 'skipped'].includes(openStep.result)) {
-      throw new CliError('SETUP_RECOVERY_REQUIRED', 'Сначала завершите установку OpenSpec исходной версией CLI.');
+      throw new CliError('SETUP_RECOVERY_REQUIRED', 'Finish installing OpenSpec with the original CLI version first.');
     }
     if (![openSpecVersion, legacyOpenSpecVersion].includes(openStep.actual ?? openStep.expected)) {
-      throw new CliError('UNSUPPORTED_VERSION', 'Неизвестная версия установленного OpenSpec.');
+      throw new CliError('UNSUPPORTED_VERSION', 'Unknown installed OpenSpec version.');
     }
     roots.add(state.settings.openspecRoot ?? '.');
   }

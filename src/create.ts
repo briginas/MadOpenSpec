@@ -19,13 +19,13 @@ export async function verifyMarker(project: Project, storyId: string, link: Stor
   const file = await assertWritablePath(project.root, path.join(directory, '.mad-openspec-link.json'));
   await assertWritablePath(directory, file);
   let marker;
-  try {marker = JSON.parse(await readFile(file, 'utf8'));} catch {throw new CliError('CHANGE_CONFLICT', 'Нет подтверждённого marker связи', {path: file});}
+  try {marker = JSON.parse(await readFile(file, 'utf8'));} catch {throw new CliError('CHANGE_CONFLICT', 'Could not verify the link marker', {path: file});}
   const anchor = project.config.migration?.links[storyId];
   if (link.original || anchor) {
     if (!link.original || !project.config.bmad.initiative || project.config.migration?.initiative !== project.config.bmad.initiative ||
-        anchor !== ownershipHash(link)) throw new CliError('CHANGE_CONFLICT','Не подтверждён исходный источник '+storyId);
+        anchor !== ownershipHash(link)) throw new CliError('CHANGE_CONFLICT','Could not verify the original source for '+storyId);
   }
-  if (marker.schemaVersion !== 1 || marker.storyId !== storyId || marker.inputHash !== link.inputHash || marker.changeId !== link.changeId || marker.source !== (link.original?.source ?? link.source)) throw new CliError('CHANGE_CONFLICT', 'Marker не соответствует реестру', {path: file});
+  if (marker.schemaVersion !== 1 || marker.storyId !== storyId || marker.inputHash !== link.inputHash || marker.changeId !== link.changeId || marker.source !== (link.original?.source ?? link.source)) throw new CliError('CHANGE_CONFLICT', 'The marker does not match the registry', {path: file});
   return marker;
 }
 
@@ -39,40 +39,40 @@ export async function createChange(project: Project, {storyId, input}: {storyId:
   return withProjectLock(project.root, async () => {
     await guardUpgrade(project.root);
     project = await loadProject(project.root, openspec);
-    if (!/^[1-9]\d*\.[1-9]\d*$/.test(storyId)) throw new CliError('INVALID_INPUT', 'Неверный ID story');
+    if (!/^[1-9]\d*\.[1-9]\d*$/.test(storyId)) throw new CliError('INVALID_INPUT', 'Invalid story ID');
     const registry = await readRegistry(project.root);
     const selected = await ticketForWrite(project, storyId, registry);
     const source = selected.ticket.index;
     const inputHash = canonicalHash(input);
     const previous = registry.stories[storyId];
     if (!previous && project.config.migration?.links[storyId])
-      throw new CliError('CHANGE_CONFLICT','Отсутствует перенесённая связь '+storyId);
+      throw new CliError('CHANGE_CONFLICT','Missing migrated link for '+storyId);
     if (previous) {
       if (['archiving','recovery-required'].includes(previous.phase))
-        throw new CliError('RECOVERY_REQUIRED', 'Проверьте результат archive для ' + previous.changeId);
+        throw new CliError('RECOVERY_REQUIRED', 'Check the archive result for ' + previous.changeId);
       const directory = previous.archivePath ? path.resolve(project.root, previous.archivePath) : changeDirectory(project, previous.changeId);
       if (previous.phase !== 'creating') {
         await assertWritablePath(project.root, directory);
         await verifyMarker(project, storyId, previous, directory);
         await selected.verify();
-        if (inputHash !== previous.inputHash) throw new CliError('STORY_ALREADY_LINKED', `Story уже связана с ${previous.changeId}; дорабатывайте существующий change`);
+        if (inputHash !== previous.inputHash) throw new CliError('STORY_ALREADY_LINKED', `Story already linked to ${previous.changeId}. Refine the existing change`);
         return previous;
       }
       if (previous.original || project.config.migration?.links[storyId])
-        throw new CliError('CHANGE_CONFLICT', 'Нельзя пересоздать перенесённую связь');
-      if (inputHash !== previous.inputHash) throw new CliError('STORY_ALREADY_LINKED', `Story уже связана с ${previous.changeId}; дорабатывайте существующий change`);
+        throw new CliError('CHANGE_CONFLICT', 'Cannot recreate a migrated link');
+      if (inputHash !== previous.inputHash) throw new CliError('STORY_ALREADY_LINKED', `Story already linked to ${previous.changeId}. Refine the existing change`);
     }
     const prepared = await validateInput(project, storyId, input, selected.ticket);
     const {key: statusKey, status: currentStatus} = selected.record;
-    if (currentStatus === 'dropped') throw new CliError('CHANGE_CONFLICT', 'Тикет снят с работы');
-    if (ticketKind(currentStatus) === 'done') throw new CliError('STORY_COMPLETED', 'Завершённая story не открывается повторно');
+    if (currentStatus === 'dropped') throw new CliError('CHANGE_CONFLICT', 'The ticket was dropped');
+    if (ticketKind(currentStatus) === 'done') throw new CliError('STORY_COMPLETED', 'Cannot reopen a completed story');
     const changeId = `story-${storyId.replace('.', '-')}`;
     const directory = changeDirectory(project, changeId);
     await assertWritablePath(project.root, directory);
     const present = await exists(directory);
-    if (present && !previous) throw new CliError('CHANGE_CONFLICT', `Имя ${changeId} уже занято`);
+    if (present && !previous) throw new CliError('CHANGE_CONFLICT', `The name ${changeId} is already in use`);
     const link: StoryLink = previous ?? {source, statusKey, storyFile: selected.ticket.leaf, changeId, inputHash, phase: 'creating', archivePath: null, receipt: null};
-    if (link.statusKey !== statusKey) throw new CliError('CHANGE_CONFLICT', 'Ключ BMAD изменён после создания связи');
+    if (link.statusKey !== statusKey) throw new CliError('CHANGE_CONFLICT', 'The BMAD key changed after the link was created');
     if (present) await verifyMarker(project, storyId, link, directory);
     const files = renderChange(prepared);
     // Validate every destination even when an existing file will be preserved.
@@ -87,9 +87,9 @@ export async function createChange(project: Project, {storyId, input}: {storyId:
       await writeFile(await assertWritablePath(directory, '.mad-openspec-link.json'), `${JSON.stringify({schemaVersion: 1, storyId, source: link.source, changeId, inputHash}, null, 2)}\n`, {flag: 'wx'});
     }
     const status = await openspec.status(changeId);
-    if (status.schemaName !== 'spec-driven') throw new CliError('UNSUPPORTED_SCHEMA', 'Требуется spec-driven schema');
+    if (status.schemaName !== 'spec-driven') throw new CliError('UNSUPPORTED_SCHEMA', 'The spec-driven schema is required');
     await selected.verify();
-    for (const [file, before] of snapshots) if (await readFile(path.resolve(project.root, file), 'utf8') !== before) throw new CliError('SOURCE_CHANGED', 'Источник изменён другим процессом', {path: file});
+    for (const [file, before] of snapshots) if (await readFile(path.resolve(project.root, file), 'utf8') !== before) throw new CliError('SOURCE_CHANGED', 'Another process changed the source', {path: file});
     for (const [relative, content] of files) {
       const file = await assertWritablePath(directory, relative);
       if (await exists(file)) continue;

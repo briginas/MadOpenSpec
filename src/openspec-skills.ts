@@ -33,7 +33,7 @@ export async function readManagedSkillFile(root: string, relative: string): Prom
     try {
       const entry = await lstat(part);
       if (entry.isSymbolicLink() || (part === target ? !entry.isFile() : !entry.isDirectory())) {
-        throw new CliError('UNSAFE_PATH', `Небезопасный путь skill: ${part}`, {path: part});
+        throw new CliError('UNSAFE_PATH', `Unsafe skill path: ${part}`, {path: part});
       }
     } catch (error) {
       if (asError(error).code === 'ENOENT') return null;

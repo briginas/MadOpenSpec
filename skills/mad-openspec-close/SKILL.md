@@ -27,7 +27,7 @@ After success, run `mad-openspec status --epic N --just-closed N.M` with the sav
 
 Use a fresh project-wide `mad-openspec status --json` after success to check for unfinished stories across all epics. When all stories are done, end with the report. If the project status is inconclusive, report the diagnostic before the epic block and offer a next step only if an unfinished story is confirmed.
 
-When work remains, ask in the user's language, using “Перейти к выбору следующей истории?” in Russian. Offer `$mad-openspec-guide` and “Закончить на этом” (localized).
+When work remains, localize the question “Choose the next story?” and the prose choice “Stop here” to the user's language. Offer `$mad-openspec-guide` as the exact action to continue.
 
 When offering these choices with `request_user_input_async`, send the close report as an intermediate chat message ending with the verbatim epic block or its read diagnostic. Immediately call the tool in the same turn and wait for the user's reply before sending a final response. In a text-only client, put the question and choices before the report's final CLI block or diagnostic. Only a submitted guide choice opens project-wide story selection. The finish choice ends the workflow.
 

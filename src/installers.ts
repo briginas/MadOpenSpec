@@ -23,21 +23,21 @@ export function makeInstallers({run=execute,log=()=>{}}: {run?: ProcessRunner; l
       env.GIT_TERMINAL_PROMPT = '0';
       const result=await run(file,args,{cwd,env});
       if(result.stdout) log(result.stdout);if(result.stderr) log(result.stderr);
-      if(result.code!==0) throw new CliError('INSTALLER_FAILED',`Installer завершился с кодом ${result.code}`,{exitCode:result.code});
+      if(result.code!==0) throw new CliError('INSTALLER_FAILED',`Installer exited with code ${result.code}`,{exitCode:result.code});
     } finally {await rm(temporary,{recursive:true,force:true});}
   }
   return {
     async prerequisite(){
-      if(Number(process.versions.node.split('.')[0])<22 || Number(process.versions.node.split('.')[0])===22 && Number(process.versions.node.split('.')[1])<20) throw new CliError('MISSING_PREREQUISITE','Требуется Node.js >=22.20');
+      if(Number(process.versions.node.split('.')[0])<22 || Number(process.versions.node.split('.')[0])===22 && Number(process.versions.node.split('.')[1])<20) throw new CliError('MISSING_PREREQUISITE','Node.js >=22.20 is required');
       const pkg = JSON.parse(await readFile(path.resolve(path.dirname(bmadBin()),'../package.json'),'utf8'));
       if (pkg.name !== 'bmad-method' || pkg.version !== version7)
-        throw new CliError('UNSUPPORTED_VERSION',`Требуется поставляемый bmad-method ${version7}`);
+        throw new CliError('UNSUPPORTED_VERSION',`The bundled bmad-method ${version7} is required`);
       for (const [command,args,label] of [
         ['git',['--version'],'Git'], ['uv',['--version'],'uv'],
-        ['python3',['-I','-B','-c','import tomllib, yaml'],'Python 3.11+ с PyYAML']
+        ['python3',['-I','-B','-c','import tomllib, yaml'],'Python 3.11+ with PyYAML']
       ] as const) {
         const result = await run(command,[...args],{timeout:10000}).catch(() => null);
-        if (result?.code !== 0) throw new CliError('MISSING_PREREQUISITE',`Для BMAD 7 требуется ${label}`);
+        if (result?.code !== 0) throw new CliError('MISSING_PREREQUISITE',`BMAD 7 requires ${label}`);
       }
     },
     async bmad(root, settings) {

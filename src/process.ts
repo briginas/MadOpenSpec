@@ -12,7 +12,7 @@ export function execute(file: string, args: string[], {cwd, env=process.env, tim
       size+=chunk.length;if(size>16*1024*1024){overflow=true;child.kill('SIGKILL');return;}
       if(key==='stdout') stdout+=chunk;else stderr+=chunk;
     });
-    child.on('error',error=>{clearTimeout(timer);reject(new CliError('PROCESS_FAILED',`Не удалось запустить ${path.basename(file)}: ${error.message}`));});
-    child.on('close',code=>{clearTimeout(timer);if(timedOut||overflow) reject(new CliError('PROCESS_FAILED',timedOut?'Превышено время выполнения subprocess':'Превышен размер вывода subprocess'));else resolve({code,stdout,stderr});});
+    child.on('error',error=>{clearTimeout(timer);reject(new CliError('PROCESS_FAILED',`Could not start ${path.basename(file)}: ${error.message}`));});
+    child.on('close',code=>{clearTimeout(timer);if(timedOut||overflow) reject(new CliError('PROCESS_FAILED',timedOut?'Subprocess timed out':'Subprocess output exceeded the size limit'));else resolve({code,stdout,stderr});});
   });
 }

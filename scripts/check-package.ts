@@ -34,13 +34,16 @@ for (const option of ['--initiative','--bmad-version <7.2.1>','--bmad-profile <p
   assert.ok(help.includes(option),option);
 assert.doesNotMatch(help,/--(?:story-file|epics|sprint-status|bmad-manifest)\b/);
 const guide = await readFile(path.join(installed,'docs/usage.md'),'utf8');
-for (const example of ['mad-openspec@0.5.1','mad-openspec@0.6.0','migrate --begin --dry-run',
+for (const example of ['mad-openspec@0.5.1','mad-openspec@'+version,'migrate --begin --dry-run',
   'migrate --finish --initiative','migrate --abort','connect --initiative','--bmad-profile full'])
   assert.ok(guide.includes(example), example);
 const readme = await readFile(path.join(installed,'README.md'),'utf8');
 const changelog = await readFile(path.join(installed,'CHANGELOG.md'),'utf8');
-const notes = changelog.split(/^## /m).find(section=>section.startsWith('[0.6.0]'));
-assert.ok(notes,'Missing 0.6.0 release notes');
+const notes = changelog.split(/^## /m).find(section=>section.startsWith('['+version+']'));
+assert.ok(notes,'Missing release notes for '+version);
+assert.match(help, /The CLI always uses English/);
+assert.match(guide, /workflowState.*dependencyState.*issues\[\]\.code/);
+assert.match(notes, /scripts that match message text/);
 for (const doc of [guide,readme,notes]) {
   assert.ok(doc.includes('blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project'));
   assert.match(doc,/7\.2\.1/);
@@ -72,6 +75,7 @@ async function setup(root: string, profile: 'planning' | 'full') {
   const text = run(root,['setup','--dry-run',...args]);
   for (const setting of ['bmad-method@7.2.1','core-tools@7.2.1','method@7.2.1','['+profile+']',chat,docs])
     assert.ok(text.includes(setting),text);
+  assert.ok(text.includes(`Conversation language: ${chat}, document language: ${docs}`));
   const preview = JSON.parse(run(root,['setup','--dry-run','--json',...args]));
   assert.equal(preview.toolchain,'planned');
   assert.deepEqual(await readdir(root),[]);
@@ -105,6 +109,7 @@ async function setup(root: string, profile: 'planning' | 'full') {
   assert.deepEqual(await persistentFiles(root),before);
   const conflict = JSON.parse(run(root,['setup','--bmad-version','6.12.4','--json'],1));
   assert.equal(conflict.issues[0].code,'SETUP_CONFLICT');
+  assert.match(conflict.issues[0].message, /BMAD 6 migration.*0\.5\.1/);
   assert.deepEqual(await persistentFiles(root),before);
   console.log('Verified BMAD 7.2.1 '+profile+' setup and repeat');
 }
@@ -191,7 +196,7 @@ async function blockedJourney(root: string) {
   const before = await snapshot(root, '_bmad-output');
   await put(root, 'personal.json', JSON.stringify({
     schemaVersion:1, story:{id:'1.2',source:fixture.source}, title,
-    why:'Visitors can supply a name.', references:[], tasks:['Check the greeting with and without a name.'],
+    why:'Visitors can supply a name.', references:[], tasks:['Проверить приветствие с именем и без него.'],
     capabilities:[{path:'personalization',purpose:'Personalize the greeting when a visitor supplies their name on startup.',
       requirements:[{operation:'ADDED',name:title,text:'The application SHALL greet a named visitor by name.',
         scenarios:[{name:'Named visitor',when:'Ada supplies her name',then:'the output is Hello Ada'}]}]}]
@@ -199,6 +204,8 @@ async function blockedJourney(root: string) {
   const create = ['change','create','--story','1.2','--input','personal.json'];
   assert.match(run(root, create), /blocked/);
   await put(root, dir+'/design.md', '# Design\n\n## Decisions\n\nRead the first argument as the name.\n');
+  const progress = run(root, ['change','progress','--story','1.2']);
+  assert.match(progress, /^Story 1\.2 progress · 0 of 1 complete\n\n→ 1\.1 Проверить приветствие с именем и без него\.\n$/);
   const prepared = await snapshot(root, dir);
   assert.match(run(root, create), /blocked/);
   assert.deepEqual(await snapshot(root, dir), prepared);
@@ -220,7 +227,7 @@ async function blockedJourney(root: string) {
   }
   await put(root, dir+'/tasks.md', (await read(dir+'/tasks.md')).replace('- [ ]','- [x]'));
   const close = ['change','close',change];
-  run(root, close);
+  assert.match(run(root, close), /^Closed story-1-2: /);
   const link = JSON.parse(await read('.mad-openspec/registry.json')).stories['1.2'];
   assert.equal(link.phase, 'closed');
   assert.equal(link.receipt.archive.path, link.archivePath);

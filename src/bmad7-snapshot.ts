@@ -11,18 +11,18 @@ export async function ticketSnapshot(root: string, initiative: string, {trackReg
   const reader = snapshotReader({root});
   const base = await assertWritablePath(root, initiative);
   if (await realpath(base) !== base || !/^initiative-.+/.test(path.basename(base)))
-    throw new CliError('INVALID_CONFIG', 'Нужен канонический каталог инициативы', {path: initiative});
+    throw new CliError('INVALID_CONFIG', 'A canonical initiative directory is required', {path: initiative});
   const files = new Map<string, Buffer>();
   const dirs = new Map<string, string>();
   const physical = new Map<string, string>();
   for (const file of [...installationFiles, '.mad-openspec/config.json', ...(trackRegistry ? ['.mad-openspec/registry.json'] : []), '_bmad/scripts/frontmatter.py']) {
     const bytes = await reader.read(file, true);
-    if (file === ticketScript && !bytes?.length) throw new CliError('MISSING_BMAD', 'Не найден tickets.py', {path: file});
+    if (file === ticketScript && !bytes?.length) throw new CliError('MISSING_BMAD', 'Cannot find tickets.py', {path: file});
   }
   // When the module ships its script alongside the manifest, a stale runtime must not pass the pin check.
   const shipped = await reader.read('.agents/skills/bmod-method/scripts/tickets.py', true);
   if (shipped && !shipped.equals((await reader.read(ticketScript))!))
-    throw new CliError('UNSUPPORTED_VERSION', 'Установленный tickets.py отличается от модуля Method', {path: ticketScript});
+    throw new CliError('UNSUPPORTED_VERSION', 'The installed tickets.py differs from the Method module', {path: ticketScript});
   const names = async (dir: string) => {
     try {return (await readdir(await assertWritablePath(root, dir))).sort();}
     catch (error) {if (asError(error).code === 'ENOENT') return []; throw error;}
@@ -33,11 +33,11 @@ export async function ticketSnapshot(root: string, initiative: string, {trackReg
     for (const name of entries) {
       const file = path.join(dir, name);
       const destination = await realpath(await assertWritablePath(root, file));
-      if (!isWithin(base, destination)) throw new CliError('UNSAFE_PATH', 'Источник вне инициативы', {path: file});
+      if (!isWithin(base, destination)) throw new CliError('UNSAFE_PATH', 'Source outside the initiative', {path: file});
       physical.set(file, destination);
       const info = await stat(destination);
       if (info.isDirectory() && ((depth === 1 && name.startsWith('epic-')) || ((depth === 0 || depth === 2) && name === 'tickets'))) {
-        if (destination !== path.resolve(root, file)) throw new CliError('UNSAFE_PATH', 'Неоднозначный каталог тикетов', {path: file});
+        if (destination !== path.resolve(root, file)) throw new CliError('UNSAFE_PATH', 'Ambiguous ticket directory', {path: file});
         await walk(file, depth + 1);
       } else if (info.isFile() && (name === 'tickets.toml' || name.endsWith('.md'))) {
         files.set(file, (await reader.read(file))!);
@@ -53,11 +53,11 @@ export async function ticketSnapshot(root: string, initiative: string, {trackReg
         const after = JSON.stringify(await names(file));
         if (after === before) continue;
       } catch { /* Treat a disappearing or escaping path as a concurrent edit. */ }
-      issues.push({code: 'SOURCE_CHANGED', message: 'Источник BMAD изменился во время проверки', path: file});
+      issues.push({code: 'SOURCE_CHANGED', message: 'The BMAD source changed during verification', path: file});
     }
     for (const [file, destination] of physical) {
       if (await realpath(path.resolve(root, file)).catch(() => null) !== destination)
-        issues.push({code: 'SOURCE_CHANGED', message: 'Изменился путь источника', path: file});
+        issues.push({code: 'SOURCE_CHANGED', message: 'The source path changed', path: file});
     }
     return issues;
   };

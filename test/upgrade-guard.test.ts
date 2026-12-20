@@ -62,7 +62,7 @@ test('reject former commands and preserve profile recovery evidence',async t=>{
   }
   const issue = (await invoke(f,'setup','--json')).json.issues[0];
   assert.equal(issue.code,'SETUP_RECOVERY_REQUIRED');
-  assert.match(issue.message,/профиля.*прежней версией/);
+  assert.match(issue.message,/profile.*previous CLI version/);
   assert.deepEqual(await snapshot(f.root),before);
   await rm(path.join(f.root,backup),{recursive:true});
   assert.equal((await invoke(f,'connect','--json')).json.issues[0].code,'SETUP_CONFLICT');
@@ -76,10 +76,10 @@ test('pending journal takes precedence before or after a switch, even when damag
   assert.equal((await invoke(f,'connect')).code,0);
   f.openspec.calls.length = 0;
   await put(f.root,journalFile,'{broken');
-  await refused(f,'MIGRATION_PENDING',journalFile,/версией CLI, которая начала/);
+  await refused(f,'MIGRATION_PENDING',journalFile,/CLI version that started/);
   await put(f.root,config,legacy);
   await put(f.root,journalFile,'{}');
-  await refused(f,'MIGRATION_PENDING',journalFile,/версией CLI, которая начала/);
+  await refused(f,'MIGRATION_PENDING',journalFile,/CLI version that started/);
   await assert.rejects(withProjectLock(f.root,async()=>assert.fail()),{code:'MIGRATION_PENDING'});
 });
 

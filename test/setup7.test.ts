@@ -66,11 +66,11 @@ test('planning guidance preserves local facts and respects effective cross-skill
   const effective = {'bmad-agent-pm':['project',ref],'bmad-agent-po':['personal',ref]};
   assert.deepEqual([...(await planPlanningRule(root,'UPDATE_CONFLICT',settings,effective)).keys()],[rule]);
   effective['bmad-agent-pm'].push(ref);
-  await assert.rejects(planPlanningRule(root,'UPDATE_CONFLICT',settings,effective),/несколько раз/);
+  await assert.rejects(planPlanningRule(root,'UPDATE_CONFLICT',settings,effective),/more than once/);
   assert.deepEqual(await snapshot(root),before);
   await mkdir(path.join(root,'.mad-openspec'));
   await writeFile(path.join(root,rule),'local changes');
-  await assert.rejects(planPlanningRule(root,'SETUP_CONFLICT',settings),/Локальные изменения/);
+  await assert.rejects(planPlanningRule(root,'SETUP_CONFLICT',settings),/Local changes/);
 });
 
 test('PM and PO receive independent language settings and reconcile a stale PRD before proposing work',async t=>{

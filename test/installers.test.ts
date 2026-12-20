@@ -16,7 +16,7 @@ test('installer adapters use pinned package, stable options and isolated user co
 });
 test('process runner closes stdin and reports timeout and nonzero exit',async()=>{
   const r=await execute(process.execPath,['-e','process.stdin.on("end",()=>process.exit(7));process.stdin.resume()']);assert.equal(r.code,7);
-  await assert.rejects(execute(process.execPath,['-e','setInterval(()=>{},1000)'],{timeout:25}),/время/);
+  await assert.rejects(execute(process.execPath,['-e','setInterval(()=>{},1000)'],{timeout:25}),/timed out/);
 });
 
 test('BMAD 7 checks tools offline, pins both module refs and rejects installer failure', async t => {

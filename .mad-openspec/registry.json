@@ -443,6 +443,49 @@
           "remaining": 0
         }
       }
+    },
+    "3.1": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-english-interface/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#3.1",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-english-interface/tickets/story-use-madopenspec-in-english.md",
+      "changeId": "story-3-1",
+      "inputHash": "37015ff6ffba8d8c6055fc7ab1bbff5b5b97a3d00838ca87d8fd814df4c280c9",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-20-story-3-1",
+      "receipt": {
+        "archive": {
+          "change": "story-3-1",
+          "archivedAs": "2026-12-20-story-3-1",
+          "path": "openspec/changes/archive/2026-12-20-story-3-1",
+          "specsUpdated": true,
+          "totals": {
+            "added": 2,
+            "modified": 3,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "1c652aeddf5097ebe209698202a7c75560bc85b26db8c7920c33a9c22bac5801",
+          ".openspec.yaml": "b2425a4d5fd5c9c54833dd724d409cc932bfe4b87dec6f8b2de029ba2e9c8746",
+          "design.md": "66e709bdd61d7043da46d1b9baef86aaef8f7d8842aebbd6aa83c34cbb55d05e",
+          "proposal.md": "2e26c0e17c2911f40200cf354487b0607f8b0c1f72e373a1e87ba684e80c9ef7",
+          "specs/agent-workflow/spec.md": "d4886b3cf5502173ac742d675c4cc754e725ff00224b1b5fcdc72f924d7d4c06",
+          "specs/cli-distribution/spec.md": "4b687910e64f78bbd4371392cf4339324cca3ade3603f1d00578bf9ffd28c7b7",
+          "specs/project-integration/spec.md": "cb1ee5652137f38800605f9c8ea95e33e9ed301f62832908e747c5509ae75d4c",
+          "tasks.md": "47a2d47a584e0002e5df01705cc43ff7e606eb88acbb385c81b1cac4cb32636f"
+        },
+        "mainSpecs": {
+          "openspec/specs/agent-workflow/spec.md": "e5d7989416b79b2a44a22691aad721b208fa67fa48888cf1c180c746a90788dc",
+          "openspec/specs/cli-distribution/spec.md": "d06c6269c7c03b7c1857de957d88bd431fcc52531b7cd2783e3ddfe0e14a86d1",
+          "openspec/specs/project-integration/spec.md": "836c8e7a10da6795bf2bb489a5d2b8f1056f7224ef20cf9c722b1320e7d06d74"
+        },
+        "tasks": {
+          "total": 12,
+          "completed": 12,
+          "remaining": 0
+        }
+      }
     }
   }
 }

@@ -21,7 +21,7 @@ import {cliVersion as version} from './version.ts';
 import {updateProject} from './update.ts';
 const help = `mad-openspec ${version}
 
-Команды (из корня целевого проекта):
+Commands (run from the target project root):
   setup [--dry-run] [--json] [--bmad-version <7.2.1>] [--bmad-profile <planning|full>] [--openspec-root <path>]
         [--user-name <name>] [--communication-language <language>] [--document-output-language <language>]
   update [--dry-run] [--json]
@@ -36,14 +36,14 @@ const help = `mad-openspec ${version}
   --help
   --version
 
-Локальные инициативы BMAD 7.2.1 (repo); OpenSpec 2.1.1; локальная spec-driven schema.
-Setup по умолчанию устанавливает BMAD 7.2.1 (planning) в новом проекте.
-По умолчанию BMAD общается и пишет документы на английском (English).
-При первой установке задайте язык общения через --communication-language, а язык документов через --document-output-language.
-Профиль full устанавливает оба модуля целиком. Connect подключает локальную инициативу с тикетами.
-Для нового переноса с BMAD 6 используйте MadOpenSpec 0.5.1. Незавершённый перенос восстановите исходной версией CLI.
-Status показывает сводку и открытые истории. --summary добавляет список по эпикам, --json выводит полный отчёт.
-Для BMAD 7 нужен Python 3.11+ с PyYAML.
+Supports local BMAD 7.2.1 initiatives (repo) and OpenSpec 2.1.1 with the local spec-driven schema.
+By default, setup installs BMAD 7.2.1 with the planning profile in a new project.
+BMAD defaults to English for conversations and documents. The CLI always uses English.
+On first setup, use --communication-language for conversations and --document-output-language for documents.
+The full profile installs both modules in full. Use connect to select a local initiative with tickets.
+For a new BMAD 6 migration, use MadOpenSpec 0.5.1. Resume an interrupted migration with the CLI version that started it.
+Status shows a summary and open stories. Use --summary to list stories by epic or --json for the full report.
+BMAD 7 requires Python 3.11+ with PyYAML.
 `;
 function invalid(message: string): never {throw new CliError('INVALID_ARGUMENTS', message);}
 function stringOptions<const T extends readonly string[]>(keys: T): Record<T[number], {type: 'string'}> {
@@ -55,14 +55,14 @@ function options<T extends ParseArgsOptionsConfig>(args: string[], shape: T) {
   catch (caught) {const error = asError(caught);invalid(error.message);}
   const seen = new Set();
   for (const token of parsed.tokens) {
-    if (token.kind !== 'option') invalid('Неожиданный аргумент');
-    if (seen.has(token.name)) invalid(`Опция --${token.name} указана дважды`);
+    if (token.kind !== 'option') invalid('Unexpected argument');
+    if (seen.has(token.name)) invalid(`Duplicate option --${token.name}`);
     seen.add(token.name);
   }
   return parsed.values;
 }
 function required<T extends Record<string, unknown>, K extends string>(values: T, keys: K[]): asserts values is T & Record<K, string> {
-  for (const key of keys) if (typeof values[key] !== 'string' || !values[key].trim()) invalid(`Требуется --${key}`);
+  for (const key of keys) if (typeof values[key] !== 'string' || !values[key].trim()) invalid(`Missing required option --${key}`);
 }
 
 const writeStdout = (text: string) => {process.stdout.write(text);};
@@ -77,20 +77,20 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
   let jsonConnect = argv[0] === 'connect' && argv.includes('--json');
   try {
     if (argv.length === 1 && argv[0] === '--version') {stdout(`${version}\n`); return 0;}
-    if (argv[0] === 'init') invalid('Команда init переименована; используйте mad-openspec connect');
+    if (argv[0] === 'init') invalid('The init command was renamed. Use mad-openspec connect');
     const create = argv[0] === 'change' && argv[1] === 'create';
     if (!create && (argv.length === 1 && argv[0] === '--help' ||
         ['setup', 'update', 'status', 'change', 'dependencies'].includes(argv[0]) && argv.at(-1) === '--help')) {
       stdout(help); return 0;
     }
     const root = path.resolve(cwd);
-    if (argv[0] === 'migrate') invalid('Команда migrate удалена. Для нового переноса используйте MadOpenSpec 0.5.1, для восстановления — версию CLI, начавшую перенос.');
+    if (argv[0] === 'migrate') invalid('The migrate command was removed. Use MadOpenSpec 0.5.1 for a new migration or the original CLI version for recovery.');
     if (argv[0] === 'update') {
       const flags = options(argv.slice(1), {'dry-run': {type: 'boolean'}, json: {type: 'boolean'}});
       const report = await updateProject(root, flags['dry-run'] === true);
       if (jsonUpdate) stdout(JSON.stringify(report, null, 2) + '\n');
       else {
-        const title = report.files.length === 0 ? 'Проект актуален' : report.dryRun ? 'План обновления' : 'Проект обновлён';
+        const title = report.files.length === 0 ? 'The project is up to date' : report.dryRun ? 'Update plan' : 'Project updated';
         stdout(`${title} (MadOpenSpec ${version})\n`);
         for (const file of report.files) stdout(`  ${file}\n`);
       }
@@ -98,15 +98,15 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
     }
     if (argv[0] === 'setup') {
       const v = options(argv.slice(1), {'dry-run': {type:'boolean'}, json: {type:'boolean'}, ...stringOptions(['bmad-version','bmad-profile','openspec-root','user-name','communication-language','document-output-language'])});
-      for (const [key,value] of Object.entries(v)) if (typeof value === 'string' && !value.trim()) invalid(`Пустая опция --${key}`);
+      for (const [key,value] of Object.entries(v)) if (typeof value === 'string' && !value.trim()) invalid(`Empty value for --${key}`);
       const bmadVersion = v['bmad-version'];
       if (bmadVersion === '6.12.4') {
         await guardUpgrade(root);
-        throw new CliError('SETUP_CONFLICT','Поддерживается BMAD 7.2.1. Для переноса с BMAD 6 используйте MadOpenSpec 0.5.1.');
+        throw new CliError('SETUP_CONFLICT','MadOpenSpec supports BMAD 7.2.1. For a new BMAD 6 migration, use MadOpenSpec 0.5.1.');
       }
-      if (bmadVersion !== undefined && bmadVersion !== '7.2.1') invalid('--bmad-version принимает 7.2.1');
+      if (bmadVersion !== undefined && bmadVersion !== '7.2.1') invalid('--bmad-version must be 7.2.1');
       const profile = v['bmad-profile'];
-      if (profile !== undefined && profile !== 'planning' && profile !== 'full') invalid('--bmad-profile принимает planning или full');
+      if (profile !== undefined && profile !== 'planning' && profile !== 'full') invalid('--bmad-profile must be planning or full');
       const report = await setupProject(root, {bmadVersion: bmadVersion ?? '7.2.1', bmadProfile:profile, dryRun:v['dry-run'], openspecRoot:v['openspec-root'], userName:v['user-name'], communicationLanguage:v['communication-language'], documentOutputLanguage:v['document-output-language']}, {log:stderr});
       stdout(jsonSetup ? `${JSON.stringify(report,null,2)}\n` : formatSetup(report));
       return report.issues.length ? 1 : 0;
@@ -116,7 +116,7 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
       if (v.help) {stdout(help); return 0;}
       const project = await connectProject(root, {initiative:v.initiative, openspecRoot:v['openspec-root']}, {openspec});
       const report={schemaVersion:1,config:project.config,sources:project.sources,issues:[]};
-      stdout(jsonConnect?`${JSON.stringify(report,null,2)}\n`:`Подключён MadOpenSpec: .mad-openspec/config.json\n${Object.entries(project.sources).map(([role,s])=>`${role}: ${s.path} (${s.origin})\n`).join('')}`);return 0;
+      stdout(jsonConnect?`${JSON.stringify(report,null,2)}\n`:`MadOpenSpec connected: .mad-openspec/config.json\n${Object.entries(project.sources).map(([role,s])=>`${role}: ${s.path} (${s.origin})\n`).join('')}`);return 0;
     }
     let action: string;
     let v: Record<string, string | undefined> = {};
@@ -124,10 +124,10 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
       const flags = options(argv.slice(1), {json: {type: 'boolean'}, summary: {type: 'boolean'}, ...stringOptions(['epic', 'just-closed'])});
       const justClosed = flags['just-closed'];
       if (flags.epic !== undefined && (!/^[1-9]\d*$/.test(flags.epic) || flags.json || flags.summary)) {
-        invalid('Используйте status --epic N отдельно от --json и --summary');
+        invalid('Use status --epic N separately from --json and --summary');
       }
       if (justClosed !== undefined && (!/^[1-9]\d*\.[1-9]\d*$/.test(justClosed) || justClosed.split('.')[0] !== flags.epic)) {
-        invalid('--just-closed требует ID истории из выбранного --epic N');
+        invalid('--just-closed requires a story ID from the selected --epic N');
       }
       jsonStatus = flags.json === true;
       const report = await collectProjectStatus(root, {openspec});
@@ -143,19 +143,19 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
         ? {json: {type: 'boolean'}, ...stringOptions(['story'])}
         : stringOptions(['story']));
       required(values, ['story']);
-      if (!/^[1-9]\d*\.[1-9]\d*$/.test(values.story)) invalid('Story ID должен иметь вид N.M');
+      if (!/^[1-9]\d*\.[1-9]\d*$/.test(values.story)) invalid('Story ID must have the form N.M');
       v.story = values.story; checkedStory = values.story;
     } else if (create) {
       const values = options(argv.slice(2), {help:{type:'boolean'},...stringOptions(['story', 'input'])});
       if (values.help) {stdout(help); return 0;}
       required(values, ['story', 'input']);
       v = {story:values.story, input:values.input};
-      if (!/^[1-9]\d*\.[1-9]\d*$/.test(values.story)) invalid('Story ID должен иметь вид N.M');
+      if (!/^[1-9]\d*\.[1-9]\d*$/.test(values.story)) invalid('Story ID must have the form N.M');
       action = 'create';
     } else if (argv[0] === 'change' && argv[1] === 'close') {
-      if (argv.length !== 3 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(argv[2])) invalid('Требуется change close <change-id>');
+      if (argv.length !== 3 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(argv[2])) invalid('Expected change close <change-id>');
       action = 'close';
-    } else invalid('Неизвестная команда; используйте --help');
+    } else invalid('Unknown command. Use --help');
     await guardUpgrade(root);
     const project = {root, config: await loadConfig(root)};
     if (action === 'extract') {
@@ -176,17 +176,17 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
     if (action === 'create') {
       const file = await assertWritablePath(root, v.input!);
       let input;
-      try {input = JSON.parse(await readFile(file, 'utf8'));} catch (caught) {const error = asError(caught);throw new CliError('INVALID_INPUT', `Не удалось прочитать JSON: ${error.message}`, {path: file});}
+      try {input = JSON.parse(await readFile(file, 'utf8'));} catch (caught) {const error = asError(caught);throw new CliError('INVALID_INPUT', `Could not read JSON: ${error.message}`, {path: file});}
       const link = await createChange(project, {storyId: v.story!, input}, adapter);
       stdout(`Story ${v.story}: ${link.changeId} (${link.phase})${link.archivePath ? ` → ${link.archivePath}` : ''}\n`);
       if (link.phase === 'active') {
         const check = await checkDependencies(project, v.story!);
-        if (check.dependencyState !== 'ready') stdout('Реализация недоступна до успешной проверки зависимостей.\n' + formatDependencyCheck(check));
+        if (check.dependencyState !== 'ready') stdout('Implementation requires a successful dependency check.\n' + formatDependencyCheck(check));
       }
       return 0;
     }
     const link = await closeChange(project, argv[2], adapter);
-    stdout(`Закрыт ${link.changeId}: ${link.archivePath}\n`); return 0;
+    stdout(`Closed ${link.changeId}: ${link.archivePath}\n`); return 0;
   } catch (caught) {const error = asError(caught);
     if (jsonUpdate) stdout(JSON.stringify({schemaVersion: 1, dryRun: argv.includes('--dry-run'), cliVersion: version, files: [], issues: [problem(error)]}, null, 2) + '\n');
     else if (jsonSetup) stdout(`${JSON.stringify({schemaVersion:1,dryRun:argv.includes('--dry-run'),steps:[],toolchain:'blocked',issues:[problem(error)],nextSteps:[]},null,2)}\n`);

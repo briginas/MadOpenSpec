@@ -17,6 +17,8 @@ test('cli-help-without-project', async t => {
   const help = await invoke(['--help'], root);
   assert.equal(help.code, 0);
   assert.match(help.stdout, /change create/);
+  assert.match(help.stdout, /The CLI always uses English/);
+  assert.equal(help.stderr, '');
   const version = await invoke(['--version'], root);
   assert.equal(version.code, 0);
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -29,6 +31,7 @@ test('cli-invalid-arguments-exit-two', async t => {
     assert.equal(result.code, 2, JSON.stringify(argv));
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /INVALID_ARGUMENTS/);
+    if (argv[0] === 'unknown') assert.match(result.stderr, /Unknown command.*--help/);
   }
 });
 async function readyChangeFixture(t: Parameters<typeof fixture>[0]) {
@@ -53,7 +56,7 @@ test('compact status lists open stories and counts unstarted stories', async t =
   assert.equal(json.code, 0);
   const report = JSON.parse(json.stdout);
   assert.equal(text.code, json.code);
-  assert.match(text.stdout, /историй: 2.*не начаты: 1/);
+  assert.match(text.stdout, /Stories: 2.*Not started: 1/);
   assert.ok(!text.stdout.includes(report.stories[0].title));
   assert.ok(text.stdout.includes(report.stories[1].title));
   assert.ok(text.stdout.includes(report.stories[1].changeId));
@@ -63,25 +66,25 @@ test('story progress follows current OpenSpec order and checkboxes', async t => 
   const {root, changeDir} = await readyChangeFixture(t);
   const args = ['change', 'progress', '--story', '1.2'];
   const file = path.join(changeDir, 'tasks.md');
-  const checklist = '- [ ] 1.1 First\n- [x] 1.2 Second\n- [ ] 1.3 Third\n';
+  const checklist = '- [ ] 1.1 First\n- [x] 1.2 Проверить данные\n- [ ] 1.3 Third\n';
   await writeFile(file, checklist);
   const partial = await invoke(args, root);
   assert.deepEqual(partial, {
     code: 0, stderr: '',
-    stdout: 'Прогресс по истории 1.2 · готово 1 из 3\n\n→ 1.1 First\n✓ 1.2 Second\n○ 1.3 Third\n'
+    stdout: 'Story 1.2 progress · 1 of 3 complete\n\n→ 1.1 First\n✓ 1.2 Проверить данные\n○ 1.3 Third\n'
   });
   assert.deepEqual(await invoke(args, root), partial);
   await writeFile(file, checklist.replaceAll('[ ]', '[x]'));
   assert.deepEqual(await invoke(args, root), {
     code: 0, stderr: '',
-    stdout: 'Прогресс по истории 1.2 · готово 3 из 3\n\n✓ 1.1 First\n✓ 1.2 Second\n✓ 1.3 Third\n'
+    stdout: 'Story 1.2 progress · 3 of 3 complete\n\n✓ 1.1 First\n✓ 1.2 Проверить данные\n✓ 1.3 Third\n'
   });
 });
 test('epic checklist validates selection, closure and availability', async t => {
   const {root,index,adapter} = await readyChangeFixture(t);
   const status = (...flags: string[]) => invoke(['status', ...flags], root, adapter);
   assert.equal((await status('--epic','1','--just-closed','1.2')).code,1);
-  assert.match((await status('--epic','1')).stdout,/закрыто 0 из 2/);
+  assert.match((await status('--epic','1')).stdout,/0 of 2 closed/);
   for (const flags of [['--epic', '0'], ['--epic', '1', '--json'], ['--epic', '1', '--summary'], ['--just-closed', '1.2'], ['--epic', '1', '--just-closed', '2.1']]) {
     assert.equal((await status(...flags)).code, 2);
   }
@@ -123,11 +126,11 @@ test('compact and summary views color only terminal labels', async t => {
     const plain = await invoke(args, root, adapter);
     const tty = await invoke(args, root, adapter, true);
     assert.equal(plain.code, 0);
-    assert.match(plain.stdout, /подготовлены: 1 · не начаты: 1/);
-    assert.match(plain.stdout, /подготовлена · story-1-2 · задачи 0\/7 · прямых зависимостей нет/);
+    assert.match(plain.stdout, /Prepared: 1 · Not started: 1/);
+    assert.match(plain.stdout, /prepared · story-1-2 · tasks 0\/7 · no direct dependencies/);
     assert.equal(plain.stdout.includes('Title 1.1'), flags.includes('--summary'));
     assert.equal(stripVTControlCharacters(tty.stdout), plain.stdout);
-    assert.match(tty.stdout, /\x1b\[34mподготовлена\x1b\[39m/);
+    assert.match(tty.stdout, /\x1b\[34mprepared\x1b\[39m/);
     const json = await invoke([...args, '--json'], root, adapter, true);
     assert.equal(JSON.parse(json.stdout).stories.length, 2);
     assert.equal(json.stdout, (await invoke([...args, '--json'], root, adapter)).stdout);
@@ -167,9 +170,9 @@ test('setup CLI supports dry-run JSON without integration and rejects invalid ar
   }
   const preview = await invoke(['setup','--dry-run'],root);
   assert.equal(preview.code,0,preview.stdout);
-  assert.match(preview.stdout,/Язык общения: English, язык документов: English/);
+  assert.match(preview.stdout,/Conversation language: English, document language: English/);
   const mixed = await invoke(['setup','--dry-run','--communication-language','Russian'],root);
-  assert.match(mixed.stdout,/Язык общения: Russian, язык документов: English/);
+  assert.match(mixed.stdout,/Conversation language: Russian, document language: English/);
   const docs = await invoke(['setup','--dry-run','--json','--document-output-language','German'],root);
   const bmad = JSON.parse(docs.stdout).steps[0];
   assert.equal(bmad.communicationLanguage,'English');
@@ -228,7 +231,7 @@ test('dependency CLI contracts, local results, source refresh, readonly and JSON
   const report = JSON.parse(check.stdout); assert.equal(report.dependencyState, 'blocked');
   assert.deepEqual(report.blockedBy[0].chain, ['1.2', '1.1']); assert.equal(report.blockedBy[0].bmadStatus, 'planned');
   const text = await invoke(['change', 'check', '--story', '1.2'], root);
-  assert.match(text.stdout, /Story 1.2 заблокирована: сначала выполните story 1.1/); assert.match(text.stdout, /Title 1.1/);
+  assert.match(text.stdout, /Story 1.2 is blocked. First complete story 1.1/); assert.match(text.stdout, /Title 1.1/);
   const status = await invoke(['status', '--json'], root, adapter);
   assert.equal(status.code, 0); assert.deepEqual(JSON.parse(status.stdout).stories[1].blockedBy, report.blockedBy);
   assert.deepEqual(JSON.parse(status.stdout).stories[1].issues, []);

@@ -35,8 +35,8 @@ test('zero-exit-invalid-json', async t => {
 test('nonzero-native-exit-is-not-success', async t => {
   const {root} = await makeProjectFixture(t);
   assert.equal(typeof mod.makeOpenSpec, 'function');
-  const adapter = mod.makeOpenSpec({cwd: root, runProcess: async () => ({code: 1, stdout: '{"archive":null}', stderr: 'merge conflict'})});
-  await assert.rejects(adapter.archive('story-1-2'), e => e instanceof CliError && e.code === 'OPENSPEC_FAILED' && /merge conflict/.test(e.message));
+  const adapter = mod.makeOpenSpec({cwd: root, runProcess: async () => ({code: 1, stdout: '{"archive":null}', stderr: 'конфликт слияния'})});
+  await assert.rejects(adapter.archive('story-1-2'), e => e instanceof CliError && e.code === 'OPENSPEC_FAILED' && e.message === 'OpenSpec failed (1): конфликт слияния');
 });
 
 test('native-noop-archive-needs-zero-totals', async t => {

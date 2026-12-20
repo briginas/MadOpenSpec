@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] · 2026-12-20
+
+- **Breaking change for scripts that match message text.** The CLI now reports progress, diagnostics and recovery steps in English, including explanations in JSON. Use structured status fields and error codes for automation. Command syntax, JSON structure and exit codes are unchanged.
+- The packaged skills use English instructions and ask questions in your language. Ticket titles, task descriptions and existing language preferences keep their original wording or values.
+- Native and migrated BMAD 7 projects on 0.5.0, 0.5.1 or 0.6.0 can update directly. The installer still uses BMAD 7.2.1. For a new BMAD 6 migration, follow the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it.
+
 ## [0.6.0] · 2026-12-20
 
 - **Breaking change.** MadOpenSpec now supports only BMAD 7.2.1 repository tickets. Setup installs the planning profile by default. Use `--bmad-profile full` for both complete modules. Conversation and document languages still default independently to English.
@@ -38,6 +44,7 @@
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.7.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.7.0
 [0.6.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.6.0
 [0.5.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.1
 [0.5.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.0

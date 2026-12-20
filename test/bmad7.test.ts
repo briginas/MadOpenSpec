@@ -17,6 +17,9 @@ test('method pin, local store and read-only interface', async t => {
   assert.equal((await installation(root)).output, path.join(root, 'out'));
   const before = await snapshot(root);
   await assert.rejects(queryTickets(root, initiative, undefined, async () => {throw Error('python3');}), {code:'MISSING_PREREQUISITE'});
+  await assert.rejects(queryTickets(root, initiative, undefined, async () => ({
+    code: 1, stdout: '', stderr: "ModuleNotFoundError: No module named 'yaml'"
+  })), {code: 'MISSING_PREREQUISITE', message: /Check that Python 3\.11\+ and PyYAML are installed/});
   for (const stdout of ['bad', '{}', '[]', '{"tickets":[]}']) {
     await assert.rejects(queryTickets(root, initiative, undefined, async () => ({stdout, stderr:'', code:0})), {code:'INVALID_TICKET_RESPONSE'});
   }

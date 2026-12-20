@@ -24,10 +24,10 @@ function validateGraph(stories: DependencyStory[], tree: TicketTree) {
   for (const row of stories) {
     const seen = new Set<string>();
     for (const dependency of edges.get(row.storyId)!) {
-      if (seen.has(dependency)) invalidate(row.storyId, 'DEPENDENCY_DUPLICATE', `Повторная зависимость ${dependency}`, {dependency});
+      if (seen.has(dependency)) invalidate(row.storyId, 'DEPENDENCY_DUPLICATE', `Duplicate dependency ${dependency}`, {dependency});
       seen.add(dependency);
-      if (!byId.has(dependency)) invalidate(row.storyId, 'DEPENDENCY_STORY_MISSING', `Story ${row.storyId} зависит от отсутствующей story ${dependency}`, {dependency});
-      if (dependency === row.storyId) invalidate(row.storyId, 'DEPENDENCY_SELF_REFERENCE', `Story ${row.storyId} зависит от себя`, {chain: [row.storyId, row.storyId]});
+      if (!byId.has(dependency)) invalidate(row.storyId, 'DEPENDENCY_STORY_MISSING', `Story ${row.storyId} depends on missing story ${dependency}`, {dependency});
+      if (dependency === row.storyId) invalidate(row.storyId, 'DEPENDENCY_SELF_REFERENCE', `Story ${row.storyId} depends on itself`, {chain: [row.storyId, row.storyId]});
     }
   }
   // Strongly connected components identify every story participating in a cycle.
@@ -59,7 +59,7 @@ function validateGraph(stories: DependencyStory[], tree: TicketTree) {
       return null;
     };
     const chain = cycle(start, [start])!;
-    for (const memberId of component) invalidate(memberId, 'DEPENDENCY_CYCLE', `Цикл зависимостей: ${chain.join(' -> ')}`, {chain, members: component});
+    for (const memberId of component) invalidate(memberId, 'DEPENDENCY_CYCLE', `Dependency cycle: ${chain.join(' -> ')}`, {chain, members: component});
   };
   for (const row of stories) if (!indices.has(row.storyId)) visit(row.storyId);
   for (const row of stories) if (row.extractionState !== 'known') row.dependsOn = null;
@@ -69,7 +69,7 @@ type Reader = ReturnType<typeof snapshotReader>;
 
 async function ticketSources(project: Project) {
   const {initiative} = project.config.bmad;
-  if (!initiative) throw new CliError('INVALID_CONFIG', 'Не указана инициатива BMAD 7');
+  if (!initiative) throw new CliError('INVALID_CONFIG', 'No BMAD 7 initiative specified');
   const index = path.join(initiative, 'tickets', 'tickets.toml');
   let reader: Reader = snapshotReader(project);
   const report: DependencyExtraction = {schemaVersion:1, source:{path:index, sha256:null}, stories:[], issues:[]};
@@ -123,7 +123,7 @@ export async function readDependencyContext(project: Project, {disconnected = fa
   let registry: Registry | null = null;
   try {
     const raw = await reader.read('.mad-openspec/registry.json', true);
-    if (disconnected && raw) throw new CliError('PROJECT_NOT_INITIALIZED','Реестр без подключения');
+    if (disconnected && raw) throw new CliError('PROJECT_NOT_INITIALIZED','Registry found without a connection');
     registry = parseRegistry(raw?.toString('utf8') ?? null);
   } catch (caught) {issues.push(problem(caught));}
   const {source} = extraction;
@@ -134,11 +134,11 @@ export async function readDependencyContext(project: Project, {disconnected = fa
   const linkIssues = new Map<string, Issue>();
   if (registry) {
     for (const id of Object.keys(project.config.migration?.links ?? {})) {
-      if (!registry.stories[id]) linkIssues.set(id,{code:'CHANGE_CONFLICT',message:'Отсутствует перенесённая связь '+id,storyId:id});
+      if (!registry.stories[id]) linkIssues.set(id,{code:'CHANGE_CONFLICT',message:'Missing migrated link for '+id,storyId:id});
     }
     for (const [id, link] of Object.entries(registry.stories)) {
       try {
-        if (!tree) throw new CliError('CHANGE_CONFLICT', 'Не подтверждена инициатива');
+        if (!tree) throw new CliError('CHANGE_CONFLICT', 'Could not verify the initiative');
         await checkTicketLink(project, tree, id, link);
       } catch (error) {
         linkIssues.set(id, {...problem(error), storyId:id});
@@ -153,23 +153,23 @@ export async function readDependencyContext(project: Project, {disconnected = fa
     if (!completion.has(id)) completion.set(id, (async () => {
       let status: string | null = null;
       try {
-        if (!registry || !statuses) throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Не удалось установить завершение story ${id}`);
+        if (!registry || !statuses) throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Could not determine whether story ${id} is complete`);
         const epic = tree?.epics.find(e=>e.slug === id);
         if (epic) return {done:epic.status === 'done', status:epic.status, issues:[]};
         const record = statuses.story(id);
         status = record.status;
         const kind = ticketKind(status);
-        if (kind === 'unknown') throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Неизвестный BMAD-статус story ${id}: ${status}`);
+        if (kind === 'unknown') throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Unknown BMAD status for story ${id}: ${status}`);
         const link = registry.stories[id];
         if (!link) return {done: kind === 'done', status, issues: []};
-        if (record.key !== link.statusKey || link.source !== tree?.stories.get(id)?.ticket?.index) throw new CliError('CHANGE_CONFLICT', `Источник или ключ статуса story ${id} изменён`);
+        if (record.key !== link.statusKey || link.source !== tree?.stories.get(id)?.ticket?.index) throw new CliError('CHANGE_CONFLICT', `Source or status key changed for story ${id}`);
         if (link.phase !== 'closed') return {done: false, status, issues: []};
         if (link.storyFile) await reader.read(link.storyFile);
         await verifyReceipt(project, id, link, {checkMain: false});
         verifiedArchives.add(id);
-        if (kind !== 'done') throw new CliError('INCONSISTENT_COMPLETION', `Закрытая story ${id} не согласована с BMAD`);
+        if (kind !== 'done') throw new CliError('INCONSISTENT_COMPLETION', `Closed story ${id} conflicts with BMAD`);
         return {done: true, status, issues: []};
-      } catch (caught) {return {done: false, status, issues: [{code: 'DEPENDENCY_STATE_UNKNOWN', message: `Не подтверждено завершение story ${id}`, storyId: id, cause: problem(caught)}]};}
+      } catch (caught) {return {done: false, status, issues: [{code: 'DEPENDENCY_STATE_UNKNOWN', message: `Could not verify completion of story ${id}`, storyId: id, cause: problem(caught)}]};}
     })());
     return completion.get(id)!;
   };
@@ -178,7 +178,7 @@ export async function readDependencyContext(project: Project, {disconnected = fa
     const result: DependencyCheck = {schemaVersion: 1, storyId, epicGates: own?.epicGates ?? [], dependencyState: 'ready', dependsOn: own?.dependsOn ?? null, blockedBy: [], issues: [...extraction.issues, ...issues]};
     if (!own) {
       result.dependencyState = extraction.issues.length ? (extraction.issues.some(i => i.code === 'INVALID_BACKLOG') ? 'invalid' : 'unknown') : 'invalid';
-      if (!extraction.issues.length) result.issues.push({code: 'DEPENDENCY_STORY_MISSING', message: `Story ${storyId} отсутствует в доступном backlog`, storyId});
+      if (!extraction.issues.length) result.issues.push({code: 'DEPENDENCY_STORY_MISSING', message: `Story ${storyId} is missing from the available backlog`, storyId});
       return result;
     }
     // A direct check must verify the selected archive even when it has no prerequisites.
@@ -230,7 +230,7 @@ export async function readDependencyContext(project: Project, {disconnected = fa
         if (verifiedArchives.has(id)) await verifyReceipt(project, id, link, {checkMain: false});
         else await checkTicketLink(project, tree, id, link);
       } catch (error) {
-        changed.push({code: 'SOURCE_CHANGED', message: 'Изменилась связь или архив story ' + id, storyId: id, cause: problem(error)});
+        changed.push({code: 'SOURCE_CHANGED', message: 'Link or archive changed for story ' + id, storyId: id, cause: problem(error)});
       }
     }
     return [...changed, ...await reader.verify(), ...await guard.verify()];
@@ -252,17 +252,17 @@ export async function checkDependencies(project: Project, storyId: string): Prom
 }
 
 export function formatExtraction(report: DependencyExtraction) {
-  const lines = report.stories.map(row => `${row.storyId} ${row.title ?? ''} | ${row.extractionState} | зависимости: ${row.dependsOn === null ? '?' : edgesOf(row).join(', ') || 'нет'}`);
+  const lines = report.stories.map(row => `${row.storyId} ${row.title ?? ''} | ${row.extractionState} | dependencies: ${row.dependsOn === null ? '?' : edgesOf(row).join(', ') || 'none'}`);
   for (const row of report.stories) for (const issue of row.issues) lines.push(`  ${row.storyId} ${issue.code}: ${issue.message} (${issue.path ?? report.source.path}${issue.line ? ':'+issue.line : ''})`);
   for (const issue of report.issues) lines.push(`${issue.code}: ${issue.message}`);
   return `${lines.join('\n')}\n`;
 }
 
 export function formatDependencyCheck(report: DependencyCheck) {
-  const lines = [`Story ${report.storyId}: зависимости ${report.dependencyState}`];
+  const lines = [`Story ${report.storyId}: dependencies ${report.dependencyState}`];
   for (const blocker of report.blockedBy) {
-    const kind = blocker.type === 'epic' ? 'эпик' : 'story';
-    lines.push(`${report.dependencyState === 'blocked' ? `Story ${report.storyId} заблокирована: сначала выполните ${kind} ${blocker.storyId}` : `Незавершённая prerequisite ${kind} ${blocker.storyId}`} — «${blocker.title ?? 'название неизвестно'}» (BMAD: ${blocker.bmadStatus ?? '?'}, фаза: ${blocker.phase ?? '—'}; ${blocker.chain.join(' -> ')})`);
+    const kind = blocker.type === 'epic' ? 'epic' : 'story';
+    lines.push(`${report.dependencyState === 'blocked' ? `Story ${report.storyId} is blocked. First complete ${kind} ${blocker.storyId}` : `Unfinished prerequisite: ${kind} ${blocker.storyId}`} — «${blocker.title ?? 'unknown title'}» (BMAD: ${blocker.bmadStatus ?? '?'}, phase: ${blocker.phase ?? '—'}; ${blocker.chain.join(' -> ')})`);
   }
   for (const issue of report.issues) lines.push(`${issue.code}: ${issue.message}${issue.path ? ` (${issue.path}:${issue.line ?? '?'})` : ''}${issue.chain ? ` (${(issue.chain as string[]).join(' -> ')})` : ''}`);
   return `${lines.join('\n')}\n`;

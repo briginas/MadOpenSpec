@@ -20,7 +20,7 @@ async function readOptional(root: string, relative: string) {
     for (const part of relative.split('/')) {
       current = path.join(current, part);
       if ((await lstat(current)).isSymbolicLink()) {
-        throw new CliError('UNSAFE_PATH', `Символическая ссылка в пути: ${current}`, {path: current});
+        throw new CliError('UNSAFE_PATH', `Symbolic link in path: ${current}`, {path: current});
       }
     }
     return await readFile(file, 'utf8');
@@ -34,12 +34,12 @@ function factsIn(text: string) {
   const section = parseToml(text, {integersAsBigInt: 'asNeeded'}).agent;
   if (section === undefined) return [];
   if (!section || typeof section !== 'object' || Array.isArray(section) || section instanceof Date) {
-    throw new Error(`agent должна быть таблицей TOML`);
+    throw new Error(`agent must be a TOML table`);
   }
   const facts = section.persistent_facts;
   if (facts === undefined) return [];
   if (!Array.isArray(facts) || !facts.every(entry => typeof entry === 'string')) {
-    throw new Error(`agent.persistent_facts должен быть массивом строк`);
+    throw new Error(`agent.persistent_facts must be an array of strings`);
   }
   return facts;
 }
@@ -86,7 +86,7 @@ export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLI
   const rule = template + `\nAddress ${user} in ${chat}. Write BMAD documents and tickets in ${docs}.\n`;
   const existing = await readOptional(root, ruleFile);
   if (existing === undefined) writes.set(ruleFile, rule);
-  else if (existing !== rule) throw new CliError(conflictCode, `Локальные изменения в ${ruleFile}`, {path: ruleFile});
+  else if (existing !== rule) throw new CliError(conflictCode, `Local changes in ${ruleFile}`, {path: ruleFile});
 
   for (const skill of planningSkills) {
     const base = `_bmad/custom/${skill}`;
@@ -99,17 +99,17 @@ export async function planPlanningRule(root: string, conflictCode: 'SETUP_CONFLI
       try {
         count += factsIn(text).filter(entry => entry === reference).length;
       } catch (error) {
-        throw new CliError(conflictCode, `Неверная настройка BMAD в ${file}: ${asError(error).message}`, {path: file});
+        throw new CliError(conflictCode, `Invalid BMAD configuration in ${file}: ${asError(error).message}`, {path: file});
       }
     }
     // The pinned resolver also applies matching team and personal cross-skill rules.
     if (resolved) count = resolved[skill].filter(entry => entry === reference).length;
-    if (count > 1) throw new CliError(conflictCode, `Правило подключено несколько раз для ${skill}`, {path: teamFile});
+    if (count > 1) throw new CliError(conflictCode, `The rule is attached more than once for ${skill}`, {path: teamFile});
     if (count === 0) {
       try {
         writes.set(teamFile, insertReference(team));
       } catch (error) {
-        throw new CliError(conflictCode, `Не удалось добавить правило в ${teamFile}: ${asError(error).message}`, {path: teamFile});
+        throw new CliError(conflictCode, `Could not add the rule to ${teamFile}: ${asError(error).message}`, {path: teamFile});
       }
     }
   }

@@ -26,14 +26,14 @@ async function views(f: Awaited<ReturnType<typeof fixture>>, code: number, epicA
   assert.deepEqual(report.inputs.sprintStatus, {state: 'unknown', path: null});
   const text = await read(), summary = await read('--summary');
   const epic = epicAvailable ? await read('--epic', '1') : '';
-  assert.doesNotMatch([text, summary, epic, ...report.summary.nextSteps].join('\n'), /sprint|спринт|пол[ея] Dependencies/i);
+  assert.doesNotMatch([text, summary, epic, ...report.summary.nextSteps].join('\n'), /sprint|Dependencies field/i);
   return {report, text, summary, epic};
 }
 
 test('ticket views preserve raw states, sources and counts before and after connection', async t => {
   const f = await fixture(t);
   await tree(f.root, [
-    ticket('1.10', 'done'), ticket('1.2', '', [], [], true), ticket('1.1'),
+    {...ticket('1.10', 'done'), title: 'Показать отчёт'}, ticket('1.2', '', [], [], true), ticket('1.1'),
     ticket('1.3', 'blocked', [1]), ticket('1.4', 'built'), ticket('1.5', 'in-review')
   ]);
   for (const connected of [false, true]) {
@@ -45,6 +45,7 @@ test('ticket views preserve raw states, sources and counts before and after conn
     assert.equal(report.summary.stage, connected ? 'implementation' : 'not-connected');
     assert.deepEqual(report.summary.activeStoryIds, ['1.3', '1.4', '1.5']);
     assert.deepEqual(report.summary.counts, {total: 6, 'not-started': 2, prepared: 0, 'in-progress': 3, 'tasks-complete': 0, done: 1, attention: 0, unknown: 0});
+    assert.equal(report.stories.find(row => row.storyId === '1.10')?.title, 'Показать отчёт');
     assert.deepEqual(report.epics[0].counts, report.summary.counts);
     assert.deepEqual(report.epics[0].storyIds, ['1.1', '1.2', '1.3', '1.4', '1.5', '1.10']);
     assert.deepEqual(report.stories.map(s => s.bmadStatus), ['planned', 'backlog', 'blocked', 'built', 'in-review', 'done']);
@@ -64,14 +65,14 @@ test('ticket views preserve raw states, sources and counts before and after conn
         assert.ok(line);
         assert.ok(line.includes('BMAD: ' + row.bmadStatus));
         assert.ok(line.includes(row.ticket.leaf ?? row.ticket.index));
-        assert.ok(line.includes(row.ticket.plan ?? 'без плана'));
+        assert.ok(line.includes(row.ticket.plan ?? 'no plan'));
       }
     }
-    assert.match(epic, /закрыто 1 из 6/);
-    assert.match(summary, /закрыто 1\/6/);
+    assert.match(epic, /1 of 6 closed/);
+    assert.match(summary, /closed 1\/6/);
     for (const output of [text, summary]) {
-      assert.match(output, /историй: 6 .*в работе: 3 .*не начаты: 2 .*закрыты: 1/);
-      assert.match(output, connected ? /ожидает 1.1/ : /mad-openspec connect/);
+      assert.match(output, /Stories: 6 .*In progress: 3 .*Not started: 2 .*Closed: 1/);
+      assert.match(output, connected ? /waiting for 1.1/ : /mad-openspec connect/);
       for (const state of ['blocked', 'built', 'in-review']) assert.ok(output.includes('BMAD: ' + state));
     }
   }
@@ -112,14 +113,14 @@ test('uninstalled Method, absent initiatives and confirmed empty backlogs have d
   const absent = await views(f, 0, false);
   assert.equal(absent.report.inputs.initiative?.state, 'missing');
   assert.equal(absent.report.summary.stage, 'planning');
-  assert.match(absent.text, /Создайте локальную инициативу/);
+  assert.match(absent.text, /Create a local BMAD 7 initiative/);
   await tree(f.root, []);
   await put(f.root, index, 'epic = []\n');
   const empty = await views(f, 0, false);
   assert.equal(empty.report.inputs.backlog.state, 'present');
   assert.equal(empty.report.summary.counts.total, 0);
   assert.equal(empty.report.summary.stage, 'planning');
-  assert.match(empty.text, /Подготовьте истории/);
+  assert.match(empty.text, /Prepare stories/);
   await rm(path.join(f.root, methodManifest));
   const unknown = await views(f, 0, false);
   assert.equal(unknown.report.inputs.initiative?.state, 'unknown');

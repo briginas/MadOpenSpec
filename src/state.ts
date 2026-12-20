@@ -55,29 +55,29 @@ export async function readRegistry(root: string): Promise<Registry> {
   try {value = JSON.parse(await readFile(file, 'utf8'));}
   catch (caught) {const error = asError(caught);
     if (error.code === 'ENOENT') return {schemaVersion: 1, stories: {}};
-    throw new CliError('INVALID_REGISTRY', 'Не удалось прочитать реестр; исходный файл сохранён', {path: file});
+    throw new CliError('INVALID_REGISTRY', 'Could not read the registry. The original file is intact', {path: file});
   }
-  if (!validRegistry(value)) throw new CliError('INVALID_REGISTRY', 'Повреждена структура реестра', {path: file});
+  if (!validRegistry(value)) throw new CliError('INVALID_REGISTRY', 'Corrupt registry structure', {path: file});
   return value;
 }
 
 export function parseRegistry(raw: string | null): Registry {
   if (raw === null) return {schemaVersion: 1, stories: {}};
   let value: unknown;
-  try {value = JSON.parse(raw);} catch {throw new CliError('INVALID_REGISTRY', 'Не удалось прочитать реестр; исходный файл сохранён');}
-  if (!validRegistry(value)) throw new CliError('INVALID_REGISTRY', 'Повреждена структура реестра');
+  try {value = JSON.parse(raw);} catch {throw new CliError('INVALID_REGISTRY', 'Could not read the registry. The original file is intact');}
+  if (!validRegistry(value)) throw new CliError('INVALID_REGISTRY', 'Corrupt registry structure');
   return value;
 }
 
 export async function writeRegistry(root: string, registry: unknown) {
   const content = `${JSON.stringify(registry, null, 2)}\n`;
-  if (!validRegistry(registry)) throw new CliError('INVALID_REGISTRY', 'Неверная структура реестра');
+  if (!validRegistry(registry)) throw new CliError('INVALID_REGISTRY', 'Invalid registry structure');
   await atomicWrite(root, '.mad-openspec/registry.json', content);
 }
 
 export const journalFile = '.mad-openspec/migration/pending.json';
 export const migrationPending = () => new CliError('MIGRATION_PENDING',
-  'Миграция BMAD не завершена. Сохраните журнал и резервные копии. Проверьте повреждения и восстановите проект той версией CLI, которая начала миграцию.', {path:journalFile});
+  'BMAD migration is incomplete. Keep the journal and backups. Check for damage and recover with the CLI version that started the migration.', {path:journalFile});
 
 export async function guardMigration(root: string) {
   try {await lstat(await assertWritablePath(root,journalFile));}
@@ -91,7 +91,7 @@ export async function withProjectLock<T>(root: string, action: () => Promise<T>)
   let handle;
   try {handle = await open(file, 'wx');}
   catch (caught) {const error = asError(caught);
-    if (error.code === 'EEXIST') throw new CliError('PROJECT_LOCKED', 'Проект занят. Проверьте PID в write.lock; удаляйте lock вручную только после подтверждения, что процесс завершён.', {path: file});
+    if (error.code === 'EEXIST') throw new CliError('PROJECT_LOCKED', 'Project busy. Check the PID in write.lock. Remove the lock manually only after confirming the process has exited.', {path: file});
     throw error;
   }
   try {

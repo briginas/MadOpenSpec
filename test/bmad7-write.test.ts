@@ -137,6 +137,15 @@ test('packaged guidance keeps ticket scope, approval, targeted checks and task t
   const apply = await skill('apply');
   for (const term of ['renewed approval','change check --story N.M --json','exact change ID','fresh targeted check','ticket.initiative']) assert.ok(apply.includes(term),term);
   const guide = await skill('guide');
+  const close = await skill('close');
+  for (const text of [guide, prepare, apply, close]) {
+    assert.match(text, /user's language/);
+    assert.match(text, /prose choice/);
+    assert.match(text, /request_user_input_async/);
+  }
+  assert.ok(prepare.includes('$mad-openspec-apply story N.M'));
+  assert.ok(apply.includes('$mad-openspec-close <changeId>'));
+  assert.ok(close.includes('$mad-openspec-guide'));
   assert.match(guide, /inputs.initiative/);
   assert.match(guide, /connect --initiative/);
   for (const text of [guide, prepare, apply]) {
@@ -145,8 +154,8 @@ test('packaged guidance keeps ticket scope, approval, targeted checks and task t
     assert.doesNotMatch(text, /bmad-sprint-planning|bmad-correct-course|epics\.md|BMAD 6/);
   }
   assert.match(apply, /missing, outdated or unclear/);
-  assert.match(await skill('close'), /receipt, archive and required main specs/);
-  assert.match(await skill('close'),/selected plan after verifying the archive/);
+  assert.match(close, /receipt, archive and required main specs/);
+  assert.match(close,/selected plan after verifying the archive/);
 });
 
 async function ready(t: TestContext, status = 'built', hasLeaf = true) {
@@ -280,7 +289,7 @@ test('blocked preparation reports the restriction on both calls and preserves re
   const prepare = async () => {
     const result = await invoke(f, ...create);
     assert.equal(result.code, 0, result.err);
-    assert.match(result.out, /Реализация недоступна/);
+    assert.match(result.out, /Implementation requires a successful dependency check/);
     assert.match(result.out, /blocked[\s\S]*1\.1.*built/);
   };
   await prepare();

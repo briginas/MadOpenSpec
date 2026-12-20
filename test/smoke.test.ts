@@ -58,8 +58,8 @@ test('connect-create-refine-close-status', async t => {
   assert.equal(pending.summary.counts.done, 0);
   assert.deepEqual(pending.summary.activeStoryIds, ['1.2']);
   const summary = await success(f.root, cli, ['status', '--summary']);
-  assert.match(summary.stdout, /Эпик 1 — Team/);
-  assert.match(summary.stdout, /задачи выполнены, ожидает закрытия/);
+  assert.match(summary.stdout, /Epic 1 — Team/);
+  assert.match(summary.stdout, /all tasks complete, awaiting closure/);
   assert.deepEqual(await snapshot(f.root), beforeStatus);
   await success(f.root, cli, ['change', 'close', 'story-1-2']);
   const registry = JSON.parse(await readFile(path.join(f.root, '.mad-openspec/registry.json'), 'utf8'));
@@ -79,7 +79,7 @@ test('connect-create-refine-close-status', async t => {
   assert.match(await readFile(path.join(f.root,report.stories[1].ticket.plan),'utf8'),/status: done/);
   assert.equal(report.stories[1].archivePath, link.archivePath);
   const epic = await success(f.root, cli, ['status', '--epic', '1', '--just-closed', '1.2']);
-  assert.match(epic.stdout, /закрыто 1 из 2\n\n○ 1\.1 Create a team .*без плана — не начата\n✓ 1\.2 Invite a member .*BMAD: done .* — закрыта сейчас\n$/);
+  assert.match(epic.stdout, /1 of 2 closed\n\n○ 1\.1 Create a team .*no plan — not started\n✓ 1\.2 Invite a member .*BMAD: done .* — just closed\n$/);
   assert.equal(report.stories[1].phase, 'closed');
   assert.equal(report.stories[1].workflowState, 'done');
   assert.equal(report.summary.counts.done, 1);
@@ -255,7 +255,7 @@ test('real bins enforce current standalone dependencies and unblock after prereq
   assert.deepEqual(JSON.parse(blocked.stdout).blockedBy[0].chain, ['1.2', '1.1']);
   assert.deepEqual(await snapshot(f.root), before);
   const input = JSON.parse(await readFile(path.join(f.root, 'input.json'), 'utf8'));
-  input.story.id = '1.1'; input.title = 'Показать здоровье во время боя'; input.capabilities[0].path = 'combat-health';
+  input.story.id = '1.1'; input.title = 'Показать здоровье во timed out боя'; input.capabilities[0].path = 'combat-health';
   await writeFile(path.join(f.root, 'prerequisite.json'), JSON.stringify(input));
   await success(f.root, cli, ['change', 'create', '--story', '1.1', '--input', 'prerequisite.json']);
   const prerequisite = {changeDir: path.join(f.root, 'openspec/changes/story-1-1')};

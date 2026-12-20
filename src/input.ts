@@ -12,11 +12,11 @@ const validateSchema = new Ajv({allErrors: true, strict: true, strictRequired: f
 function fail(message: string): never {throw new CliError('INVALID_INPUT', message);}
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function checkText(text: string, label: string, multiline = false) {
-  if (!text.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f\u2028\u2029]/.test(text) || (!multiline && /[\r\n]/.test(text)) || /^\s{0,3}(?:#{1,6}(?:\s|$)|`{3,}|~{3,}|[-*+] \[[ xX]\])/m.test(text)) fail(`Недопустимая Markdown-структура в ${label}`);
+  if (!text.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f\u2028\u2029]/.test(text) || (!multiline && /[\r\n]/.test(text)) || /^\s{0,3}(?:#{1,6}(?:\s|$)|`{3,}|~{3,}|[-*+] \[[ xX]\])/m.test(text)) fail(`Invalid Markdown structure in ${label}`);
 }
 const checkName = (text: string, label: string) => {
   checkText(text, label);
-  if (text !== text.trim() || /`|\s#+$/.test(text)) fail(`Неканоническое имя ${label}`);
+  if (text !== text.trim() || /`|\s#+$/.test(text)) fail(`Noncanonical name for ${label}`);
 };
 
 export function parseRequirements(text: string) {
@@ -27,13 +27,13 @@ export function parseRequirements(text: string) {
     const req = /^###\s+Requirement:\s*(.+?)\s*$/.exec(line);
     if (req) {
       const name = req[1].replace(/[ \t]+#+$/, '').trim();
-      if (requirements.has(name)) fail(`Повтор requirement: ${name}`);
+      if (requirements.has(name)) fail(`Duplicate requirement: ${name}`);
       current = {name, scenarios: []}; requirements.set(name, current);
     } else if (/^#{1,3}\s/.test(line)) current = null;
     const scenario = /^####\s+Scenario:\s*(.+?)\s*$/.exec(line);
     if (scenario && current) {
       const name = scenario[1].replace(/[ \t]+#+$/, '').trim();
-      if (current.scenarios.includes(name)) fail(`Повтор scenario: ${name}`);
+      if (current.scenarios.includes(name)) fail(`Duplicate scenario: ${name}`);
       current.scenarios.push(name);
     }
   }
@@ -41,10 +41,10 @@ export function parseRequirements(text: string) {
 }
 
 export async function validateInput(project: Project, storyId: string, value: unknown, ticket: TicketEvidence): Promise<PreparedInput> {
-  if (!validateSchema(value)) fail(`JSON не соответствует schema: ${JSON.stringify(validateSchema.errors)}`);
-  if (value.story.id !== storyId) fail('ID выбранной story не совпадает со входом');
+  if (!validateSchema(value)) fail(`JSON does not match the schema: ${JSON.stringify(validateSchema.errors)}`);
+  if (value.story.id !== storyId) fail('Selected story ID does not match the input');
   const source = await assertWritablePath(project.root, value.story.source);
-  if (source !== path.resolve(project.root, ticket.index)) fail('Источник story не совпадает с индексом тикета');
+  if (source !== path.resolve(project.root, ticket.index)) fail('Story source does not match the ticket index');
   checkText(value.title, 'title'); checkText(value.why, 'why', true);
   for (const task of value.tasks ?? []) checkText(task, 'tasks');
   const changeDir = path.resolve(project.root, project.config.openspec.root, 'openspec/changes', `story-${storyId.replace('.', '-')}`);
@@ -56,46 +56,46 @@ export async function validateInput(project: Project, storyId: string, value: un
     const file = await assertWritablePath(project.root, ref.path);
     let content;
     try {if (!(await stat(file)).isFile()) throw new Error('not a file'); content = withoutFences(await readFile(file, 'utf8'));}
-    catch {throw new CliError('INVALID_REFERENCE', `Ссылка не читается: ${ref.path}`, {path: ref.path});}
+    catch {throw new CliError('INVALID_REFERENCE', `Cannot read reference: ${ref.path}`, {path: ref.path});}
     if (ref.requirementId) {
       checkName(ref.requirementId, 'requirementId');
       const id = escaped(ref.requirementId);
       const declared = new RegExp(`^[ \\t]*(?:[-*+] |[0-9]+[.)] |#{1,6} )?[*\`]*${id}[*\`]*[ \\t]*(?:[:—–]|--|-[ \\t])`, 'm').test(content);
-      if (!declared && !new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:\\s*[:—-]|\\s*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Требование ${ref.requirementId} отсутствует: ${ref.path}`, {path: ref.path});
+      if (!declared && !new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:\\s*[:—-]|\\s*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Requirement ${ref.requirementId} not found in ${ref.path}`, {path: ref.path});
     }
     referenceLinks.push(href(file));
   }
   const prepared: PreparedInput = {...structuredClone(value), references, sourceLink: '', referenceLinks: []};
   const capabilityNames = new Set();
   for (const cap of prepared.capabilities) {
-    if (capabilityNames.has(cap.path)) fail(`Повтор capability: ${cap.path}`);
+    if (capabilityNames.has(cap.path)) fail(`Duplicate capability: ${cap.path}`);
     capabilityNames.add(cap.path);
     const file = await assertWritablePath(project.root, path.resolve(project.root, project.config.openspec.root, 'openspec/specs', cap.path, 'spec.md'));
     let old = new Map<string, ParsedRequirement>();
     try {old = parseRequirements(await readFile(file, 'utf8')); cap.isNew = false;}
     catch (caught) {const error = asError(caught);if (error.code !== 'ENOENT') throw error; cap.isNew = true;}
     if (cap.purpose) checkText(cap.purpose, 'purpose', true);
-    if (cap.isNew && (!cap.purpose || [...cap.purpose.trim()].length < 50 || cap.requirements.some(r => r.operation !== 'ADDED'))) fail(`Новой capability ${cap.path} нужны purpose >=50 символов и только ADDED requirements`);
+    if (cap.isNew && (!cap.purpose || [...cap.purpose.trim()].length < 50 || cap.requirements.some(r => r.operation !== 'ADDED'))) fail(`New capability ${cap.path} requires a purpose of at least 50 characters and only ADDED requirements`);
     const renames = new Map<string, ParsedRequirement>();
     const consumed = new Set();
     const produced = new Set();
     for (const r of cap.requirements.filter(r => r.operation === 'RENAMED')) {
       checkName(r.name, 'requirement'); checkName(r.from, 'from');
-      if (!old.has(r.from) || old.has(r.name) || consumed.has(r.from) || produced.has(r.name) || r.from === r.name) fail('Конфликт RENAMED requirement');
+      if (!old.has(r.from) || old.has(r.name) || consumed.has(r.from) || produced.has(r.name) || r.from === r.name) fail('Conflicting RENAMED requirement');
       consumed.add(r.from); produced.add(r.name); renames.set(r.name, old.get(r.from)!);
     }
     const operations = new Set();
     for (const r of cap.requirements) {
       checkName(r.name, 'requirement');
       if (r.operation === 'RENAMED') continue;
-      if (operations.has(r.name)) fail(`Конфликт операций: ${r.name}`);
+      if (operations.has(r.name)) fail(`Conflicting operations: ${r.name}`);
       operations.add(r.name);
       if (r.operation === 'ADDED') {
-        if (old.has(r.name) || produced.has(r.name)) fail(`ADDED уже существует: ${r.name}`);
+        if (old.has(r.name) || produced.has(r.name)) fail(`ADDED requirement already exists: ${r.name}`);
       } else {
         const previous = r.operation === 'MODIFIED' ? (renames.get(r.name) ?? old.get(r.name)) : old.get(r.name);
-        if (!previous || consumed.has(r.name) || (r.operation === 'REMOVED' && produced.has(r.name))) fail(`Не найдено применимое требование ${r.name}`);
-        if (r.operation === 'MODIFIED' && previous.scenarios.some(name => !r.scenarios.some(s => s.name === name))) fail(`MODIFIED теряет старые сценарии: ${r.name}`);
+        if (!previous || consumed.has(r.name) || (r.operation === 'REMOVED' && produced.has(r.name))) fail(`No applicable requirement found for ${r.name}`);
+        if (r.operation === 'MODIFIED' && previous.scenarios.some(name => !r.scenarios.some(s => s.name === name))) fail(`MODIFIED requirement omits existing scenarios: ${r.name}`);
       }
       if ('text' in r) checkText(r.text, 'text', true);
       if ('reason' in r) checkText(r.reason, 'reason', true);
@@ -103,7 +103,7 @@ export async function validateInput(project: Project, storyId: string, value: un
       const names = new Set();
       for (const scenario of ('scenarios' in r ? r.scenarios : [])) {
         checkName(scenario.name, 'scenario');
-        if (names.has(scenario.name)) fail(`Повтор scenario: ${scenario.name}`);
+        if (names.has(scenario.name)) fail(`Duplicate scenario: ${scenario.name}`);
         names.add(scenario.name);
         for (const field of ['given', 'when', 'then'] as const) if (scenario[field]) checkText(scenario[field], field);
         for (const and of scenario.and ?? []) checkText(and, 'and');

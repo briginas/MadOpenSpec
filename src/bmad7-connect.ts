@@ -14,7 +14,7 @@ import type {OpenSpec, ProjectConfig, ProjectPaths} from './types.ts';
 
 export async function connectTickets(root: string, options: ProjectPaths, saved?: ProjectConfig, openspec?: OpenSpec) {
   if (options.openspecRoot?.trim() === '')
-    throw new CliError('INVALID_ARGUMENTS', 'Для BMAD 7 используйте --initiative <path> и при необходимости --openspec-root');
+    throw new CliError('INVALID_ARGUMENTS', 'For BMAD 7, use --initiative <path> and optionally --openspec-root');
   const selection = await selectInitiative(root, options.initiative ?? saved?.bmad.initiative);
   const {initiative} = selection;
   const openRoot = await realpath(await assertWritablePath(root, options.openspecRoot ?? saved?.openspec.root ?? '.'));
@@ -30,11 +30,11 @@ export async function connectTickets(root: string, options: ProjectPaths, saved?
     let current;
     try {current = await loadConfig(root);} catch (err) {if (asError(err).code !== 'PROJECT_NOT_INITIALIZED') throw err;}
     if (canonicalHash(current ?? null) !== canonicalHash(saved ?? null) || (current && canonicalHash(current) !== canonicalHash(config)))
-      throw new CliError('CONFIG_ALREADY_EXISTS', 'Нельзя заменить подключённый источник');
+      throw new CliError('CONFIG_ALREADY_EXISTS', 'Cannot replace the connected source');
     const snapshot = await ticketSnapshot(root, initiative);
     const registry = parseRegistry((await snapshot.read('.mad-openspec/registry.json', true))?.toString() ?? null);
     for (const id of Object.keys(config.migration?.links ?? {})) {
-      if (!registry.stories[id]) throw new CliError('CHANGE_CONFLICT','Отсутствует перенесённая связь '+id,{storyId:id});
+      if (!registry.stories[id]) throw new CliError('CHANGE_CONFLICT','Missing migrated link for '+id,{storyId:id});
     }
     await checkOpenSpec(project, openspec ?? makeOpenSpec({cwd: openRoot}));
     const tree = await readTicketTree(root, initiative, snapshot);
@@ -42,7 +42,7 @@ export async function connectTickets(root: string, options: ProjectPaths, saved?
     if (inconsistent) throw new CliError('INVALID_TICKET_SOURCE', inconsistent.issues[0].message, {storyId:inconsistent.storyId});
     for (const [id, link] of Object.entries(registry.stories)) await checkTicketLink(project, tree, id, link);
     if ((await selectInitiative(root, options.initiative ?? current?.bmad.initiative)).initiative !== initiative || (await snapshot.verify()).length)
-      throw new CliError('SOURCE_CHANGED', 'Источник BMAD изменился во время подключения');
+      throw new CliError('SOURCE_CHANGED', 'The BMAD source changed during connection');
     if (!current) await atomicWrite(root, '.mad-openspec/config.json', JSON.stringify(config, null, 2) + '\n');
     const sources: Record<string, {path: string; origin: string}> = {
       manifest: {path: methodManifest, origin: 'method'},

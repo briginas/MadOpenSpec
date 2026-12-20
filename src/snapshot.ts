@@ -19,7 +19,7 @@ export function snapshotReader(project: Pick<Project, 'root'>) {
         const after = await read(relative, true);
         if (before === null ? after !== null : after === null || !before.equals(after)) throw new Error('changed');
       } catch {
-        issues.push({code: 'SOURCE_CHANGED', message: 'Исходные данные изменены во время проверки; повторите команду', path: relative});
+        issues.push({code: 'SOURCE_CHANGED', message: 'Input changed during verification. Retry the command', path: relative});
       }
     }
     return issues;

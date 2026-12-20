@@ -85,7 +85,7 @@ The CLI MUST confine writes to the configured project after resolving symlinks, 
 
 ### Requirement: Pin and explicitly update the project CLI version
 
-Connections SHALL pin the CLI version. Workflow commands MUST reject missing or mismatched pins with recovery instructions. Update SHALL support native and migrated BMAD 7 projects from 0.5.0 and 0.5.1 with or without setup receipts.
+Connections SHALL pin the CLI version. Workflow commands MUST reject missing or mismatched pins with recovery instructions. Update SHALL support native and migrated BMAD 7 projects from 0.5.0, 0.5.1 and 0.6.0 with or without setup receipts.
 
 #### Scenario: Existing connected project
 - **WHEN** an eligible project updates
@@ -102,6 +102,13 @@ Connections SHALL pin the CLI version. Workflow commands MUST reject missing or 
 #### Scenario: Modified skill
 - **WHEN** a managed skill contains local edits
 - **THEN** update identifies the conflicting path before replacing any files
+
+#### Scenario: Upgrade the English workflow skills from 0.6.0
+- **GIVEN** a supported BMAD 7 project pinned to 0.6.0 with the original MadOpenSpec skills
+- **WHEN** the maintainer previews and applies the update
+- **THEN** the preview reports the managed replacements without modifying files
+- **AND** the update recognizes the unmodified skills, installs the English instructions and retains project language preferences
+- **AND** a subsequent preview reports no pending writes
 
 ### Requirement: Select a local BMAD 7 initiative
 

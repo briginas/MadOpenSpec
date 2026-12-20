@@ -22,10 +22,10 @@ export async function treeHashes(project: Project, directory: string, prefix = '
   for (const entry of (await readdir(path.join(directory, prefix), {withFileTypes: true})).sort((a, b) => a.name.localeCompare(b.name))) {
     const relative = path.join(prefix, entry.name);
     const file = await assertWritablePath(directory, relative);
-    if (entry.isSymbolicLink()) throw new CliError('UNSAFE_PATH', 'Символические ссылки внутри change требуют устранения перед archive', {path: file});
+    if (entry.isSymbolicLink()) throw new CliError('UNSAFE_PATH', 'Remove symbolic links from the change before archiving', {path: file});
     if (entry.isDirectory()) Object.assign(hashes, await treeHashes(project, directory, relative));
     else if (entry.isFile()) hashes[relative] = digest(await readFile(file));
-    else throw new CliError('UNSAFE_PATH', 'Неподдерживаемый тип файла в change', {path: file});
+    else throw new CliError('UNSAFE_PATH', 'Unsupported file type in the change', {path: file});
   }
   return hashes;
 }
@@ -34,14 +34,14 @@ async function mainHashes(project: Project, paths: string[]) {
   for (const relative of paths) hashes[relative] = await hashFile(project, path.resolve(project.root, relative));
   return hashes;
 }
-const recovery = () => new CliError('RECOVERY_REQUIRED', 'Результат archive нельзя безопасно подтвердить. Проверьте архив, main specs и журнал .mad-openspec; повторное применение delta остановлено.');
+const recovery = () => new CliError('RECOVERY_REQUIRED', 'Cannot verify the archive result. Check the archive, main specs and .mad-openspec records. The delta will not be applied again.');
 
 async function mainSpecPath(project: Project, relative: string) {
   const openspecDir = await realpath(path.resolve(project.root, project.config.openspec.root, 'openspec'));
   const specsDir = path.join(openspecDir, 'specs');
   const file = await assertWritablePath(project.root, path.resolve(specsDir, relative));
   if (await exists(specsDir)) {
-    if (await realpath(specsDir) !== specsDir) throw new CliError('UNSAFE_PATH', 'Main specs должны находиться внутри openspec/specs');
+    if (await realpath(specsDir) !== specsDir) throw new CliError('UNSAFE_PATH', 'Main specs must be inside openspec/specs');
     await assertWritablePath(specsDir, file);
   }
   return file;
@@ -52,7 +52,7 @@ export async function verifyReceipt(project: Project, storyId: string, link: Sto
   if (!receipt?.archive || receipt.archive.change !== link.changeId || !archiveSynced(receipt.archive) || receipt.archive.path !== link.archivePath || !receipt.deltaHashes || !receipt.mainSpecs || !Object.keys(receipt.mainSpecs).length || !link.archivePath) throw recovery();
   const tasks = receipt.tasks;
   if (!tasks || !Number.isSafeInteger(tasks.total) || tasks.total < 1 || tasks.completed !== tasks.total || tasks.remaining !== 0)
-    throw new CliError('INVALID_TASK_RECEIPT', 'Нет подтверждённых счётчиков задач в receipt');
+    throw new CliError('INVALID_TASK_RECEIPT', 'No verified task counts in the receipt');
   const directory = await assertWritablePath(project.root, link.archivePath);
   const archiveRoot = path.resolve(project.root, project.config.openspec.root, 'openspec/changes/archive');
   if (path.dirname(directory) !== archiveRoot || path.basename(directory) !== receipt.archive.archivedAs || await exists(changeDirectory(project, link.changeId))) throw recovery();
@@ -65,26 +65,26 @@ export async function verifyReceipt(project: Project, storyId: string, link: Sto
 async function activePreflight(project: Project, link: StoryLink, openspec: OpenSpec) {
   const directory = changeDirectory(project, link.changeId);
   const status = await openspec.status(link.changeId);
-  if (status.schemaName !== 'spec-driven') throw new CliError('UNSUPPORTED_SCHEMA', 'Требуется spec-driven schema');
+  if (status.schemaName !== 'spec-driven') throw new CliError('UNSUPPORTED_SCHEMA', 'The spec-driven schema is required');
   for (const key of ['proposal', 'specs', 'design', 'tasks']) {
     const artifact = status.artifacts?.find(a => a.id === key);
     const paths = status.artifactPaths?.[key]?.existingOutputPaths;
-    if (artifact?.status !== 'done' || !Array.isArray(paths) || !paths.length) throw new CliError('MISSING_ARTIFACTS', `Не готов обязательный артефакт ${key}`);
+    if (artifact?.status !== 'done' || !Array.isArray(paths) || !paths.length) throw new CliError('MISSING_ARTIFACTS', `Required artifact is not ready: ${key}`);
     for (const file of paths) {
       await assertWritablePath(directory, file);
-      try {await readFile(file);} catch {throw new CliError('MISSING_ARTIFACTS', `Артефакт не читается: ${file}`, {path: file});}
+      try {await readFile(file);} catch {throw new CliError('MISSING_ARTIFACTS', `Cannot read artifact: ${file}`, {path: file});}
     }
   }
   const tasks = await openspec.tasks(link.changeId);
-  if (tasks.total < 1 || tasks.remaining !== 0 || tasks.completed !== tasks.total || tasks.tasks.length !== tasks.total || tasks.tasks.some(t => !t.done)) throw new CliError('INCOMPLETE_TASKS', 'Закройте все задачи; список задач не должен быть пустым', {remaining: tasks.tasks.filter(t => !t.done).map(t => t.description)});
+  if (tasks.total < 1 || tasks.remaining !== 0 || tasks.completed !== tasks.total || tasks.tasks.length !== tasks.total || tasks.tasks.some(t => !t.done)) throw new CliError('INCOMPLETE_TASKS', 'Complete all tasks. The task list must contain at least one task', {remaining: tasks.tasks.filter(t => !t.done).map(t => t.description)});
   const validation = await openspec.validate(link.changeId);
-  if (validation.valid !== true) throw new CliError('INVALID_OPENSPEC_RESPONSE', 'Строгая валидация не подтверждена');
+  if (validation.valid !== true) throw new CliError('INVALID_OPENSPEC_RESPONSE', 'Could not confirm strict validation');
   const mainPaths = [];
   const requiredMainPaths = [];
   const specsDirectory = path.join(directory, 'specs');
   for (const file of status.artifactPaths.specs.existingOutputPaths) {
     const rel = path.relative(specsDirectory, file).split(path.sep).join('/');
-    if (!/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*\/spec\.md$/.test(rel)) throw new CliError('INVALID_DELTA_PATH', `Неподдерживаемый путь delta: ${rel}`);
+    if (!/^[a-z][a-z0-9-]*(?:\/[a-z][a-z0-9-]*)*\/spec\.md$/.test(rel)) throw new CliError('INVALID_DELTA_PATH', `Unsupported delta path: ${rel}`);
     const main = await mainSpecPath(project, rel);
     mainPaths.push(path.relative(project.root, main));
     const delta = await readFile(file, 'utf8');
@@ -100,7 +100,7 @@ export async function closeChange(project: Project, changeId: string, openspec: 
     project = await loadProject(project.root, openspec);
     const registry = await readRegistry(project.root);
     const matches = Object.entries(registry.stories).filter(([, link]) => link.changeId === changeId);
-    if (matches.length !== 1) throw new CliError('CHANGE_CONFLICT', `Нет единственной связи для ${changeId}`);
+    if (matches.length !== 1) throw new CliError('CHANGE_CONFLICT', `Cannot identify a unique link for ${changeId}`);
     const [storyId, link] = matches[0];
     const selected = await ticketForWrite(project, storyId, registry);
     if (['archiving', 'recovery-required'].includes(link.phase)) {
@@ -110,11 +110,11 @@ export async function closeChange(project: Project, changeId: string, openspec: 
     if (link.phase === 'closed') {
       await verifyReceipt(project, storyId, link, {checkMain: false});
       await selected.verify();
-      if (selected.record.status !== 'done') throw new CliError('INCONSISTENT_COMPLETION', 'Закрытый change не согласован со статусом BMAD');
+      if (selected.record.status !== 'done') throw new CliError('INCONSISTENT_COMPLETION', 'The closed change conflicts with the BMAD status');
       return link;
     }
     if (link.phase !== 'active' && link.phase !== 'archived')
-      throw new CliError('CHANGE_NOT_READY', 'Сначала завершите создание change');
+      throw new CliError('CHANGE_NOT_READY', 'Finish creating the change first');
     const resume = link.phase === 'archived';
     if (resume) await verifyReceipt(project, storyId, link);
     const writeCompletion = prepareTicketCompletion(project, storyId, registry, selected);
@@ -129,10 +129,10 @@ export async function closeChange(project: Project, changeId: string, openspec: 
     await assertWritablePath(project.root, directory);
     const deltaHashes = await treeHashes(project, directory);
     await verifyMarker(project, storyId, link, directory);
-    if (selected.record.status === 'done') throw new CliError('INCONSISTENT_COMPLETION', 'Тикет уже завершён при открытом change');
+    if (selected.record.status === 'done') throw new CliError('INCONSISTENT_COMPLETION', 'The ticket is already complete but the change is still open');
     const preflight = await activePreflight(project, link, openspec);
     if (canonicalHash(await treeHashes(project, directory)) !== canonicalHash(deltaHashes))
-      throw new CliError('SOURCE_CHANGED', 'Файлы изменения обновились во время проверки');
+      throw new CliError('SOURCE_CHANGED', 'Change files were modified during verification');
     const mainBefore = await mainHashes(project, preflight.mainPaths);
     await selected.verify();
     link.pending = {deltaHashes, mainBefore};

@@ -17,6 +17,8 @@ On a fresh project, `mad-openspec setup` installs [BMAD 7.2.1 planning](#install
 | BMAD document language | `--document-output-language <language>` | `English` |
 | OpenSpec location | `--openspec-root <directory>` | Project root (the parent of `openspec/`) |
 
+The CLI always uses English for its own messages, including diagnostics in JSON. Ticket titles, paths, task descriptions and external tool output keep their original wording. The agent asks questions in your language and shows commands and CLI checklists verbatim.
+
 Choose either or both languages on the first setup. For example, to chat in Russian and keep documents in English, run the following commands in a new project.
 
 ```sh
@@ -28,7 +30,7 @@ For Russian documents as well, add `--document-output-language Russian` to both 
 
 To verify the selection, run `mad-openspec setup --dry-run --json` with the same flags and find the entry with `id` equal to `bmad` in `steps`. Check `expected`, `profile`, `communicationLanguage` and `documentOutputLanguage`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`.
 
-MadOpenSpec 0.6.0 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
+MadOpenSpec 0.7.0 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
 
 Fresh OpenSpec artifacts use English. Setup preserves compatible installations and their settings. It reports conflicts for incompatible versions, modified skills, conflicting explicit settings, or unsafe paths. Keep the OpenSpec store inside the project and use the built-in schema without overrides.
 
@@ -206,10 +208,14 @@ Send `$mad-openspec-guide` for help interpreting status or `$mad-openspec-guide 
 
 ## Update MadOpenSpec in an existing project
 
-Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0 or 0.5.1 can upgrade directly. Back up the project first. If you have a BMAD 6 installation, pending journal or profile backup, [resolve it before upgrading](#migrate-a-connected-bmad-6-project).
+Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1 or 0.6.0 can upgrade directly. Back up the project first.
+
+Starting with 0.7.0, scripts that match Russian messages need to switch to structured output. For example, read `workflowState` and `dependencyState` from `mad-openspec status --json` and use `issues[].code` for diagnostics. Human-readable messages can change.
+
+If you have a BMAD 6 installation, pending journal or profile backup, [resolve it before upgrading](#migrate-a-connected-bmad-6-project).
 
 ```sh
-npm install -g mad-openspec@0.6.0
+npm install -g mad-openspec@0.7.0
 mad-openspec --version
 mad-openspec update --dry-run
 mad-openspec update
@@ -242,7 +248,7 @@ JS
 
 ## Migrate a connected BMAD 6 project
 
-MadOpenSpec 0.6.0 has no `migrate` command. It refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
+MadOpenSpec 0.7.0 has no `migrate` command. It refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
 
 ### Recover an interrupted operation first
 
@@ -280,4 +286,4 @@ mad-openspec change check --story 1.2 --json
 mad-openspec change progress --story 1.2
 ```
 
-With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. Only after successful verification, [install 0.6.0, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).
+With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. Only after successful verification, [install 0.7.0, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).

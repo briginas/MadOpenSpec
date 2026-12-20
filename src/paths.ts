@@ -11,7 +11,7 @@ export function isWithin(root: string, target: string) {
 export async function assertWritablePath(root: string, target: string) {
   const base = path.resolve(root);
   const absolute = path.resolve(base, target);
-  const fail = () => {throw new CliError('UNSAFE_PATH', `Путь выходит из проекта: ${target}`, {path: target});};
+  const fail = () => {throw new CliError('UNSAFE_PATH', `Path is outside the project: ${target}`, {path: target});};
   if (!isWithin(base, absolute)) fail();
   const physicalRoot = await realpath(base);
   let ancestor = absolute;

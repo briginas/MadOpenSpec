@@ -19,7 +19,7 @@ const full = Object.keys(inventory);
 export const skills7 = (profile: BmadProfile) => profile === 'planning' ? planning : full;
 
 function conflict(file: string): never {
-  throw new CliError('SETUP_CONFLICT', `Проверьте состав и версию BMAD ${version7}: ${file}`, {path:file});
+  throw new CliError('SETUP_CONFLICT', `Check the BMAD ${version7} installation and version: ${file}`, {path:file});
 }
 
 export async function skillDigest(dir: string) {
@@ -87,7 +87,7 @@ export async function verifyBmad7(root: string, requested?: BmadProfile) {
   if (typeof values['modules.core-tools.design_system'] !== 'string') conflict('_bmad/config.toml modules.core-tools.design_system');
   const ticket = await execute('python3',['-I','-B','_bmad/method/scripts/tickets.py','--help'],{cwd:root});
   if (ticket.code !== 0 || !ticket.stdout.includes('status'))
-    throw new CliError('MISSING_PREREQUISITE',`Проверьте Python 3.11+ с PyYAML и tickets.py: ${ticket.stderr.trim()}`);
+    throw new CliError('MISSING_PREREQUISITE',`Check Python 3.11+, PyYAML and tickets.py: ${ticket.stderr.trim()}`);
   const facts = await resolvePlanning7(root);
   return {action:'skip', actual:version7, profile, facts};
 }

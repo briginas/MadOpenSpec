@@ -50,7 +50,7 @@ export async function collectProjectStatus(root: string, {openspec}: {openspec?:
   const reader = snapshotReader({root});
   try {
     if (await reader.read('.mad-openspec/registry.json', true)) {
-      report.issues.push({code: 'PROJECT_NOT_INITIALIZED', message: 'Восстановите подключение для существующего реестра связей.'});
+      report.issues.push({code: 'PROJECT_NOT_INITIALIZED', message: 'Restore the connection for the existing link registry.'});
     }
     report.issues.push(...await reader.verify());
   } catch (caught) {report.issues.push(problem(caught));}

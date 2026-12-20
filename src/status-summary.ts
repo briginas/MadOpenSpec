@@ -49,25 +49,25 @@ export function summarizeStatus(report: StatusReport, epics: Epic[], statuses: T
   if (report.issues.length || report.stories.some(s => s.issues.length)) {
     stage = 'attention';
     nextSteps.push(initiative?.state === 'ambiguous'
-      ? 'Выберите инициативу командой mad-openspec connect --initiative <path>.'
-      : 'Устраните указанную ошибку и повторите status.');
+      ? 'Select an initiative with mad-openspec connect --initiative <path>.'
+      : 'Resolve the reported error and run status again.');
   } else if (initiative?.state === 'unknown') {
     stage = 'unknown';
-    nextSteps.push('Установите BMAD 7 командой mad-openspec setup.');
+    nextSteps.push('Install BMAD 7 with mad-openspec setup.');
   } else if (initiative?.state === 'missing') {
     stage = 'planning';
-    nextSteps.push('Создайте локальную инициативу BMAD 7.');
+    nextSteps.push('Create a local BMAD 7 initiative.');
   } else if (!counts.total || (counts.done === counts.total && report.epics.some(e => !e.storyIds.length))) {
     stage = 'planning';
-    nextSteps.push('Подготовьте истории в инициативе BMAD 7.');
+    nextSteps.push('Prepare stories in the BMAD 7 initiative.');
   } else if (connection.state !== 'present') {
     stage = 'not-connected';
-    nextSteps.push('Подключите инициативу командой mad-openspec connect.');
+    nextSteps.push('Connect the initiative with mad-openspec connect.');
   } else if (counts.done === counts.total) {
     stage = 'complete';
   } else {
     stage = activeStoryIds.length ? 'implementation' : 'ready';
-    nextSteps.push('Проверьте зависимости командой mad-openspec change check --story N.M --json.');
+    nextSteps.push('Check dependencies with mad-openspec change check --story N.M --json.');
   }
   report.summary = {stage, counts, activeStoryIds, nextSteps};
   return report;

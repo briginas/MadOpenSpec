@@ -8,6 +8,18 @@ import {config, frozen, index, localMethod, migrated, nativeTickets, receipt, re
 import {cliVersion} from '../src/version.ts';
 import {openSkillContent, openSkills} from '../src/openspec-skills.ts';
 
+// Exact managed files from the 0.6.0 package, independent of the checkout's installed skills.
+const previousSkills: Record<string,string> = JSON.parse(await readFile(new URL('./fixtures/skills-0.6.0.json',import.meta.url),'utf8'));
+async function installPreviousSkills(root: string) {
+  for (const [file, text] of Object.entries(previousSkills)) await put(root,'.agents/'+file,text);
+}
+async function checkUpdatedSkills(root: string, preview: string[]) {
+  for (const file of Object.keys(previousSkills)) {
+    assert.ok(preview.includes('.agents/'+file),file);
+    assert.equal(await readFile(path.join(root,'.agents',file),'utf8'),await readFile(new URL('../'+file,import.meta.url),'utf8'));
+  }
+}
+
 const check = ['change','check','--story','1.2','--json'];
 const tasks = 'openspec/changes/story-1-2/tasks.md';
 const marker = 'openspec/changes/story-1-2/.mad-openspec-link.json';
@@ -17,9 +29,10 @@ async function files(root:string) {
     [name,[text,(await stat(path.join(root,name),{bigint:true})).mtimeNs]] as const)));
 }
 
-for (const version of ['0.5.0','0.5.1']) for (const setup of [true,false]) {
+for (const version of ['0.5.0','0.5.1','0.6.0']) for (const setup of [true,false]) {
   test('preserve migrated '+version+' links with setup='+setup,async t=>{
     const f = await migrated(t,version,setup);
+    if (version === '0.6.0') await installPreviousSkills(f.root);
     const before = await files(f.root);
     const preview = await invoke(f,'update','--dry-run','--json');
     assert.equal(preview.code,0,preview.out);
@@ -29,7 +42,9 @@ for (const version of ['0.5.0','0.5.1']) for (const setup of [true,false]) {
     assert.equal(update.json.previousVersion,version);
     assert.deepEqual(update.json.files,preview.json.files);
     const after = await files(f.root);
+    if (version === '0.6.0') await checkUpdatedSkills(f.root,preview.json.files);
     for (const name of Object.keys(before)) {
+      if (version === '0.6.0' && name.startsWith('.agents/') && Object.hasOwn(previousSkills,name.slice(8))) continue;
       if (name !== config && name !== receipt) assert.deepEqual(after[name],before[name],name);
       else assert.deepEqual(JSON.parse(after[name][0]),JSON.parse(before[name][0].replaceAll(version,cliVersion)));
     }
@@ -40,7 +55,7 @@ for (const version of ['0.5.0','0.5.1']) for (const setup of [true,false]) {
     assert.equal(status.code,0,status.out);
     assert.deepEqual(status.json.stories.map((s:{phase:string;tasks:{completed:number}})=>[s.phase,s.tasks.completed]),[['closed',6],['active',1]]);
     assert.equal((await invoke(f,...check)).json.dependencyState,'ready');
-    assert.match((await invoke(f,'change','progress','--story','1.2')).out,/1 из 6/);
+    assert.match((await invoke(f,'change','progress','--story','1.2')).out,/1 of 6 complete/);
     const stable = await files(f.root);
     assert.equal((await invoke(f,'change','close','story-1-1')).code,0);
     assert.deepEqual(await files(f.root),stable);
@@ -66,6 +81,7 @@ test('reject unsupported pins and local edits before writing',async t=>{
       assert.equal(r.code,1,r.out);
       assert.equal(r.json.issues[0].code,'VERSION_MISMATCH');
       assert.doesNotMatch(r.json.issues[0].message,/mad-openspec update/);
+      assert.match(r.json.issues[0].message,version ? /Run CLI version/ : /Restore the project version/);
     }
     assert.deepEqual(await files(f.root),before);
   }
@@ -106,7 +122,7 @@ test('reject individual substitutions and missing ownership records',async t=>{
   }
 });
 
-for (const version of ['0.5.0','0.5.1']) for (const setup of [true,false]) {
+for (const version of ['0.5.0','0.5.1','0.6.0']) for (const setup of [true,false]) {
   test('preserve native '+version+' links and blockers with setup='+setup,async t=>{
     const f = await localMethod(t);
     await nativeTickets(f.root,true);
@@ -120,6 +136,7 @@ for (const version of ['0.5.0','0.5.1']) for (const setup of [true,false]) {
     const before = await snapshot(f.root);
     await put(f.root,config,before[config].replace(cliVersion,version));
     if (setup) await put(f.root,receipt,frozen[receipt].replaceAll('0.5.1',version));
+    if (version === '0.6.0') await installPreviousSkills(f.root);
     const old = await files(f.root);
     const preview = await invoke(f,'update','--dry-run','--json');
     assert.deepEqual(await files(f.root),old);
@@ -127,6 +144,10 @@ for (const version of ['0.5.0','0.5.1']) for (const setup of [true,false]) {
     assert.equal(updated.code,0,updated.out);
     assert.deepEqual(updated.json.files,preview.json.files);
     const stable = await files(f.root);
+    assert.equal(JSON.parse(stable[config][0]).madOpenSpecVersion,cliVersion);
+    if (setup) assert.deepEqual(JSON.parse(stable[receipt][0]),JSON.parse(old[receipt][0].replaceAll(version,cliVersion)));
+    else assert.equal(stable[receipt],undefined);
+    if (version === '0.6.0') await checkUpdatedSkills(f.root,preview.json.files);
     for (const name of [registry,index,tasks,marker]) assert.deepEqual(stable[name],old[name]);
     assert.deepEqual((await invoke(f,...check)).json,blocked.json);
     assert.deepEqual((await invoke(f,'update','--json')).json.files,[]);
@@ -230,14 +251,10 @@ test('migrated and native closures survive later spec edits but reject substitut
   assert.equal(f.openspec.calls.filter(([name]) => name === 'archive').length, 2);
 });
 
-// Both 0.5.x releases shipped the same four managed skills as this project's installation.
-for (const version of ['0.5.0', '0.5.1']) test('upgrade managed ticket workflows from '+version, async t => {
+for (const version of ['0.5.0', '0.5.1', '0.6.0']) test('upgrade managed ticket workflows from '+version, async t => {
   const f = await migrated(t, version, false);
-  const names = ['guide','prepare','apply','close'].map(role => 'skills/mad-openspec-'+role+'/SKILL.md');
-  for (const file of names) {
-    await put(f.root, '.agents/'+file, await readFile(new URL('../.agents/'+file, import.meta.url), 'utf8'));
-  }
-  const edited = '.agents/'+names[2];
+  await installPreviousSkills(f.root);
+  const edited = '.agents/skills/mad-openspec-apply/SKILL.md';
   const original = await readFile(path.join(f.root, edited), 'utf8');
   await put(f.root, edited, original+'\nLocal instructions\n');
   const before = await files(f.root);
@@ -248,9 +265,6 @@ for (const version of ['0.5.0', '0.5.1']) test('upgrade managed ticket workflows
   await put(f.root, edited, original);
   const result = await invoke(f, 'update', '--json');
   assert.equal(result.code, 0, result.out);
-  for (const file of names) {
-    assert.equal(await readFile(path.join(f.root, '.agents', file), 'utf8'),
-      await readFile(new URL('../'+file, import.meta.url), 'utf8'));
-  }
+  await checkUpdatedSkills(f.root,result.json.files);
   assert.deepEqual((await invoke(f, 'update', '--json')).json.files, []);
 });

@@ -68,7 +68,7 @@ test('setup skips existing BMAD and preserves custom settings',async t=>{
   assert.equal(r.steps[0].communicationLanguage,'Russian');
   assert.equal(r.steps[0].documentOutputLanguage,'Russian');
   const repeat = await setup(root,{dryRun:true},{installers:i});
-  assert.match(api.formatSetup(repeat),/Язык общения: Russian, язык документов: Russian/);
+  assert.match(api.formatSetup(repeat),/Conversation language: Russian, document language: Russian/);
   const before=await snapshot(root);const conflict=await setup(root,{userName:'Bob'}, {installers:i});assert.equal(conflict.toolchain,'blocked');assert.deepEqual(await snapshot(root),before);
 });
 test('planning setup preserves existing project output and checks the saved profile on repeat', async t => {
@@ -147,7 +147,7 @@ test('setup honors independent language flags and preserves existing custom conf
     for (const report of [plan,result]) {
       assert.equal(report.steps[0].communicationLanguage,chat);
       assert.equal(report.steps[0].documentOutputLanguage,docs);
-      assert.ok(api.formatSetup(report).includes(`Язык общения: ${chat}, язык документов: ${docs}`));
+      assert.ok(api.formatSetup(report).includes(`Conversation language: ${chat}, document language: ${docs}`));
     }
     const after=await snapshot(root);
     assert.equal(after[custom],before[custom]);
@@ -249,7 +249,7 @@ test('BMAD 7 rechecks destinations after preflight and blocks incomplete or mixe
   const installersWithRace = {...i,prerequisite:async()=>put(root,'.agents/skills/bmod-method/bmod.toml','changed')};
   assert.equal((await setup(root,opts,{installers:installersWithRace})).toolchain,'blocked');
   await put(root,'_bmad/_config/manifest.yaml','installation: { version: 6.12.4 }');
-  assert.match((await setup(root,opts,{installers:i})).issues[0].message,/Конфликт версий/);
+  assert.match((await setup(root,opts,{installers:i})).issues[0].message,/Conflicting BMAD versions/);
   assert.deepEqual(i.calls,[]);
 });
 

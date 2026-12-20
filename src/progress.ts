@@ -8,17 +8,17 @@ export async function storyProgress(project: Project, storyId: string, openspec:
   const issue = context.linkIssues.get(storyId) ?? context.extraction.issues[0] ?? context.issues[0];
   if (issue) throw new CliError(issue.code, issue.message);
   const link = context.registry?.stories[storyId];
-  if (!link) throw new CliError('UNLINKED_STORY', `История ${storyId} не связана с изменением OpenSpec`);
-  if (link.phase !== 'active') throw new CliError('CHANGE_NOT_ACTIVE', `Изменение ${link.changeId} находится в фазе ${link.phase}`);
+  if (!link) throw new CliError('UNLINKED_STORY', `Story ${storyId} is not linked to an OpenSpec change`);
+  if (link.phase !== 'active') throw new CliError('CHANGE_NOT_ACTIVE', `Change ${link.changeId} is in phase ${link.phase}`);
   await verifyMarker(project, storyId, link, changeDirectory(project, link.changeId));
   const {tasks, completed, total} = await openspec.tasks(link.changeId);
-  if (!total) throw new CliError('EMPTY_TASKS', 'Список задач пуст');
+  if (!total) throw new CliError('EMPTY_TASKS', 'The task list is empty');
 
-  if ((await context.verifyUnchanged()).length) throw new CliError('SOURCE_CHANGED', 'Источник BMAD изменился');
+  if ((await context.verifyUnchanged()).length) throw new CliError('SOURCE_CHANGED', 'The BMAD source changed');
   const current = tasks.findIndex(task => !task.done);
   const rows = tasks.map((task, index) => {
     const marker = task.done ? '✓' : index === current ? '→' : '○';
     return `${marker} ${task.description}`;
   });
-  return `Прогресс по истории ${storyId} · готово ${completed} из ${total}\n\n${rows.join('\n')}\n`;
+  return `Story ${storyId} progress · ${completed} of ${total} complete\n\n${rows.join('\n')}\n`;
 }

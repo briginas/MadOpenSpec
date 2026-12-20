@@ -105,7 +105,7 @@ test('summary keeps lifecycle separate from dependencies and shows all open stor
   const report = await mod.collectStatus(f.project, f.adapter);
   assert.equal(report.stories[0].workflowState, 'in-progress'); assert.equal(report.stories[0].dependencyState, 'blocked');
   assert.equal(report.stories[1].workflowState, 'tasks-complete');
-  assert.deepEqual(report.summary.activeStoryIds, ['1.1', '1.2']); assert.match(formatStatus(report, {overview: true}), /ожидает 1.2/);
+  assert.deepEqual(report.summary.activeStoryIds, ['1.1', '1.2']); assert.match(formatStatus(report, {overview: true}), /waiting for 1.2/);
   await put(f.root,initiative+'/response.json',JSON.stringify({...data,unpinned_after:[{epic:'epic-1',ref:'1.1'}]}));
   const unknown = await mod.collectStatus(f.project, f.adapter);
   assert.equal(unknown.stories[0].workflowState, 'in-progress'); assert.equal(unknown.stories[0].dependencyState, 'unknown');
