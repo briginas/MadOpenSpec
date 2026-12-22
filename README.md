@@ -26,6 +26,14 @@ MadOpenSpec   Mark the linked story done in BMAD
 
 A new project gets BMAD 7.2.1 with the planning profile, OpenSpec 2.1.1 and Codex skills in `.agents/skills/`. Install Node.js 22.20.0 or later, npm, Git, uv and Python 3.11+ with PyYAML. Check the Python environment with `python3 -I -B -c "import tomllib, yaml"`. Setup needs network access to fetch the pinned BMAD modules. Preview runs offline.
 
+The CLI uses English for help, reports and diagnostics. It preserves the original language of ticket titles, task descriptions and quoted tool output.
+
+BMAD uses English for conversations and documents by default. To chat in Russian and keep documents in English, add `--communication-language Russian` to both setup commands. Set the document language separately with `--document-output-language <language>`. The preview shows both choices.
+
+To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
+
+**Breaking change in 0.6.0.** BMAD 6 projects and the `migrate` command are no longer supported. For a new migration, back up your project and use [MadOpenSpec 0.5.1](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it. For native or already migrated BMAD 7 projects on 0.5.0, 0.5.1, 0.6.0 or 0.7.0, [preview and run the update](docs/usage.md#update-madopenspec-in-an-existing-project).
+
 Install the CLI from npm, then run setup from your target project.
 
 ```sh
@@ -36,14 +44,6 @@ cd /absolute/path/to/target-project
 mad-openspec setup --dry-run
 mad-openspec setup
 ```
-
-The CLI uses English for help, reports and diagnostics. It preserves the original language of ticket titles, task descriptions and quoted tool output.
-
-BMAD uses English for conversations and documents by default. To chat in Russian and keep documents in English, add `--communication-language Russian` to both commands. Set the document language separately with `--document-output-language <language>`. The preview shows both choices.
-
-To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
-
-**Breaking change in 0.6.0.** BMAD 6 projects and the `migrate` command are no longer supported. For a new migration, back up your project and use [MadOpenSpec 0.5.1](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it. For native or already migrated BMAD 7 projects on 0.5.0, 0.5.1 or 0.6.0, [preview and run the update](docs/usage.md#update-madopenspec-in-an-existing-project).
 
 ## Connect the backlog
 
@@ -58,6 +58,8 @@ mad-openspec status
 
 ## Take one story through implementation
 
+The prepare and apply skills run native OpenSpec commands from the saved `openspec.root`. For a global npm installation, run `export PATH="$(npm root -g)/mad-openspec/node_modules/.bin:$PATH"` in the current shell and check that `openspec --version` prints `2.1.1`. For a local installation, use `export PATH="$PWD/node_modules/.bin:$PATH"` from the project root.
+
 Suppose BMAD story `1.2` calls for exporting a report to CSV.
 
 Invoke each skill in a separate message to your coding agent.
@@ -71,6 +73,8 @@ For help choosing the next story, send `$mad-openspec-guide`. For CLI commands, 
 For changes by version, see the [changelog](https://github.com/briginas/MadOpenSpec/blob/main/CHANGELOG.md).
 
 ## Development
+
+See the [archived proposal source index](https://github.com/briginas/MadOpenSpec/blob/main/docs/archive-sources.md) for the current locations of planning documents and specifications cited by earlier stories.
 
 Run the CI checks from the MadOpenSpec checkout with the [BMAD 7 prerequisites](docs/usage.md#install-bmad-7-for-codex) available.
 

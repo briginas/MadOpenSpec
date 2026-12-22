@@ -93,19 +93,34 @@ async function evidence(root: string, initiative: string, snapshot: TicketSnapsh
   return {candidate, ticket: {initiative, epicSlug: epic.slug, entryId: String(row.id), index, leaf, plan, planStatus: plan ? String(row.status) : null}};
 }
 
-async function inspectTickets(root: string, initiative: string, inspectGraph: boolean): Promise<{data: Row; lookups?: Row}> {
-  try {return {data: await queryTickets(root, initiative)};}
-  catch (error) {
+async function inspectTickets(root: string, initiative: string, inspectGraph: boolean, batch: boolean) {
+  const script = fileURLToPath(new URL('../assets/bmad7-graph.py', import.meta.url));
+  const inspect = (...args: string[]) => execute('python3',
+    ['-I', '-B', script, root, path.resolve(root, initiative), ...args], {cwd: root, timeout: 30000});
+
+  let data: Row;
+  try {
+    data = await queryTickets(root, initiative);
+  } catch (error) {
     if (!inspectGraph || asError(error).code !== 'INVALID_BACKLOG' || !/cycle through|: after /.test(asError(error).message)) throw error;
-    // Method stops before returning any rows on a missing target or a cycle.
-    // The pinned module can still resolve tickets independently for inspection.
-    const script = fileURLToPath(new URL('../assets/bmad7-graph.py', import.meta.url));
-    const result = await execute('python3', ['-I', '-B', script, root, path.resolve(root, initiative)], {cwd:root, timeout:30000});
+    const result = await inspect();
     if (result.code !== 0) throw error;
-    const data = JSON.parse(result.stdout);
-    if (!object(data) || data.folder !== path.basename(initiative) || data.store !== 'repo' || !object(data.found)) throw error;
-    return {data, lookups: data.found};
+    const partial = JSON.parse(result.stdout);
+    if (!object(partial) || partial.folder !== path.basename(initiative) || partial.store !== 'repo' || !object(partial.found)) throw error;
+    return {data: partial, lookups: partial.found, partialGraph: true};
   }
+
+  // Only use the module API if the runtime matches the shipped Method script.
+  // Standalone installations retain the CLI find interface.
+  let lookups: Row | undefined;
+  if (batch && Array.isArray(data.tickets) && data.tickets.length > 1) {
+    const result = await inspect('--find-all');
+    if (result.code !== 0) throw new CliError('TICKET_READER_ERROR', result.stderr.trim() || 'Batch ticket lookup failed');
+    const found = JSON.parse(result.stdout);
+    if (!object(found)) invalid(initiative, 'Invalid batch ticket response');
+    lookups = found;
+  }
+  return {data, lookups, partialGraph: false};
 }
 
 // Method deduplicates resolved keys. A shorter list reveals duplicates even
@@ -127,7 +142,7 @@ export async function readTicketTree(root: string, initiative: string, snapshot:
   if (frontmatter(snapshot, containerFile).type !== 'initiative') invalid(containerFile, 'Invalid initiative type');
   const declared = ticketIndex(bytes, index).epic;
   if (!Array.isArray(declared)) invalid(index, 'Missing epic list');
-  const {data, lookups} = await inspectTickets(root, initiative, inspectGraph);
+  const {data, lookups, partialGraph} = await inspectTickets(root, initiative, inspectGraph, snapshot.hasModuleScript);
   if (data.container_type !== 'initiative' || !Array.isArray(data.epics) || !Array.isArray(data.tickets)) invalid(index, 'Invalid initiative');
   const slugs = new Map<string, string>();
   for (const entry of declared) if (object(entry)) slugs.set(String(entry.slug), String(entry.id));
@@ -229,7 +244,7 @@ export async function readTicketTree(root: string, initiative: string, snapshot:
       });
       if (warning) {
         const message = `Dependency conflict for ${id}: ${JSON.stringify(warning)}`;
-        if (!lookups) invalid(source, message);
+        if (!partialGraph) invalid(source, message);
         // Keep resolved edges for cycle diagnosis before withholding uncertain lists.
         declaration.extractionState = 'unknown';
         declaration.issues.push({code: 'INVALID_TICKET_SOURCE', message, path: source, storyId: id});

@@ -2,10 +2,11 @@ import {snapshotReader} from './snapshot.ts';
 import {ticketSnapshot} from './bmad7-snapshot.ts';
 import {checkTicketLink} from './create.ts';
 import path from 'node:path';
-import type {DependencyCheck, DependencyExtraction, DependencyStory, Issue, Project, Registry, StatusSource} from './types.ts';
+import type {DependencyCheck, DependencyExtraction, DependencyStory, Issue, Project, Registry, StatusSource, StoryLink} from './types.ts';
 import {compareStoryIds, readTicketTree, ticketKind, type TicketTree} from './bmad7.ts';
 import {parseRegistry, journalFile, migrationPending} from './state.ts';
 import {CliError, problem} from './errors.ts';
+import {unlinkedChanges, workflowIssue} from './workflow-links.ts';
 import {verifyReceipt} from './close.ts';
 
 function edgesOf(row?: DependencyStory) {
@@ -112,6 +113,71 @@ export async function extractDependencies(project: Project): Promise<DependencyE
   return report;
 }
 
+function dependencyPaths(storyId: string, byId: Map<string, DependencyStory>) {
+  const paths = new Map<string, string[]>([[storyId, [storyId]]]);
+  const queue = [storyId];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i], row = byId.get(id)!;
+    for (const dependency of edgesOf(row)) if (!paths.has(dependency)) {
+      paths.set(dependency, [...paths.get(id)!, dependency]); queue.push(dependency);
+    }
+  }
+  // Postorder puts prerequisites before their dependants; BFS above fixes shortest chains.
+  const ordered: string[] = [], visited = new Set<string>();
+  const order = (id: string) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    for (const dependency of edgesOf(byId.get(id))) order(dependency);
+    if (id !== storyId) ordered.push(id);
+  };
+  order(storyId);
+  return {paths, ordered};
+}
+
+export function emptyDependencyCheck<T extends string | null>(storyId: T): Omit<DependencyCheck, 'storyId'> & {storyId: T} {
+  return {schemaVersion: 1, storyId, epicGates: [], dependencyState: 'unknown', dependsOn: null, blockedBy: [], issues: []};
+}
+
+// Share verified evidence within this command only. The final filesystem check bypasses these caches.
+function completionEvidence(project: Project, registry: Registry | null, tree: TicketTree | undefined, reader: Reader) {
+  const statuses = tree?.statuses;
+  const archives = new Map<string, ReturnType<typeof verifyReceipt>>();
+  const verifiedArchives = new Set<string>();
+  const checkArchive = async (id: string, link: StoryLink) => {
+    if (!archives.has(id)) archives.set(id, verifyReceipt(project, id, link, {checkMain: link.phase === 'archived'}));
+    const tasks = await archives.get(id)!;
+    verifiedArchives.add(id);
+    return tasks;
+  };
+  const inspectCompletion = async (id: string) => {
+    let status: string | null = null;
+    try {
+      if (!registry || !statuses) throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Could not determine whether story ${id} is complete`);
+      const epic = tree?.epics.find(e=>e.slug === id);
+      if (epic) return {done:epic.status === 'done', status:epic.status, issues:[]};
+      const record = statuses.story(id);
+      status = record.status;
+      const kind = ticketKind(status);
+      if (kind === 'unknown') throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Unknown BMAD status for story ${id}: ${status}`);
+      const link = registry.stories[id];
+      if (!link) return {done: kind === 'done', status, issues: []};
+      if (record.key !== link.statusKey || link.source !== tree?.stories.get(id)?.ticket?.index) throw new CliError('CHANGE_CONFLICT', `Source or status key changed for story ${id}`);
+      if (link.phase !== 'closed') return {done: false, status, issues: []};
+      if (link.storyFile) await reader.read(link.storyFile);
+      await checkArchive(id, link);
+      const conflict = workflowIssue(link, status);
+      if (conflict) throw new CliError(conflict.code, conflict.message);
+      return {done: true, status, issues: []};
+    } catch (caught) {return {done: false, status, issues: [{code: 'DEPENDENCY_STATE_UNKNOWN', message: `Could not verify completion of story ${id}`, storyId: id, cause: problem(caught)}]};}
+  };
+  const completion = new Map<string, ReturnType<typeof inspectCompletion>>();
+  const completed = (id: string) => {
+    if (!completion.has(id)) completion.set(id, inspectCompletion(id));
+    return completion.get(id)!;
+  };
+  return {checkArchive, completed, verifiedArchives};
+}
+
 export async function readDependencyContext(project: Project, {disconnected = false} = {}) {
   const guard = snapshotReader(project);
   const pending = await guard.read(journalFile,true);
@@ -145,52 +211,37 @@ export async function readDependencyContext(project: Project, {disconnected = fa
       }
     }
   }
+  let unlinked: Awaited<ReturnType<typeof unlinkedChanges>> = [];
+  if (registry && !disconnected) {
+    try {
+      unlinked = await unlinkedChanges(project, registry);
+      for (const issue of unlinked) if (!linkIssues.has(issue.storyId)) linkIssues.set(issue.storyId, issue);
+    } catch (error) {issues.push(problem(error));}
+  }
   const byId = new Map([...extraction.stories, ...gates].map(story => [story.storyId, story]));
   const reached = new Set<string>();
-  const verifiedArchives = new Set<string>();
-  const completion = new Map<string, Promise<{done: boolean; status: string | null; issues: Issue[]}>>();
-  const completed = (id: string) => {
-    if (!completion.has(id)) completion.set(id, (async () => {
-      let status: string | null = null;
-      try {
-        if (!registry || !statuses) throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Could not determine whether story ${id} is complete`);
-        const epic = tree?.epics.find(e=>e.slug === id);
-        if (epic) return {done:epic.status === 'done', status:epic.status, issues:[]};
-        const record = statuses.story(id);
-        status = record.status;
-        const kind = ticketKind(status);
-        if (kind === 'unknown') throw new CliError('DEPENDENCY_STATE_UNKNOWN', `Unknown BMAD status for story ${id}: ${status}`);
-        const link = registry.stories[id];
-        if (!link) return {done: kind === 'done', status, issues: []};
-        if (record.key !== link.statusKey || link.source !== tree?.stories.get(id)?.ticket?.index) throw new CliError('CHANGE_CONFLICT', `Source or status key changed for story ${id}`);
-        if (link.phase !== 'closed') return {done: false, status, issues: []};
-        if (link.storyFile) await reader.read(link.storyFile);
-        await verifyReceipt(project, id, link, {checkMain: false});
-        verifiedArchives.add(id);
-        if (kind !== 'done') throw new CliError('INCONSISTENT_COMPLETION', `Closed story ${id} conflicts with BMAD`);
-        return {done: true, status, issues: []};
-      } catch (caught) {return {done: false, status, issues: [{code: 'DEPENDENCY_STATE_UNKNOWN', message: `Could not verify completion of story ${id}`, storyId: id, cause: problem(caught)}]};}
-    })());
-    return completion.get(id)!;
-  };
+  const {checkArchive, completed, verifiedArchives} = completionEvidence(project, registry, tree, reader);
   const check = async (storyId: string): Promise<DependencyCheck> => {
     const own = byId.get(storyId);
-    const result: DependencyCheck = {schemaVersion: 1, storyId, epicGates: own?.epicGates ?? [], dependencyState: 'ready', dependsOn: own?.dependsOn ?? null, blockedBy: [], issues: [...extraction.issues, ...issues]};
+    const result: DependencyCheck = {...emptyDependencyCheck(storyId), epicGates: own?.epicGates ?? [], dependencyState: 'ready', dependsOn: own?.dependsOn ?? null, issues: [...extraction.issues, ...issues]};
     if (!own) {
       result.dependencyState = extraction.issues.length ? (extraction.issues.some(i => i.code === 'INVALID_BACKLOG') ? 'invalid' : 'unknown') : 'invalid';
       if (!extraction.issues.length) result.issues.push({code: 'DEPENDENCY_STORY_MISSING', message: `Story ${storyId} is missing from the available backlog`, storyId});
       return result;
     }
-    // A direct check must verify the selected archive even when it has no prerequisites.
-    if (!linkIssues.has(storyId) && registry?.stories[storyId]?.phase === 'closed')
-      result.issues.push(...(await completed(storyId)).issues);
+    // A pending operation prevents starting this story. For dependants it is an unfinished prerequisite.
+    const selected = registry?.stories[storyId];
+    if (selected && statuses && !linkIssues.has(storyId)) {
+      const issue = workflowIssue(selected, statuses.story(storyId).status);
+      if (issue) result.issues.push({...issue, storyId});
+      if (selected.phase === 'closed' && !issue) result.issues.push(...(await completed(storyId)).issues);
+    }
     if (result.issues.length) result.dependencyState = 'unknown';
-    const paths = new Map<string, string[]>([[storyId, [storyId]]]);
-    const queue = [storyId];
-    for (let i = 0; i < queue.length; i++) {
-      const id = queue[i], row = byId.get(id)!;
+    const {paths, ordered} = dependencyPaths(storyId, byId);
+    for (const id of paths.keys()) {
+      const row = byId.get(id)!;
       const conflict = linkIssues.get(id);
-      if (!conflict && registry?.stories[id]) reached.add(id);
+      if (!conflict) reached.add(id);
       if (conflict) {
         result.issues.push({...conflict, chain:paths.get(id)});
         if (result.dependencyState !== 'invalid') result.dependencyState = 'unknown';
@@ -198,19 +249,7 @@ export async function readDependencyContext(project: Project, {disconnected = fa
       result.issues.push(...row.issues.map(issue => ({...issue, chain: issue.chain ?? paths.get(id)})));
       if (row.extractionState === 'invalid') result.dependencyState = 'invalid';
       else if (row.extractionState === 'unknown' && result.dependencyState !== 'invalid') result.dependencyState = 'unknown';
-      for (const dependency of edgesOf(row)) if (!paths.has(dependency)) {
-        paths.set(dependency, [...paths.get(id)!, dependency]); queue.push(dependency);
-      }
     }
-    // Postorder puts prerequisites before their dependants; BFS above fixes shortest chains.
-    const ordered: string[] = [], visited = new Set<string>();
-    const order = (id: string) => {
-      if (visited.has(id)) return;
-      visited.add(id);
-      for (const dependency of edgesOf(byId.get(id))) order(dependency);
-      if (id !== storyId) ordered.push(id);
-    };
-    order(storyId);
     for (const id of ordered) {
       if (linkIssues.has(id)) continue;
       const state = await completed(id);
@@ -222,12 +261,21 @@ export async function readDependencyContext(project: Project, {disconnected = fa
     if (disconnected && result.dependencyState !== 'invalid') result.dependencyState = 'unknown';
     return result;
   };
-  const verifyUnchanged = async () => {
+  const verifyUnchanged = async (selected?: string) => {
+    if (selected) reached.add(selected);
     const changed: Issue[] = [];
+    if (registry && !disconnected) {
+      try {
+        for (const issue of await unlinkedChanges(project, registry)) {
+          if (reached.has(issue.storyId)) changed.push({...issue, code: 'SOURCE_CHANGED'});
+        }
+      } catch (error) {changed.push(problem(error));}
+    }
     if (tree && registry) for (const id of reached) {
       const link = registry.stories[id];
       try {
-        if (verifiedArchives.has(id)) await verifyReceipt(project, id, link, {checkMain: false});
+        if (!link) continue;
+        if (verifiedArchives.has(id)) await verifyReceipt(project, id, link, {checkMain: link.phase === 'archived'});
         else await checkTicketLink(project, tree, id, link);
       } catch (error) {
         changed.push({code: 'SOURCE_CHANGED', message: 'Link or archive changed for story ' + id, storyId: id, cause: problem(error)});
@@ -235,7 +283,7 @@ export async function readDependencyContext(project: Project, {disconnected = fa
     }
     return [...changed, ...await reader.verify(), ...await guard.verify()];
   };
-  return {extraction, backlog, epics, registry, statuses, issues, sources, linkIssues, check, verifyUnchanged};
+  return {extraction, backlog, epics, registry, statuses, issues, sources, linkIssues, unlinked, check, checkArchive, verifyUnchanged};
 }
 
 export function invalidateChangedCheck(result: DependencyCheck, issues: Issue[]) {

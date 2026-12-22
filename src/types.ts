@@ -50,7 +50,7 @@ export interface DependencyBlocker {
   chain: string[];
 }
 export interface DependencyCheck {
-  epicGates?: string[];
+  epicGates: string[];
   schemaVersion: number;
   storyId: string;
   dependencyState: DependencyState;

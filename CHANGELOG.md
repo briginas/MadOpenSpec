@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.1] · 2026-12-22
+
+- `status` and `change check` now flag missing links, unfinished operations and conflicting completion records. Independent stories remain available. Batch ticket lookups speed up both commands on larger BMAD backlogs.
+- `change close` lists unfinished tasks and distinguishes an empty checklist from unfinished work. For scripts that match message text, the diagnostic code remains `INCOMPLETE_TASKS`. Close verifies counts against the archived checklist and checks the full set of required main specifications before resuming a pending BMAD update.
+- Retrying `setup` repairs an interrupted installation record when the installed components pass verification. Creation and closure also detect changes to source files or migration state during an operation.
+- The CLI preserves Unicode across subprocess output chunks and includes `epicGates` in failed JSON checks. New proposals include project-relative source paths for use after archiving.
+- The prepare and apply skills explain how to run the bundled OpenSpec 2.1.1 CLI from the configured root.
+- Native and migrated BMAD 7 projects on 0.7.0 can upgrade directly and keep their BMAD 7.2.1 ticket links. For a new BMAD 6 migration, use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it.
+
 ## [0.7.0] · 2026-12-20
 
 - **Breaking change for scripts that match message text.** The CLI now reports progress, diagnostics and recovery steps in English, including explanations in JSON. Use structured status fields and error codes for automation. Command syntax, JSON structure and exit codes are unchanged.

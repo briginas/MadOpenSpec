@@ -10,6 +10,13 @@ import {assertWritablePath} from './project.ts';
 
 const execFileAsync = promisify(execFile);
 export const archiveSynced = (archive: Archive | null | undefined) => archive?.specsUpdated === true || archive?.specsUpdated === false && ['added', 'modified', 'removed', 'renamed'].every(key => archive.totals?.[key] === 0);
+// The pinned spec-driven schema uses tasks.md. Reuse its parser on the bytes we hashed.
+export async function countArchivedTasks(content: string): Promise<{total: number; completed: number}> {
+  const parser = new URL('./utils/task-progress.js', import.meta.resolve('@fission-ai/openspec'));
+  const {countTasksFromContent} = await import(parser.href);
+  return countTasksFromContent(content);
+}
+
 export function openSpecBin() {
   const entry = createRequire(import.meta.url).resolve('@fission-ai/openspec');
   return path.join(path.dirname(entry), '../bin/openspec.js');

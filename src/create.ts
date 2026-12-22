@@ -9,6 +9,8 @@ import {CliError} from './errors.ts';
 import {assertWritablePath, loadProject} from './project.ts';
 import {readRegistry, writeRegistry, canonicalHash, ownershipHash, withProjectLock} from './state.ts';
 import {validateInput} from './input.ts';
+import {snapshotReader} from './snapshot.ts';
+import {unlinkedChanges} from './workflow-links.ts';
 import {renderChange} from './render.ts';
 
 export const changeDirectory = (project: Project, id: string) => path.resolve(project.root, project.config.openspec.root, 'openspec/changes', id);
@@ -33,6 +35,16 @@ export async function checkTicketLink(project: Project, tree: TicketTree, id: st
   checkTicketIdentity(tree, id, link);
   const dir = link.archivePath ?? changeDirectory(project, link.changeId);
   await verifyMarker(project, id, link, await assertWritablePath(project.root, dir));
+}
+
+async function artifactExists(file: string) {
+  try {
+    if ((await lstat(file)).isFile()) return true;
+    throw new CliError('CHANGE_CONFLICT', 'Expected a regular change file', {path: file});
+  } catch (error) {
+    if (asError(error).code === 'ENOENT') return false;
+    throw error;
+  }
 }
 
 export async function createChange(project: Project, {storyId, input}: {storyId: string; input: unknown}, openspec: OpenSpec) {
@@ -62,7 +74,15 @@ export async function createChange(project: Project, {storyId, input}: {storyId:
         throw new CliError('CHANGE_CONFLICT', 'Cannot recreate a migrated link');
       if (inputHash !== previous.inputHash) throw new CliError('STORY_ALREADY_LINKED', `Story already linked to ${previous.changeId}. Refine the existing change`);
     }
-    const prepared = await validateInput(project, storyId, input, selected.ticket);
+    const orphan = (await unlinkedChanges(project, registry)).find(issue => issue.storyId === storyId);
+    if (orphan) throw new CliError('CHANGE_CONFLICT', orphan.message, {path: orphan.path});
+    const reader = snapshotReader(project);
+    const prepared = await validateInput(project, storyId, input, selected.ticket, reader);
+    const verifySources = async () => {
+      await selected.verify();
+      const [issue] = await reader.verify();
+      if (issue) throw new CliError(issue.code, issue.message, issue);
+    };
     const {key: statusKey, status: currentStatus} = selected.record;
     if (currentStatus === 'dropped') throw new CliError('CHANGE_CONFLICT', 'The ticket was dropped');
     if (ticketKind(currentStatus) === 'done') throw new CliError('STORY_COMPLETED', 'Cannot reopen a completed story');
@@ -76,10 +96,10 @@ export async function createChange(project: Project, {storyId, input}: {storyId:
     if (present) await verifyMarker(project, storyId, link, directory);
     const files = renderChange(prepared);
     // Validate every destination even when an existing file will be preserved.
-    if (present) for (const relative of [...files.keys(), '.openspec.yaml']) await assertWritablePath(directory, relative);
-    const sources = prepared.references.map(r => r.path);
-    const snapshots = await Promise.all(sources.map(async file => [file, await readFile(path.resolve(project.root, file), 'utf8')] as const));
-    await selected.verify();
+    if (present) for (const relative of [...files.keys(), '.openspec.yaml']) {
+      await artifactExists(await assertWritablePath(directory, relative));
+    }
+    await verifySources();
     if (!previous) {registry.stories[storyId] = link; await writeRegistry(project.root, registry);}
     if (!present) {
       await openspec.create(changeId);
@@ -88,16 +108,15 @@ export async function createChange(project: Project, {storyId, input}: {storyId:
     }
     const status = await openspec.status(changeId);
     if (status.schemaName !== 'spec-driven') throw new CliError('UNSUPPORTED_SCHEMA', 'The spec-driven schema is required');
-    await selected.verify();
-    for (const [file, before] of snapshots) if (await readFile(path.resolve(project.root, file), 'utf8') !== before) throw new CliError('SOURCE_CHANGED', 'Another process changed the source', {path: file});
+    await verifySources();
     for (const [relative, content] of files) {
       const file = await assertWritablePath(directory, relative);
-      if (await exists(file)) continue;
+      if (await artifactExists(file)) continue;
       await mkdir(path.dirname(file), {recursive: true});
       await assertWritablePath(directory, file);
       await writeFile(file, content, {flag: 'wx'});
     }
-    await selected.verify();
+    await verifySources();
     link.phase = 'active'; await writeRegistry(project.root, registry);
     return link;
   });

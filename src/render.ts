@@ -2,7 +2,15 @@ import type {PreparedInput} from './types.ts';
 export function renderChange(input: PreparedInput) {
   const files = new Map<string, string>();
   const capList = (isNew: boolean) => input.capabilities.filter(c => c.isNew === isNew).map(c => `- \`${c.path}\`: ${c.purpose ?? 'Update existing requirements.'}`).join('\n') || 'None.';
-  const sources = [`- [Story ${input.story.id}](${input.sourceLink})`, ...input.references.map((ref, i) => `- [${ref.requirementId ?? 'Source'}](${input.referenceLinks[i]})`)];
+  // The archive moves one level deeper. Keep a project-relative locator alongside each active link.
+  const source = (label: string, href: string, file: string) => {
+    const safePath = file.replace(/[\x00-\x1f\x60\u2028\u2029]/g, encodeURIComponent);
+    return '- [' + label + '](' + href + ')\n  - Project path `' + safePath + '`';
+  };
+  const sources = [
+    source('Story ' + input.story.id, input.sourceLink, input.story.source),
+    ...input.references.map((ref, i) => source(ref.requirementId ?? 'Source', input.referenceLinks[i], ref.path))
+  ];
   files.set('proposal.md', `# Proposal\n\n## Why\n\n${input.why}\n\n## What Changes\n\n${input.title}\n\n## Capabilities\n\n### New Capabilities\n\n${capList(true)}\n\n### Modified Capabilities\n\n${capList(false)}\n\n## Impact\n\nThis change implements Story ${input.story.id}. Record refinements here.\n\n## Sources\n\n${sources.join('\n')}\n`);
   const tasks: string[] = [];
   for (const cap of input.capabilities) {

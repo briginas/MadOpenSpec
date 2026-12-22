@@ -1,8 +1,4 @@
-"""Read independently verifiable rows when Method rejects a whole dependency graph.
-
-Only used for inspection. Keep Method's joins, resolution and plan lookup. Leave
-cycle detection to the caller so one cycle cannot hide unrelated tickets.
-"""
+"""Batch independent Method lookups, or isolate graph errors for inspection."""
 
 import importlib.util
 import json
@@ -10,12 +6,32 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-root, initiative = map(Path, sys.argv[1:])
+root, initiative = map(Path, sys.argv[1:3])
 spec = importlib.util.spec_from_file_location("tickets", root / "_bmad/method/scripts/tickets.py")
 method = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(method)
 method.load_shared(SimpleNamespace(project_root=root, no_workspace=True))
 
+
+def lookup(tree, ref):
+    """Match Method 7.2.1 cmd_find for a ticket in an explicit initiative."""
+    match = method.resolve_ticket(tree, ref)
+    home = tree["folders"][match["epic"]]
+    epic_file = home / (home.name + ".md")
+    return dict(method.public(match, tree), folder=home.name,
+                epic_file=str(epic_file) if epic_file.is_file() else None,
+                story_file=str(method.tickets_dir(home) / match["file"]) if match["file"] else None,
+                plan=str(method.plan_path(match, tree)))
+
+
+if sys.argv[3:] == ["--find-all"]:
+    tree = method.load_tree(initiative)
+    refs = [method.row_ref(ticket, tree) for ticket in tree["tickets"]]
+    print(json.dumps({ref: lookup(tree, ref) for ref in refs}, default=str))
+    sys.exit(0)
+
+# Method rejects the whole graph on a missing reference or cycle. In that case
+# expose the independently verifiable rows and leave cycle detection to the CLI.
 listed = method.load_breakdown(initiative)["epic"]
 folders = {f.name: f for f in method.epic_folders(initiative)}
 containers = {slug: method.load_container(f) for slug, f in folders.items()}
@@ -84,12 +100,7 @@ for row in resolved["tickets"]:
     item = method.public(row, resolved)
     item["error"] = row.get("error")
     tickets.append(item)
-    match = method.resolve_ticket(resolved, item["ref"])
-    home = folders[match["epic"]]
-    found[item["ref"]] = dict(method.public(match, resolved), folder=home.name,
-                              epic_file=str(home / (home.name + ".md")),
-                              story_file=str(method.tickets_dir(home) / match["file"]) if match["file"] else None,
-                              plan=str(method.plan_path(match, resolved)))
+    found[item["ref"]] = lookup(resolved, item["ref"])
 
 print(json.dumps(dict(folder=initiative.name, store=method.store_name(root, include_workspace=False),
                       container_type=method.load_container(initiative)["type"], epics=epics,

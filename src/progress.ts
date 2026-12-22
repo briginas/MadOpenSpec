@@ -14,7 +14,7 @@ export async function storyProgress(project: Project, storyId: string, openspec:
   const {tasks, completed, total} = await openspec.tasks(link.changeId);
   if (!total) throw new CliError('EMPTY_TASKS', 'The task list is empty');
 
-  if ((await context.verifyUnchanged()).length) throw new CliError('SOURCE_CHANGED', 'The BMAD source changed');
+  if ((await context.verifyUnchanged(storyId)).length) throw new CliError('SOURCE_CHANGED', 'The BMAD source changed');
   const current = tasks.findIndex(task => !task.done);
   const rows = tasks.map((task, index) => {
     const marker = task.done ? '✓' : index === current ? '→' : '○';

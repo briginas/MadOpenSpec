@@ -3,7 +3,7 @@ import type {ParseArgsOptionsConfig} from 'node:util';
 import type {OpenSpec} from './types.ts';
 import {asError} from './errors.ts';
 import {parseArgs} from 'node:util';
-import {readFile, realpath} from 'node:fs/promises';
+import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {CliError, problem} from './errors.ts';
 import {loadConfig, assertWritablePath} from './project.ts';
@@ -15,7 +15,7 @@ import {storyProgress} from './progress.ts';
 import {collectProjectStatus} from './status-project.ts';
 import {formatEpicProgress, formatStatus} from './status-text.ts';
 import {setupProject, formatSetup} from './setup.ts';
-import {extractDependencies, checkDependencies, formatExtraction, formatDependencyCheck} from './dependencies.ts';
+import {emptyDependencyCheck, extractDependencies, checkDependencies, formatExtraction, formatDependencyCheck} from './dependencies.ts';
 
 import {cliVersion as version} from './version.ts';
 import {updateProject} from './update.ts';
@@ -65,6 +65,39 @@ function required<T extends Record<string, unknown>, K extends string>(values: T
   for (const key of keys) if (typeof values[key] !== 'string' || !values[key].trim()) invalid(`Missing required option --${key}`);
 }
 
+async function runSetup(root: string, args: string[], stderr: (text: string) => void) {
+  const v = options(args, {'dry-run': {type:'boolean'}, json: {type:'boolean'}, ...stringOptions(['bmad-version','bmad-profile','openspec-root','user-name','communication-language','document-output-language'])});
+  for (const [key,value] of Object.entries(v)) if (typeof value === 'string' && !value.trim()) invalid(`Empty value for --${key}`);
+  const bmadVersion = v['bmad-version'];
+  if (bmadVersion === '6.12.4') {
+    await guardUpgrade(root);
+    throw new CliError('SETUP_CONFLICT','MadOpenSpec supports BMAD 7.2.1. For a new BMAD 6 migration, use MadOpenSpec 0.5.1.');
+  }
+  if (bmadVersion !== undefined && bmadVersion !== '7.2.1') invalid('--bmad-version must be 7.2.1');
+  const profile = v['bmad-profile'];
+  if (profile !== undefined && profile !== 'planning' && profile !== 'full') invalid('--bmad-profile must be planning or full');
+  return setupProject(root, {bmadVersion: bmadVersion ?? '7.2.1', bmadProfile:profile, dryRun:v['dry-run'], openspecRoot:v['openspec-root'], userName:v['user-name'], communicationLanguage:v['communication-language'], documentOutputLanguage:v['document-output-language']}, {log:stderr});
+}
+
+function statusOptions(args: string[]) {
+  const flags = options(args, {json: {type: 'boolean'}, summary: {type: 'boolean'}, ...stringOptions(['epic', 'just-closed'])});
+  const justClosed = flags['just-closed'];
+  if (flags.epic !== undefined && (!/^[1-9]\d*$/.test(flags.epic) || flags.json || flags.summary)) {
+    invalid('Use status --epic N separately from --json and --summary');
+  }
+  if (justClosed !== undefined && (!/^[1-9]\d*\.[1-9]\d*$/.test(justClosed) || justClosed.split('.')[0] !== flags.epic)) {
+    invalid('--just-closed requires a story ID from the selected --epic N');
+  }
+  return flags;
+}
+
+function formatFailure(error: ReturnType<typeof asError>) {
+  const remaining = error.details?.remaining;
+  const lines = [(error.code ?? 'IO_ERROR') + ': ' + error.message];
+  if (Array.isArray(remaining)) for (const task of remaining) lines.push('  - ' + task);
+  return lines.join('\n') + '\n';
+}
+
 const writeStdout = (text: string) => {process.stdout.write(text);};
 
 export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writeStdout, stdoutIsTTY = stdout === writeStdout && process.stdout.isTTY === true, stderr = text => {process.stderr.write(text);}, openspec}: {cwd?: string; stdout?: (text: string) => void; stdoutIsTTY?: boolean; stderr?: (text: string) => void; openspec?: OpenSpec} = {}) {
@@ -73,8 +106,8 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
   const jsonCheck = argv[0] === 'change' && argv[1] === 'check' && argv.includes('--json');
   let checkedStory: string | null = null;
   const jsonUpdate = argv[0] === 'update' && argv.includes('--json');
-  let jsonSetup = argv[0] === 'setup' && argv.includes('--json');
-  let jsonConnect = argv[0] === 'connect' && argv.includes('--json');
+  const jsonSetup = argv[0] === 'setup' && argv.includes('--json');
+  const jsonConnect = argv[0] === 'connect' && argv.includes('--json');
   try {
     if (argv.length === 1 && argv[0] === '--version') {stdout(`${version}\n`); return 0;}
     if (argv[0] === 'init') invalid('The init command was renamed. Use mad-openspec connect');
@@ -97,17 +130,7 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
       return 0;
     }
     if (argv[0] === 'setup') {
-      const v = options(argv.slice(1), {'dry-run': {type:'boolean'}, json: {type:'boolean'}, ...stringOptions(['bmad-version','bmad-profile','openspec-root','user-name','communication-language','document-output-language'])});
-      for (const [key,value] of Object.entries(v)) if (typeof value === 'string' && !value.trim()) invalid(`Empty value for --${key}`);
-      const bmadVersion = v['bmad-version'];
-      if (bmadVersion === '6.12.4') {
-        await guardUpgrade(root);
-        throw new CliError('SETUP_CONFLICT','MadOpenSpec supports BMAD 7.2.1. For a new BMAD 6 migration, use MadOpenSpec 0.5.1.');
-      }
-      if (bmadVersion !== undefined && bmadVersion !== '7.2.1') invalid('--bmad-version must be 7.2.1');
-      const profile = v['bmad-profile'];
-      if (profile !== undefined && profile !== 'planning' && profile !== 'full') invalid('--bmad-profile must be planning or full');
-      const report = await setupProject(root, {bmadVersion: bmadVersion ?? '7.2.1', bmadProfile:profile, dryRun:v['dry-run'], openspecRoot:v['openspec-root'], userName:v['user-name'], communicationLanguage:v['communication-language'], documentOutputLanguage:v['document-output-language']}, {log:stderr});
+      const report = await runSetup(root, argv.slice(1), stderr);
       stdout(jsonSetup ? `${JSON.stringify(report,null,2)}\n` : formatSetup(report));
       return report.issues.length ? 1 : 0;
     }
@@ -121,14 +144,8 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
     let action: string;
     let v: Record<string, string | undefined> = {};
     if (argv[0] === 'status') {
-      const flags = options(argv.slice(1), {json: {type: 'boolean'}, summary: {type: 'boolean'}, ...stringOptions(['epic', 'just-closed'])});
+      const flags = statusOptions(argv.slice(1));
       const justClosed = flags['just-closed'];
-      if (flags.epic !== undefined && (!/^[1-9]\d*$/.test(flags.epic) || flags.json || flags.summary)) {
-        invalid('Use status --epic N separately from --json and --summary');
-      }
-      if (justClosed !== undefined && (!/^[1-9]\d*\.[1-9]\d*$/.test(justClosed) || justClosed.split('.')[0] !== flags.epic)) {
-        invalid('--just-closed requires a story ID from the selected --epic N');
-      }
       jsonStatus = flags.json === true;
       const report = await collectProjectStatus(root, {openspec});
       if (flags.epic) {
@@ -192,9 +209,9 @@ export async function runCli(argv: string[], {cwd = process.cwd(), stdout = writ
     else if (jsonSetup) stdout(`${JSON.stringify({schemaVersion:1,dryRun:argv.includes('--dry-run'),steps:[],toolchain:'blocked',issues:[problem(error)],nextSteps:[]},null,2)}\n`);
     else if (jsonConnect) stdout(`${JSON.stringify({schemaVersion:1,sources:{},issues:[problem(error)]},null,2)}\n`);
     else if (jsonExtract) stdout(`${JSON.stringify({schemaVersion:1,source:{path:null,sha256:null},stories:[],issues:[problem(error)]},null,2)}\n`);
-    else if (jsonCheck) stdout(`${JSON.stringify({schemaVersion:1,storyId:checkedStory,dependencyState:'unknown',dependsOn:null,blockedBy:[],issues:[problem(error)]},null,2)}\n`);
+    else if (jsonCheck) stdout(`${JSON.stringify({...emptyDependencyCheck(checkedStory), issues: [problem(error)]},null,2)}\n`);
     else if (jsonStatus) stdout(`${JSON.stringify({schemaVersion: 1, stories: [], issues: [problem(error)]}, null, 2)}\n`);
-    else stderr(`${error.code ?? 'IO_ERROR'}: ${error.message}\n`);
+    else stderr(formatFailure(error));
     return error.code === 'INVALID_ARGUMENTS' ? 2 : 1;
   }
 }

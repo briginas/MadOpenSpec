@@ -1,12 +1,10 @@
 import {compareStoryIds, ticketKind} from './bmad7.ts';
-import type {Project, OpenSpec, StatusReport, StatusRow, StoryLink} from './types.ts';
-import path from 'node:path';
-import {readdir} from 'node:fs/promises';
+import type {Project, OpenSpec, StatusReport, StatusRow} from './types.ts';
 import {readDependencyContext} from './dependencies.ts';
-import {asError, problem, CliError} from './errors.ts';
+import {asError, problem} from './errors.ts';
 import {assertWritablePath} from './project.ts';
 import {changeDirectory, verifyMarker} from './create.ts';
-import {verifyReceipt} from './close.ts';
+import {workflowIssue} from './workflow-links.ts';
 import {emptyStatus, summarizeStatus, workflowState} from './status-summary.ts';
 
 export async function collectStatus(project: Project, openspec: OpenSpec, disconnected = false) {
@@ -16,7 +14,7 @@ export async function collectStatus(project: Project, openspec: OpenSpec, discon
   report.inputs.connection.state = disconnected ? 'missing' : 'present';
   report.inputs.initiative = context.sources.initiative;
   report.inputs.backlog = context.sources.backlog;
-  report.issues.push(...context.extraction.issues, ...context.issues);
+  report.issues.push(...context.extraction.issues, ...context.issues, ...context.unlinked);
   const byId = new Map(backlog.map(story => [story.id, story]));
   for (const id of Object.keys(registry?.stories ?? {})) if (!byId.has(id)) byId.set(id, {id, title: null, missing: true});
   for (const story of [...byId.values()].sort((a, b) => compareStoryIds(a.id, b.id))) {
@@ -39,11 +37,7 @@ export async function collectStatus(project: Project, openspec: OpenSpec, discon
     if (link) {
       try {
         if (['archived', 'closed'].includes(link.phase)) {
-          await verifyReceipt(project, story.id, link, {checkMain: false});
-          const tasks = link.receipt?.tasks;
-          if (!tasks || !(['total', 'completed', 'remaining'] as const).every(k => Number.isInteger(tasks[k]) && tasks[k] >= 0) || tasks.total < 1 || tasks.completed !== tasks.total || tasks.remaining !== 0) throw new CliError('INVALID_TASK_RECEIPT', 'No verified task counts in the receipt');
-          row.tasks = tasks;
-          if (link.phase === 'closed' && row.bmadStatus !== 'done') row.issues.push({code: 'INCONSISTENT_COMPLETION', message: 'The closed change conflicts with the BMAD status'});
+          row.tasks = await context.checkArchive(story.id, link);
         } else {
           const directory = await assertWritablePath(project.root, changeDirectory(project, link.changeId));
           await verifyMarker(project, story.id, link, directory);
@@ -55,50 +49,21 @@ export async function collectStatus(project: Project, openspec: OpenSpec, discon
           }
         }
       } catch (caught) {const error = asError(caught);row.issues.push(problem(error));}
-      const pending = ({
-        creating: ['CREATE_INCOMPLETE', 'Creation is incomplete. Retry create with the original JSON'],
-        archiving: ['RECOVERY_REQUIRED', 'Could not verify the archive result. Recovery required'],
-        archived: ['BMAD_UPDATE_PENDING', `Change archived. Resolve the BMAD error and retry mad-openspec change close ${link.changeId}`],
-        'recovery-required': ['RECOVERY_REQUIRED', 'Check the operation result. The delta will not be applied again']
-      } as Partial<Record<StoryLink['phase'], [string, string]>>)[link.phase];
-      if (pending) row.issues.push({code: pending[0], message: pending[1]});
-      if (link.phase === 'active' && row.bmadStatus === 'done') row.issues.push({code: 'INCONSISTENT_COMPLETION', message: 'BMAD reports done but the linked change is still open'});
+      const issue = workflowIssue(link, row.bmadStatus);
+      if (issue) row.issues.push(issue);
     }
     row.workflowState = workflowState(row, registry !== null && context.sources.backlog.state === 'present');
     if (story.ticket && row.issues.length && row.dependencyState === 'ready') row.dependencyState = 'unknown';
-    row.issues.push(...dependencies.issues.filter(issue => !conflict || issue.code !== conflict.code || issue.storyId !== story.id));
+    row.issues.push(...dependencies.issues.filter(issue => issue.storyId !== story.id || !row.issues.some(existing => existing.code === issue.code && existing.path === issue.path)));
     report.stories.push(row);
   }
-  if (disconnected) return finish();
-  const changes = path.resolve(project.root, project.config.openspec.root, 'openspec/changes');
-  for (const [directory, archived] of [[changes, false], [path.join(changes, 'archive'), true]] as const) {
-    try {
-      await assertWritablePath(project.root, directory);
-      for (const entry of await readdir(directory, {withFileTypes: true})) {
-        const match = (archived ? /^\d{4}-\d{2}-\d{2}-(story-\d+-\d+)$/ : /^(story-\d+-\d+)$/).exec(entry.name);
-        if (!match) continue;
-        const relative = path.relative(project.root, path.join(directory, entry.name));
-        const found = registry && Object.values(registry.stories).some(link => archived ? link.archivePath === relative : link.changeId === match[1] && !link.archivePath);
-        if (!found) {
-          const issue = {code: 'UNLINKED_CHANGE', message: `Unverified link: ${relative}`, path: relative};
-          report.issues.push(issue);
-          const row = report.stories.find(s => `story-${s.storyId.replace('.', '-')}` === match[1]);
-          if (row) {row.workflowState = 'attention'; row.issues.push(issue);}
-        }
-      }
-    } catch (caught) {const error = asError(caught);if (error.code !== 'ENOENT') report.issues.push(problem(error));}
+  const changed = await context.verifyUnchanged();
+  report.issues.push(...changed);
+  if (changed.length) for (const row of report.stories) {
+    row.workflowState = 'unknown';
+    if (row.dependencyState !== 'invalid') row.dependencyState = 'unknown';
+    row.issues.push(...changed);
   }
-  return finish();
-
-  async function finish() {
-    const changed = await context.verifyUnchanged();
-    report.issues.push(...changed);
-    if (changed.length) for (const row of report.stories) {
-      row.workflowState = 'unknown';
-      if (row.dependencyState !== 'invalid') row.dependencyState = 'unknown';
-      row.issues.push(...changed);
-    }
-    if (changed.some(i => i.path === report.inputs.backlog.path)) report.inputs.backlog.state = 'unknown';
-    return summarizeStatus(report, context.epics, statuses);
-  }
+  if (changed.some(i => i.path === report.inputs.backlog.path)) report.inputs.backlog.state = 'unknown';
+  return summarizeStatus(report, context.epics, statuses);
 }

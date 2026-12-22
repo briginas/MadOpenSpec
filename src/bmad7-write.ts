@@ -5,7 +5,7 @@ import {realpath, lstat, writeFile, readFile, rename, rm, link} from 'node:fs/pr
 import {ticketSnapshot} from './bmad7-snapshot.ts';
 import {asError, CliError} from './errors.ts';
 import {assertWritablePath} from './paths.ts';
-import {canonicalHash, readRegistry} from './state.ts';
+import {canonicalHash, guardMigration, readRegistry} from './state.ts';
 import type {Project, Registry, StoryLink} from './types.ts';
 import {readTicketTree, type TicketTree} from './bmad7.ts';
 
@@ -38,6 +38,7 @@ export async function ticketForWrite(project: Project, id: string, registry: Reg
   }
   if (registry.stories[id]) checkTicketIdentity(tree, id, registry.stories[id]);
   const verifyRegistry = async () => {
+    await guardMigration(root);
     if (canonicalHash(await readRegistry(root)) !== canonicalHash(registry))
       throw new CliError('SOURCE_CHANGED', 'The registry changed during the operation');
   };
@@ -95,6 +96,7 @@ export function prepareTicketCompletion(project: Project, id: string, registry: 
       await assertWritablePath(project.root,file);
       if (await realpath(path.dirname(file)) !== path.dirname(file))
         throw new CliError('UNSAFE_PATH', 'The plan directory changed', {path:file});
+      await guardMigration(project.root);
       if (before && info) {
         const current = await lstat(file);
         if (!current.isFile() || current.nlink !== 1 || current.ino !== info.ino || !(await readFile(file)).equals(before))

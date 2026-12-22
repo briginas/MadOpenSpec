@@ -15,7 +15,7 @@ Use `inputs`, `summary`, `epics`, `stories` and `issues` from the same report. R
 
 Exit code 1 can accompany a usable JSON report. Explain the available facts and the specific diagnostic. If the command fails, the JSON is invalid or required fields are missing, identify what remains unknown. An incomplete report cannot establish that the project has no work. Leave installation repairs to an explicit request.
 
-If status reports `VERSION_MISMATCH`, report the project and CLI versions and the recovery instruction before selecting a story. For a native or migrated BMAD 7 project on 0.5.0, 0.5.1 or 0.6.0, preview the upgrade with `mad-openspec update --dry-run`.
+If status reports `VERSION_MISMATCH`, report the project and CLI versions and the recovery instruction before selecting a story. For a native or migrated BMAD 7 project on 0.5.0, 0.5.1, 0.6.0 or 0.7.0, preview the upgrade with `mad-openspec update --dry-run`.
 
 For `BMAD6_UNSUPPORTED`, point to the [0.5.1 migration procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) before upgrading. For `MIGRATION_PENDING`, preserve the journal and backups and recover with the CLI that started the migration. Stop before choosing a ticket in either case.
 

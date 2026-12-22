@@ -1,4 +1,4 @@
-import {asError} from './errors.ts';
+import {snapshotReader} from './snapshot.ts';
 import type {Project, PreparedInput, ChangeInput, ParsedRequirement, TicketEvidence} from './types.ts';
 import {readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -40,7 +40,7 @@ export function parseRequirements(text: string) {
   return requirements;
 }
 
-export async function validateInput(project: Project, storyId: string, value: unknown, ticket: TicketEvidence): Promise<PreparedInput> {
+export async function validateInput(project: Project, storyId: string, value: unknown, ticket: TicketEvidence, reader = snapshotReader(project)): Promise<PreparedInput> {
   if (!validateSchema(value)) fail(`JSON does not match the schema: ${JSON.stringify(validateSchema.errors)}`);
   if (value.story.id !== storyId) fail('Selected story ID does not match the input');
   const source = await assertWritablePath(project.root, value.story.source);
@@ -50,19 +50,20 @@ export async function validateInput(project: Project, storyId: string, value: un
   const changeDir = path.resolve(project.root, project.config.openspec.root, 'openspec/changes', `story-${storyId.replace('.', '-')}`);
   const href = (file: string) => path.relative(changeDir, file).split(path.sep).map(part => encodeURIComponent(part).replace(/[()]/g, c => `%${c.charCodeAt(0).toString(16)}`)).join('/');
   const referenceLinks = [];
-  const references = [...value.references];
+  const references = structuredClone(value.references);
   if (ticket.leaf && !references.some(r => r.path === ticket.leaf)) references.push({path:ticket.leaf});
   for (const ref of references) {
     const file = await assertWritablePath(project.root, ref.path);
     let content;
-    try {if (!(await stat(file)).isFile()) throw new Error('not a file'); content = withoutFences(await readFile(file, 'utf8'));}
+    try {if (!(await stat(file)).isFile()) throw new Error('not a file'); content = withoutFences((await reader.read(file))!.toString('utf8'));}
     catch {throw new CliError('INVALID_REFERENCE', `Cannot read reference: ${ref.path}`, {path: ref.path});}
     if (ref.requirementId) {
       checkName(ref.requirementId, 'requirementId');
       const id = escaped(ref.requirementId);
       const declared = new RegExp(`^[ \\t]*(?:[-*+] |[0-9]+[.)] |#{1,6} )?[*\`]*${id}[*\`]*[ \\t]*(?:[:—–]|--|-[ \\t])`, 'm').test(content);
-      if (!declared && !new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:\\s*[:—-]|\\s*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Requirement ${ref.requirementId} not found in ${ref.path}`, {path: ref.path});
+      if (!declared && !new RegExp(`^\\s*(?:[-*]\\s+|#{1,6}\\s+)?(?:\\*\\*)?${id}(?:\\*\\*)?\\s*:|^#{1,6}\\s+Requirement:\\s*${id}(?:[ \\t]*(?:[:—–]|-[ \\t])|[ \\t]*$)`, 'm').test(content)) throw new CliError('INVALID_REFERENCE', `Requirement ${ref.requirementId} not found in ${ref.path}`, {path: ref.path});
     }
+    ref.path = path.relative(project.root, file);
     referenceLinks.push(href(file));
   }
   const prepared: PreparedInput = {...structuredClone(value), references, sourceLink: '', referenceLinks: []};
@@ -71,9 +72,9 @@ export async function validateInput(project: Project, storyId: string, value: un
     if (capabilityNames.has(cap.path)) fail(`Duplicate capability: ${cap.path}`);
     capabilityNames.add(cap.path);
     const file = await assertWritablePath(project.root, path.resolve(project.root, project.config.openspec.root, 'openspec/specs', cap.path, 'spec.md'));
-    let old = new Map<string, ParsedRequirement>();
-    try {old = parseRequirements(await readFile(file, 'utf8')); cap.isNew = false;}
-    catch (caught) {const error = asError(caught);if (error.code !== 'ENOENT') throw error; cap.isNew = true;}
+    const current = await reader.read(file, true);
+    cap.isNew = current === null;
+    const old = current ? parseRequirements(current.toString('utf8')) : new Map<string, ParsedRequirement>();
     if (cap.purpose) checkText(cap.purpose, 'purpose', true);
     if (cap.isNew && (!cap.purpose || [...cap.purpose.trim()].length < 50 || cap.requirements.some(r => r.operation !== 'ADDED'))) fail(`New capability ${cap.path} requires a purpose of at least 50 characters and only ADDED requirements`);
     const renames = new Map<string, ParsedRequirement>();
@@ -110,6 +111,7 @@ export async function validateInput(project: Project, storyId: string, value: un
       }
     }
   }
+  prepared.story.source = path.relative(project.root, source);
   prepared.sourceLink = href(source);
   prepared.referenceLinks = referenceLinks;
   return prepared;

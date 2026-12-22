@@ -159,7 +159,7 @@ async function plan(root: string,options: SetupOptions){
     }
     catch (caught) {const error = asError(caught);steps.push({id,expected,actual:null,action:'blocked',result:'not-run'});issues.push(problem(error.code==='ENOENT'?new CliError('SETUP_RECOVERY_REQUIRED',`Incomplete installation of ${id}. Check for missing files manually`):error));}
   }
-  return {settings,openRoot,steps,issues};
+  return {settings,openRoot,steps,issues,state};
 }
 async function checkTreePaths(root: string,directory: string): Promise<void>{
   await assertWritablePath(root,directory);
@@ -168,54 +168,113 @@ async function checkTreePaths(root: string,directory: string): Promise<void>{
   if(st.isSymbolicLink())conflict(`Symbolic link in installation target: ${directory}`);
   if(st.isDirectory())for(const name of await readdir(directory))await checkTreePaths(root,path.join(directory,name));
 }
-export async function setupProject(root: string,options: SetupOptions={},deps: {installers?: Installers; log?: (text: string) => void}={}){
-  root=await realpath(root);
-  const report: SetupReport={schemaVersion:1,dryRun:options.dryRun===true,steps:[],toolchain:'blocked',issues:[],nextSteps:[]};
-  const installers=deps.installers??makeInstallers({log:deps.log});
-  try{
-    let p=await plan(root,options);report.steps=p.steps;report.issues=p.issues;if(p.issues.length)return report;
-    await installers.prerequisite?.();
-    if(options.dryRun){report.toolchain=p.steps.every(s=>s.action==='skip')?'ready':'planned';return report;}
-    return await withProjectLock(root,async()=>{
-      p=await plan(root,options);report.steps=p.steps;report.issues=p.issues;if(p.issues.length)return report;
-      for(const s of p.steps)s.result=s.action==='skip'?'skipped':'not-run';
-      await installers.prerequisite?.();
-      const persist=()=>atomicWrite(root,setupStatePath,`${JSON.stringify({schemaVersion:1,settings:p.settings,steps:p.steps},null,2)}\n`);
-      for(const step of p.steps){
-        if(step.action==='skip')continue;
-        try{
-          step.result='running';await persist();
-          if(step.id==='bmad'){
-            await installStagedBmad(root, p.settings, installers);
-          }
-          else if(step.id==='openspec'){
-            const stage=await mkdtemp(path.join(os.tmpdir(),'mad-open-stage-'));
-            try{
-              await installers.openspec(stage);
-              if((await probeOpen(stage,stage)).action!=='skip')throw new CliError('SETUP_POSTCONDITION_FAILED','The installer did not prepare OpenSpec in the staging directory');
-              if(step.action==='install')await publishDirectory(root,path.join(p.openRoot,'openspec'),path.join(stage,'openspec'));
-              for(const name of openSkills){const dest=path.join(p.openRoot,'.agents/skills',name);if(!await exists(dest))await publishDirectory(root,dest,path.join(stage,'.agents/skills',name));}
-              const marker = await codexTargetUpdate(p.openRoot);
-              if (marker !== null) await atomicWrite(root,path.join(p.openRoot,targetMarker),marker);
-            }finally{await rm(stage,{recursive:true,force:true});}
-          }else {
-            const facts = await resolvePlanning7(root);
-            const ruleWrites = await planPlanningRule(root, 'SETUP_CONFLICT',p.settings,facts);
-            for(const name of madSkills)await copySkill(root,name);
-            for (const [file, text] of ruleWrites) await atomicWrite(root, file, text);
-          }
-          const verify = step.id === 'bmad' ? await probeBmad(root,p.settings.bmadProfile)
-            : step.id === 'openspec' ? await probeOpen(root,p.openRoot)
-            : await probeMad(root,p.settings,await resolvePlanning7(root));
-          if(verify.action!=='skip')throw new CliError('SETUP_POSTCONDITION_FAILED',`The installer did not prepare component ${step.id}`);
-          step.actual=step.expected;step.result='completed';await persist();
-        }catch (caught) {const error = asError(caught);step.result='failed';report.issues.push(problem(error));report.toolchain='failed';await persist();return report;}
-      }
-      if (!await exists(path.join(root, setupStatePath))) await persist();
-      report.toolchain='ready';report.nextSteps=['Prepare a local BMAD 7 initiative, then run mad-openspec connect separately.'];return report;
-    });
-  }catch (caught) {const error = asError(caught);report.issues.push(problem(error));return report;}
+type SetupPlan = Awaited<ReturnType<typeof plan>>;
+
+async function installStagedOpenSpec(root: string, openRoot: string, step: SetupStep, installers: Installers) {
+  const stage = await mkdtemp(path.join(os.tmpdir(), 'mad-open-stage-'));
+  try {
+    await installers.openspec(stage);
+    if ((await probeOpen(stage, stage)).action !== 'skip')
+      throw new CliError('SETUP_POSTCONDITION_FAILED', 'The installer did not prepare OpenSpec in the staging directory');
+    if (step.action === 'install') await publishDirectory(root, path.join(openRoot, 'openspec'), path.join(stage, 'openspec'));
+    for (const name of openSkills) {
+      const dest = path.join(openRoot, '.agents/skills', name);
+      if (!await exists(dest)) await publishDirectory(root, dest, path.join(stage, '.agents/skills', name));
+    }
+    const marker = await codexTargetUpdate(openRoot);
+    if (marker !== null) await atomicWrite(root, path.join(openRoot, targetMarker), marker);
+  } finally {await rm(stage, {recursive: true, force: true});}
 }
+
+async function installComponent(root: string, {settings, openRoot}: SetupPlan, step: SetupStep, installers: Installers) {
+  let verification: Probe;
+  if (step.id === 'bmad') {
+    await installStagedBmad(root, settings, installers);
+    verification = await probeBmad(root, settings.bmadProfile);
+  } else if (step.id === 'openspec') {
+    await installStagedOpenSpec(root, openRoot, step, installers);
+    verification = await probeOpen(root, openRoot);
+  } else {
+    const ruleWrites = await planPlanningRule(root, 'SETUP_CONFLICT', settings, await resolvePlanning7(root));
+    for (const name of madSkills) await copySkill(root, name);
+    for (const [file, text] of ruleWrites) await atomicWrite(root, file, text);
+    verification = await probeMad(root, settings, await resolvePlanning7(root));
+  }
+  if (verification.action !== 'skip')
+    throw new CliError('SETUP_POSTCONDITION_FAILED', 'The installer did not prepare component ' + step.id);
+}
+
+async function runSetupSteps(root: string, plan: SetupPlan, installers: Installers, report: SetupReport) {
+  const {steps, settings, state} = plan;
+  const persist = (records = steps) => atomicWrite(root, setupStatePath,
+    JSON.stringify({schemaVersion: 1, settings, steps: records}, null, 2) + '\n');
+  for (const step of steps) step.result = step.action === 'skip' ? 'skipped' : 'not-run';
+  // A crash after publication may leave every component compatible and the last step running.
+  if (steps.every(step => step.action === 'skip')) {
+    const records = [...state?.steps ?? []];
+    let changed = false;
+    for (const step of steps) {
+      const saved = records.find(record => record.id === step.id);
+      if (saved && ['completed', 'skipped'].includes(saved.result)) continue;
+      if (saved) {
+        saved.actual = step.actual;
+        saved.result = saved.action === 'skip' ? 'skipped' : 'completed';
+      } else records.push(step);
+      changed = true;
+    }
+    if (changed) await persist(records);
+  }
+  for (const step of steps) {
+    if (step.action === 'skip') continue;
+    try {
+      step.result = 'running';
+      await persist();
+      await installComponent(root, plan, step, installers);
+      step.actual = step.expected;
+      step.result = 'completed';
+      await persist();
+    } catch (error) {
+      step.result = 'failed';
+      report.issues.push(problem(error));
+      report.toolchain = 'failed';
+      await persist();
+      return report;
+    }
+  }
+  report.toolchain = 'ready';
+  report.nextSteps = ['Prepare a local BMAD 7 initiative, then run mad-openspec connect separately.'];
+  return report;
+}
+
+export async function setupProject(root: string, options: SetupOptions = {}, deps: {installers?: Installers; log?: (text: string) => void} = {}) {
+  root = await realpath(root);
+  const report: SetupReport = {schemaVersion: 1, dryRun: options.dryRun === true, steps: [], toolchain: 'blocked', issues: [], nextSteps: []};
+  const installers = deps.installers ?? makeInstallers({log: deps.log});
+  const inspect = async () => {
+    const current = await plan(root, options);
+    report.steps = current.steps;
+    report.issues = current.issues;
+    if (!current.issues.length) await installers.prerequisite?.();
+    return current;
+  };
+  try {
+    const preview = await inspect();
+    if (preview.issues.length) return report;
+    if (options.dryRun) {
+      report.toolchain = preview.steps.every(step => step.action === 'skip') ? 'ready' : 'planned';
+      return report;
+    }
+    return await withProjectLock(root, async () => {
+      const current = await inspect();
+      if (current.issues.length) return report;
+      return runSetupSteps(root, current, installers, report);
+    });
+  } catch (error) {
+    report.issues.push(problem(error));
+    return report;
+  }
+}
+
 async function installStagedBmad(root: string, settings: SetupSettings, installers: Installers) {
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'mad-bmad-stage-'));
   try {

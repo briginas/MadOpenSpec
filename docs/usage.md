@@ -6,7 +6,9 @@ Run shell commands from the **target project root**. Send skills beginning with 
 
 ## Installation and setup
 
-On a fresh project, `mad-openspec setup` installs [BMAD 7.2.1 planning](#install-bmad-7-for-codex), OpenSpec 2.1.1 with the built-in `spec-driven` schema and Codex skills. The CLI pins the installers. Check the prerequisites below before running the preview.
+On a fresh project, `mad-openspec setup` installs [BMAD 7.2.1 planning](#install-bmad-7-for-codex), OpenSpec 2.1.1 with the built-in `spec-driven` schema and Codex skills. The CLI pins the installers.
+
+Use Node.js 22.20.0 or later, npm, Git, uv and Python 3.11+ with PyYAML available to `python3 -I`. Check the interpreter with `python3 -I -B -c "import tomllib, yaml"`. Activate an environment with PyYAML if the import fails. Preview checks local prerequisites without downloading modules or creating a project lock. The installation needs network access to fetch the tagged modules. BMAD workflows run their own script dependencies through uv.
 
 | To configure | Option | Default for a new project |
 | --- | --- | --- |
@@ -30,15 +32,13 @@ For Russian documents as well, add `--document-output-language Russian` to both 
 
 To verify the selection, run `mad-openspec setup --dry-run --json` with the same flags and find the entry with `id` equal to `bmad` in `steps`. Check `expected`, `profile`, `communicationLanguage` and `documentOutputLanguage`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`.
 
-MadOpenSpec 0.7.0 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
+MadOpenSpec 0.7.1 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
 
 Fresh OpenSpec artifacts use English. Setup preserves compatible installations and their settings. It reports conflicts for incompatible versions, modified skills, conflicting explicit settings, or unsafe paths. Keep the OpenSpec store inside the project and use the built-in schema without overrides.
 
 Add `--json` to setup or its preview for `steps`, `issues`, `nextSteps`, and the overall `toolchain` result (`planned`, `ready`, `blocked`, or `failed`). If an installer fails, correct the reported issue and rerun setup. For `SETUP_RECOVERY_REQUIRED`, compare the component files with `.mad-openspec/setup-state.json` and resolve the partial installation first.
 
 ### Install BMAD 7 for Codex
-
-Use Node.js 22.20.0 or later, Git, uv and Python 3.11+ with PyYAML available to `python3 -I`. Check the interpreter with `python3 -I -B -c "import tomllib, yaml"`. Activate an environment with PyYAML if the import fails. Preview checks local prerequisites without downloading modules or creating a project lock. The installation needs network access to fetch the tagged modules. BMAD workflows run their own script dependencies through uv.
 
 ```sh
 mad-openspec setup --dry-run --json
@@ -161,15 +161,13 @@ After implementation and project checks, run `mad-openspec change close story-1-
 
 BMAD 7 sets only the selected plan's `status` to `done`. Existing metadata, comments and body stay intact. For a ticket without a plan, the CLI creates a minimal plan with the local entry ID at the location resolved by the Method reader. The CLI reads back the result before recording `closed`. It leaves story files, indexes and other tickets unchanged.
 
-For an already closed change, retry verifies the original archive, receipt and completed ticket even after later main spec edits. If a plan changes during archiving, inspect the current ticket and plan before retrying. With a recorded `archived` receipt, retrying `mad-openspec change close story-1-2` for that change rechecks the archive, main specs and ticket ownership. It skips any completed plan write and never archives a second time. If the operation stopped in `archiving` or `recovery-required`, follow the recovery instructions below.
-
 | Outcome | Next action |
 | --- | --- |
 | Incomplete tasks or invalid specs | Fix the change, run the applicable checks, and retry close. |
-| `BMAD_UPDATE_PENDING` or phase `archived` | Fix the reported BMAD issue and retry close with the same change ID. The CLI verifies the saved receipt and finishes the outstanding writes. |
-| `RECOVERY_REQUIRED` | Stop retries. Compare the operation log, archived marker, original delta, and main specs to establish which writes succeeded. A second merge or manual edit to the registry or BMAD status can hide an incomplete update. |
+| `BMAD_UPDATE_PENDING` or phase `archived` | Inspect the current plan, fix the BMAD issue and retry close with the same ID. The CLI rechecks ownership, the archive, the receipt and required main specs, then finishes outstanding writes without archiving again. |
+| `RECOVERY_REQUIRED`, phase `archiving` or `recovery-required` | Stop retries. Compare the operation log, archived marker, original delta, and main specs to establish which writes succeeded. A second merge or manual edit to the registry or BMAD status can hide an incomplete update. |
 | `PROJECT_LOCKED` | Read the PID in `.mad-openspec/write.lock`. Remove a stale lock only after verifying the process has exited. |
-| Phase `closed` | Review and commit the result. Repeating close preserves the files. |
+| Phase `closed` | Review and commit the result. Repeating close verifies the original archive, receipt and completed ticket without writing files. Later main spec edits are allowed. |
 
 Keep main spec targets inside `openspec/specs/` and remove symlinks inside the change before archive. Avoid concurrent edits while close is running. An already-synced delta can close successfully with `specsUpdated: false` and zero archive totals.
 
@@ -208,14 +206,14 @@ Send `$mad-openspec-guide` for help interpreting status or `$mad-openspec-guide 
 
 ## Update MadOpenSpec in an existing project
 
-Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1 or 0.6.0 can upgrade directly. Back up the project first.
+Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1, 0.6.0 or 0.7.0 can upgrade directly. Back up the project first.
 
 Starting with 0.7.0, scripts that match Russian messages need to switch to structured output. For example, read `workflowState` and `dependencyState` from `mad-openspec status --json` and use `issues[].code` for diagnostics. Human-readable messages can change.
 
 If you have a BMAD 6 installation, pending journal or profile backup, [resolve it before upgrading](#migrate-a-connected-bmad-6-project).
 
 ```sh
-npm install -g mad-openspec@0.7.0
+npm install -g mad-openspec@0.7.1
 mad-openspec --version
 mad-openspec update --dry-run
 mad-openspec update
@@ -248,7 +246,7 @@ JS
 
 ## Migrate a connected BMAD 6 project
 
-MadOpenSpec 0.7.0 has no `migrate` command. It refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
+MadOpenSpec 0.7.1 has no `migrate` command. It refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
 
 ### Recover an interrupted operation first
 
@@ -286,4 +284,4 @@ mad-openspec change check --story 1.2 --json
 mad-openspec change progress --story 1.2
 ```
 
-With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. Only after successful verification, [install 0.7.0, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).
+With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. Only after successful verification, [install 0.7.1, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).

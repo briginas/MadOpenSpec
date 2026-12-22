@@ -17,6 +17,7 @@ import {codexTargetUpdate, isLegacyOpenSkill, openSkillContent, openSkills, read
 // Recognized contents of earlier managed MadOpenSpec releases.
 const legacySkills: Record<string, readonly string[]> = {
   'mad-openspec-guide': [
+    'ccb9601058a0ba67464e6d8149bef91bf7f63c6e1c5b9282fd489e5ce2c930df',
     'eda1f32394420286611c43c715df25c46b7eaec84ea75d62908ece1064090d0f',
     'bd272c43981ac7e9be06c3aae6dfd32686eafa42b422d37a7ad204b4d8c128b7',
     '91b9e2b46e10e97feeaf972bf09bf773de50af6f48fb31803b206230568e7806',
@@ -24,6 +25,7 @@ const legacySkills: Record<string, readonly string[]> = {
     '9ea185491e139a528ba73af76ba7b892861507f0558e48ff057450d54a67baa6'
   ],
   'mad-openspec-prepare': [
+    'a926427c80452852f4ae1f9e4136316361356a6a5967e2f29ed7738fde7730d8',
     '31a70d8e8f437a7258087f7d8d8995aac32b3e3a1b917416be8cf155600842a0',
     'da31e3e37c1a212940ba1b59e3d7628e5fb51404d626568b66fd3ec9c948462a',
     '07f0fefcfa2cb377662e6ec6449aa937317246f7cb59ea13861981dbbdb13428',
@@ -31,6 +33,7 @@ const legacySkills: Record<string, readonly string[]> = {
     'c6b18c58e4446e5c8c2b216213fd713f374bcb1a1acd2a367112c0ec32e0c556'
   ],
   'mad-openspec-apply': [
+    '2fdc164fdbcfbbad9c3112c8182e149a8ce3849ff350d3370953915753d7d922',
     '404dcdb6ba3b7f469b730b1e0b4d4690dab3389cbca2da2296cf16ed2abc70d0',
     '98aec3e085f0a67be91e7e9a634863a91e1a152a081d5259a16e9f1e43e9dd9e',
     '20c56ad2872f20dc0b707ab120c01d504ea5d8d53784398231fd3a1087c34ec3',

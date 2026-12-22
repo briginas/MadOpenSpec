@@ -4,11 +4,13 @@ import path from 'node:path';
 import {assertWritablePath, isWithin} from './paths.ts';
 import {installationFiles, ticketScript} from './bmad7-install.ts';
 import {snapshotReader} from './snapshot.ts';
+import {journalFile, migrationPending} from './state.ts';
 import {asError, CliError} from './errors.ts';
 
 // A new file can turn an unplanned entry into a completed one without changing any index.
 export async function ticketSnapshot(root: string, initiative: string, {trackRegistry = true} = {}) {
   const reader = snapshotReader({root});
+  if (await reader.read(journalFile, true)) throw migrationPending();
   const base = await assertWritablePath(root, initiative);
   if (await realpath(base) !== base || !/^initiative-.+/.test(path.basename(base)))
     throw new CliError('INVALID_CONFIG', 'A canonical initiative directory is required', {path: initiative});
@@ -61,6 +63,6 @@ export async function ticketSnapshot(root: string, initiative: string, {trackReg
     }
     return issues;
   };
-  return {...reader, files, hashes, verify};
+  return {...reader, files, hashes, verify, hasModuleScript: Boolean(shipped)};
 }
 export type TicketSnapshot = Awaited<ReturnType<typeof ticketSnapshot>>;

@@ -3,7 +3,7 @@ import {compareStoryIds, ticketKind, type TicketStatuses} from './bmad7.ts';
 
 export function workflowState(row: StatusRow, reliable: boolean): WorkflowState {
   if (row.phase && !['active', 'closed'].includes(row.phase)) return 'attention';
-  if (row.issues.some(i => i.code === 'INCONSISTENT_COMPLETION')) return 'attention';
+  if (row.issues.some(i => i.code === 'INCONSISTENT_COMPLETION' || i.code === 'UNLINKED_CHANGE')) return 'attention';
   if (!reliable || row.issues.length || row.bmadStatus === null) return 'unknown';
   const kind = ticketKind(row.bmadStatus);
   if (kind === 'attention') return kind;

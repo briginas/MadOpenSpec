@@ -72,6 +72,7 @@ export function parseRegistry(raw: string | null): Registry {
 export async function writeRegistry(root: string, registry: unknown) {
   const content = `${JSON.stringify(registry, null, 2)}\n`;
   if (!validRegistry(registry)) throw new CliError('INVALID_REGISTRY', 'Invalid registry structure');
+  await guardMigration(root);
   await atomicWrite(root, '.mad-openspec/registry.json', content);
 }
 
