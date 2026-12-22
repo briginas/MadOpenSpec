@@ -11,6 +11,15 @@ Invoke this skill in Codex chat with the same story ID used for preparation.
 $mad-openspec-apply story 1.2
 ```
 
+For native `openspec` commands, use the OpenSpec 2.1.1 dependency bundled with MadOpenSpec. From the project root, set the path for the current shell and check the version. For a global npm installation, run
+
+```sh
+export PATH="$(npm root -g)/mad-openspec/node_modules/.bin:$PATH"
+openspec --version
+```
+
+For a local installation, use `export PATH="$PWD/node_modules/.bin:$PATH"` and verify the same version. Repeat in each new shell as needed. Once connected, run native OpenSpec steps from the saved `openspec.root` in `.mad-openspec/config.json`. Run MadOpenSpec commands from the project root.
+
 ## Select the linked change
 
 Run `mad-openspec status --json` with the installed CLI. For a local npm installation, use `npx --no-install mad-openspec`.
