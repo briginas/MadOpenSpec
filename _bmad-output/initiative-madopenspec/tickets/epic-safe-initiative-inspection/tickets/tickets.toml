@@ -1,0 +1,74 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Inspect the saved connection safely on macOS"
+description = "A trusted client can distinguish an absent connection, an empty selected index and a failed inspection using the packaged native reader. The maintainer verifies the Mac build and agrees initial resource limits with the Dashboard team."
+verify = "Run the packaged command on empty, disconnected and unsafe fixtures. Compare the four JSON examples and audit process and file activity."
+covers = ["R27","R28","R29","R30","R31","R32","R36"]
+invariants = ["C1","C2"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md","openspec/specs/project-integration/spec.md","openspec/specs/cli-distribution/spec.md","openspec/specs/workflow-status/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/epic-safe-initiative-inspection.md, Requirements and Constraints","architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, AD-11, AD-12 and AD-14, Rollout and risks","specification — openspec/specs/project-integration/spec.md, Guard an unfinished migration","specification — openspec/specs/cli-distribution/spec.md, Public CLI installation","specification — openspec/specs/workflow-status/spec.md, Document availability before connection"]
+after = []
+refine = true
+hitl = true
+risk = "high"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Identify stories in a partially readable backlog"
+description = "From the selected index the client gets ordered, scoped epic and story identities, sources, raw plan states and declared prerequisites for progress and readiness checks. The report retains verified facts when a record is damaged."
+verify = "Inspect two initiatives with shared IDs. Damage one selected plan, then the index, and compare the surviving rows and issue codes."
+covers = ["R27","R32","R33","R34","R35"]
+invariants = ["C2"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md","openspec/specs/workflow-status/spec.md","openspec/specs/story-dependencies/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/epic-safe-initiative-inspection.md, Requirements and Constraints","architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, AD-12 and AD-13, Rollout and risks","specification — openspec/specs/workflow-status/spec.md, Inspect BMAD 7 tickets without writing plans","specification — openspec/specs/story-dependencies/spec.md, Resolve structured BMAD 7 prerequisites"]
+after = [1]
+refine = true
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Explain active change progress and ownership"
+description = "For each scoped ticket the client can distinguish verified links, absent links and unknown ownership, and see trusted progress independently of readiness. Verified ownership is the basis for checking archives."
+verify = "Compare a verified active link with missing tasks, an empty checklist and a corrupt registry. Check progress independently of readiness."
+covers = ["R34","R35"]
+invariants = ["C2","C3"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md","openspec/specs/project-integration/spec.md","openspec/specs/workflow-status/spec.md","openspec/specs/change-completion/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/epic-safe-initiative-inspection.md, Requirements and Constraints","architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, AD-13, Rollout and risks","specification — openspec/specs/project-integration/spec.md, Stable story IDs and link registry","specification — openspec/specs/workflow-status/spec.md, Deterministic story states","specification — openspec/specs/change-completion/spec.md, Verify migrated links against original change evidence"]
+after = [2]
+refine = true
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Distinguish confirmed story closure from pending recovery"
+description = "Using verified ownership the client can see which stories are closed, open or uncertain before relying on them as prerequisites."
+verify = "Compare a verified unlinked completion, native and migrated closures, a pending archive and a changed receipt."
+covers = ["R34","R35"]
+invariants = ["C2","C3"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md","openspec/specs/change-completion/spec.md","openspec/specs/story-dependencies/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/epic-safe-initiative-inspection.md, Requirements and Constraints","architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, AD-13, Rollout and risks","specification — openspec/specs/change-completion/spec.md, Resume BMAD 7 completion from a verified receipt","specification — openspec/specs/story-dependencies/spec.md, Prerequisite completion"]
+after = [3]
+refine = true
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Explain blockers and refresh after evidence changes"
+description = "A client gets a fresh report with shortest blocker chains based on declared prerequisites and verified closure, including after repair. The maintainer approves only proven environments, limits and project versions for the documented package."
+verify = "Inspect a blocked story, change its evidence during refresh and retry after correction. Follow the English guide against the same package on macOS and Ubuntu."
+covers = ["R27","R28","R29","R30","R31","R32","R34","R35","R36","R37"]
+invariants = ["C1","C2","C3"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md","openspec/specs/story-dependencies/spec.md","openspec/specs/cli-distribution/spec.md","openspec/specs/workflow-status/spec.md","openspec/specs/project-integration/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/epic-safe-initiative-inspection.md, Requirements and Constraints","architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, AD-11 through AD-14, Rollout and risks","specification — openspec/specs/story-dependencies/spec.md, Verify BMAD 7 completion from current sources","specification — openspec/specs/cli-distribution/spec.md, Verify the packaged upgrade route","specification — openspec/specs/workflow-status/spec.md, Text and JSON interfaces","specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version"]
+after = [4]
+refine = true
+hitl = true
+risk = "high"

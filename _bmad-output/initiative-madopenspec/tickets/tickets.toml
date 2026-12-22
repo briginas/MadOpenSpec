@@ -19,3 +19,11 @@ title = "English interface"
 description = "Developers can use the packaged CLI and documentation in English while retaining their project languages."
 covers = ["R21", "R22", "R23", "R24", "R25", "R26"]
 after = []
+
+[[epic]]
+id = 4
+slug = "epic-safe-initiative-inspection"
+title = "Safe initiative inspection"
+description = "External clients can refresh the saved initiative from a trusted installation while treating the selected project solely as data."
+covers = ["R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37"]
+after = []

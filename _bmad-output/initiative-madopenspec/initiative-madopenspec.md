@@ -2,8 +2,8 @@
 type: initiative
 title: MadOpenSpec
 sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md"]
-companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md"]
-status: done
+companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md"]
+status: in-progress
 risk: high
 ---
 
@@ -52,6 +52,20 @@ R21–R26 cover the English interface after 0.6.0.
 - R25: MadOpenSpec shall preserve project language settings, user data and external tool output in their original languages.
 - R26: WHEN upgrading a supported BMAD 7 project from 0.6.0, MadOpenSpec shall refresh unmodified managed skills without overwriting local edits.
 
+R27–R37 cover external inspection for AI Agent Dashboard v0.1, story 1.3 (Refresh and recover).
+
+- R27: WHEN an external client requests inspection, MadOpenSpec shall return versioned JSON for the saved local initiative only.
+- R28: MadOpenSpec shall use only code and dependencies from trusted installations outside the inspected project.
+- R29: MadOpenSpec shall confine project reads to the supplied root even when path components are replaced with links.
+- R30: MadOpenSpec shall leave the inspected project unchanged on every inspection outcome.
+- R31: IF inspection fails, THEN MadOpenSpec shall report diagnostics without falling back to ordinary status or discovery.
+- R32: MadOpenSpec shall distinguish complete, disconnected, partial and unavailable inspection results.
+- R33: MadOpenSpec shall retain each identifiable story’s initiative, epic, entry and story identifiers, title, source and BMAD status.
+- R34: MadOpenSpec shall report change ownership, task counts, dependency readiness, blockers, workflow state, closure and diagnostics for each story.
+- R35: IF evidence is incomplete or conflicting, THEN MadOpenSpec shall preserve verified fields and mark affected conclusions unknown or invalid.
+- R36: MadOpenSpec shall preserve existing command behavior, output formats, exit codes and project records.
+- R37: The packaged guide shall document the trusted invocation, supported environments, result contract and error handling for external clients.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -66,18 +80,26 @@ R21–R26 cover the English interface after 0.6.0.
 - The packaged CLI completes a BMAD 7 ticket and preserves migrated history on upgrade.
 - A rejected BMAD 6 operation leaves the project intact and identifies the migration version.
 - A developer can follow the packaged guide through setup, error recovery and story closure in English while retaining non-English project content.
+- A trusted installation reports expected values for complete, disconnected, damaged and inaccessible fixtures without executing target code, changing files or reading outside the root.
 
 ## Boundaries
 
 The release supports repository-backed tickets within the project root. External trackers and cross-repository writes are outside its scope.
 
+Inspection consumes the repository ticket and archive formats delivered by epic 2. Dashboard changes and release publication are outside the inspection scope.
+
 ## References
 
 - prd — _bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md, BMAD 7 only in 0.6.0
 - architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, Support boundary for 0.6.0
+- architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, Proposed solution and Rollout and risks
 - backlog — _bmad-output/initiative-madopenspec/archive-v6/epics.md, Requirements and coverage
+- specification — openspec/specs/workflow-status/spec.md, Current story status and Report ticket and change failures
+- specification — openspec/specs/story-dependencies/spec.md, Verify BMAD 7 completion from current sources
 
 ## Notes
 
 - Decision: 2026-12-19 — Reopen the initiative for epic 2. Epic 1 and its archived BMAD 6 input remain historical evidence. The archive is excluded from new planning.
 - Decision: 2026-12-20 — Reopen the initiative for one English interface story in epic 3. Preserve both completed epics and the 0.6.0 product baseline.
+- Decision: 2026-12-22 — The maintainer declined the single-story proposal for epic 4. Review the architecture with Winston before revising the scope and story breakdown.
+- Decision: 2026-12-22 — After architecture review, the maintainer approved epic 4 with five ordered stories covering safe selection, ticket identity, progress, closure and readiness. The maintainer approved the acceptance criteria for all five stories.

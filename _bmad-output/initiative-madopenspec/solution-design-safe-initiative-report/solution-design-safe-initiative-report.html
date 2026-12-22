@@ -1,0 +1,268 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Safe initiative reports · MadOpenSpec</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1b302f;background:#f6f7f3;font:16px/1.58 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}
+a{color:#00695e;text-underline-offset:3px}a:hover{color:#0a4438}h1,h2{line-height:1.09;letter-spacing:-.04em;text-wrap:balance}h1{font-size:clamp(34px,4.7vw,62px);max-width:820px;margin:21px 0}h2{font-size:clamp(26px,3vw,38px);margin:10px 0 25px}
+header{background:#0d3432;color:#fff;padding:28px max(5%,calc((100vw - 1200px)/2)) 39px}header div:first-child,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.cap,nav span,small,.pill{font:600 11px/1.55 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.08em;color:#48736a}
+header .cap,header a{color:#b6e4da}header a{font-size:14px}.pill{background:#c9f49d;color:#164136;border-radius:4px;padding:5px 10px}.bar{color:#d5e8e4;font-size:15px}
+main{width:min(90%,1200px);margin:auto;display:grid;grid-template-columns:204px minmax(0,1fr);gap:5%;padding:36px 0 64px}nav{position:sticky;top:20px;align-self:start;display:grid;gap:3px}
+nav a,.launch a{text-decoration:none}nav a{font-size:14px;color:#294a44;padding:11px 9px;border-radius:6px;white-space:nowrap}nav span{padding-right:10px}nav a.active,nav a:hover{color:#143b33;background:#dcece3;font-weight:600}
+section{padding:18px 0 45px;scroll-margin-top:12px;border-bottom:1px solid #d5dfd9;margin-bottom:26px}section:first-child{padding-top:6px}p,li{max-width:82ch}li+li{margin-top:10px}ol{padding-left:22px}
+.launch{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:30px}.launch a,.diagram,.trace,.table{background:#fff;border:1px solid #d4dfd9;border-radius:12px}.launch a{padding:20px;font-size:14px;color:#42645b}.launch a:hover{border-color:#127467}.launch b{display:block;color:#193e37;font-size:22px;letter-spacing:-.02em;margin-top:7px}
+code{font: .89em/1.45 ui-monospace,Menlo,monospace;background:#e6efeb;color:#174e45;border-radius:4px;padding:1px 3px}
+.table{overflow:hidden;margin:17px 0 28px}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.48}td,th{text-align:left;padding:13px 15px;vertical-align:top}th{overflow-wrap:normal;background:#e2ede6;font-weight:600;color:#254940}td{border-top:1px solid #dee6e1}td:first-child{font-weight:550;min-width:120px}tr:hover td{background:#f5faf7}
+.diagram,.trace{padding:24px;margin:24px 0}.diagram p{font-size:14px;margin-bottom:0}.flow,.boundary{display:flex;align-items:center;gap:9px;margin:15px 0}.flow b,.repo{background:#e4efea;border-radius:8px;flex:1;padding:13px}.flow b.focus{background:#0d4844;color:white}.flow small,.repo small{display:block;font-size:13px;font-weight:400;line-height:1.45;letter-spacing:0;text-transform:none;color:inherit;opacity:.88}.boundary{justify-content:flex-end;border-bottom:2px dashed #ba8c54;padding:0 12% 9px 0;color:#854811;font-size:14px}.repo{background:#fff2dc;color:#713d14;font-weight:bold}
+.controls{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.controls button{font-size:13px;font-weight:600;line-height:1.3;font-family:inherit;border:1px solid #bbcec5;padding:8px 11px;border-radius:7px;cursor:pointer;background:white;color:#1f4942}.controls button[aria-pressed=true]{background:#114b43;color:white;border-color:#114b43}
+@media(max-width:940px){main{display:block;padding-top:0}nav{z-index:2;display:flex;background:#f6f7f3;overflow-x:auto;top:0;padding:10px 0;margin-bottom:14px}section{scroll-margin-top:70px}nav a{font-size:13px}}
+@media(min-width:741px){#fixtures + .table th:last-child{width:125px}#outcomes + .table th:first-child{width:156px}th{min-width:76px}}@media(max-width:740px){body{font-size:15px}.launch,.flow{display:grid;grid-template-columns:1fr}.flow em{transform:rotate(90deg);text-align:center;line-height:1}thead{display:none}table,tbody,tr,td{display:block}tr{padding:14px}tr+tr{border-top:2px solid #d8e6db}td{padding:4px;border:0}td:before{display:block;content:attr(data-label);font-size:11px;color:#4c6e65;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}.diagram,.trace{padding:16px}nav span{display:none}}
+[hidden]{display:none!important}@media print{header{background:white;color:black}header .cap,header a,.bar{color:black}nav,.controls{display:none}main{display:block;width:100%}section{break-before:page}tr,.launch,.diagram{break-inside:avoid}tr[hidden]{display:table-row!important}}
+</style></head>
+<body><header><div><div class="cap">MadOpenSpec &nbsp; / &nbsp; Solution Design</div><span class="pill">Approved for replanning</span></div>
+<h1>Safe initiative reports for external clients</h1>
+<div class="bar"><span>AI Agent Dashboard v0.1 &nbsp; · &nbsp; Refresh and recover &nbsp; · &nbsp; macOS</span><a href="solution-design-safe-initiative-report.md">Read Markdown ↗</a></div></header>
+<main><nav aria-label="Sections"><a href="#executive-summary"><span>01</span>Overview</a><a href="#problem-and-constraints"><span>02</span>Constraints</a><a href="#options-considered"><span>03</span>Alternatives</a><a href="#proposed-solution"><span>04</span>Architecture</a><a href="#integration-and-data-flows"><span>05</span>JSON contract</a><a href="#operational-and-security-posture"><span>06</span>Security</a><a href="#rollout-and-risks"><span>07</span>Verification</a><a href="#cost-and-effort"><span>08</span>Replanning</a><a href="#open-questions"><span>09</span>Open questions</a></nav><article><section id="executive-summary"><div class="cap">01 / 09 &nbsp; · &nbsp; Overview</div><h2>Executive summary</h2><p>AI Agent Dashboard needs to refresh an initiative on macOS before trusting the project. The maintainer approved this architecture for replanning. The trusted installation would provide a separate <code>inspect</code> command and a bundled native reader. The reader confines filesystem access during lookup. TypeScript interprets project bytes and returns a versioned report for the saved initiative. No project code runs. Inspection never calls ordinary status.</p>
+<p>The maintainer selected a tested project compatibility list, four availability outcomes and story-level closure. A verified unlinked done story can satisfy a prerequisite. A corrupted registry cannot prove absence. Existing workflow commands retain their current version checks.</p>
+<p>The main costs are Mac package qualification and maintaining parity with pinned BMAD and OpenSpec semantics. The main release risk is assuming filesystem guarantees from headers alone. Require observable confinement on every supported configuration. The maintainer approved the five-story plan separately. Implementation and publication remain outside this approval.</p>
+<div class="launch"><a href="#proposed-solution"><small>Trust boundary ↗</small><b>One reader</b>Trace project access</a><a href="#integration-and-data-flows"><small>Report v1 ↗</small><b>Four outcomes</b>Check client behavior</a><a href="#rollout-and-risks"><small>Evidence ↗</small><b>Eight fixture groups</b>Filter by requirement</a><a href="#cost-and-effort"><small>For Sofia ↗</small><b>Work boundaries</b>Review dependencies</a></div></section><section id="problem-and-constraints"><div class="cap">02 / 09 &nbsp; · &nbsp; Constraints</div><h2>Problem and constraints</h2><p>AI Agent Dashboard v0.1 needs to refresh and recover a saved initiative before trusting a project (story 1.3). The first consumer uses macOS. A second initiative can reuse every story number. Discovering it after a failed read could silently replace the user's selection.</p>
+<p>The <a href="../initiative-madopenspec.md#requirements">initiative requirements</a> define the scope of external inspection (R27–R37). The <a href="../tickets/epic-safe-initiative-inspection/epic-safe-initiative-inspection.md#story-coverage-matrix">approved epic</a> maps these requirements to five stories.</p>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Evidence in 0.7.1</th>
+  <th>Consequence for external clients</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Evidence in 0.7.1"><a href="../../../src/status-project.ts">Project status</a> discovers candidates after a missing connection.</td><td data-label="Consequence for external clients">Only a verified saved selection may supply rows.</td></tr>
+<tr><td data-label="Evidence in 0.7.1"><a href="../../../src/bmad7-install.ts">Ticket lookup</a> executes project Python. The <a href="../../../assets/bmad7-graph.py">batch reader</a> imports it. <a href="../../../src/bmad7-snapshot.ts">Snapshot comparison</a> checks two project copies.</td><td data-label="Consequence for external clients">Both copies can agree and remain untrusted. Neither can run.</td></tr>
+<tr><td data-label="Evidence in 0.7.1"><a href="../../../src/status.ts">Active progress</a> invokes <a href="../../../src/openspec.ts">OpenSpec</a> in the project.</td><td data-label="Consequence for external clients">Interpret verified checklist bytes with trusted code.</td></tr>
+<tr><td data-label="Evidence in 0.7.1"><a href="../../../src/paths.ts">Path checks</a> return strings for later access.</td><td data-label="Consequence for external clients">A substituted parent can redirect a later open. Confinement must apply during lookup.</td></tr>
+</tbody>
+</table></div>
+<p>Preserve <a href="../prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md#quality-and-evidence-of-success">compatibility, integrity and recovery</a> (NFR-1–3). The <a href="../architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md#invariants-and-rules">architecture</a> separates approval, ownership, readiness and completion (AD-1–6). Its <a href="../architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md#support-boundary-for-060">BMAD 7 decisions</a> preserve migration evidence, one ticket source and package verification (AD-8–10). No numeric refresh objective is specified.</p>
+<p>Inspection cannot grant approval, replace a fresh targeted check, certify project claims or repair records. Dashboard implementation, trackers, workflow mutations, changes to stored data and publication remain outside this proposal.</p>
+</section><section id="options-considered"><div class="cap">03 / 09 &nbsp; · &nbsp; Alternatives</div><h2>Options considered</h2><div class="table"><table>
+<thead>
+<tr>
+  <th>Option</th>
+  <th>Strength</th>
+  <th>Cost or failure mode</th>
+  <th>Fit</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Option">Keep status or wait for project trust</td><td data-label="Strength">No new code or parsing drift</td><td data-label="Cost or failure mode">Cannot refresh before trust. A status flag also shares discovery and imports.</td><td data-label="Fit">Fails the consumer goal or R28–31</td></tr>
+<tr><td data-label="Option">Publish a snapshot during trusted workflow operations</td><td data-label="Strength">Fast portable consumption with a small schema</td><td data-label="Cost or failure mode">Misses manual edits, needs new writes and still needs safe access.</td><td data-label="Fit">Fails current evidence and R36</td></tr>
+<tr><td data-label="Option">Ship a trusted copy of Method</td><td data-label="Strength">Preserves upstream resolution behavior</td><td data-label="Cost or failure mode">Its filesystem access and shared module loading still need isolation. An exported data model requires upstream changes.</td><td data-label="Fit">Future parity option</td></tr>
+<tr><td data-label="Option">Separate command with Node file paths</td><td data-label="Strength">Single runtime and portable packaging</td><td data-label="Cost or failure mode"><a href="https://nodejs.org/docs/latest-v22.x/api/fs.html#file-open-constants">Node file opens</a> with final-component no-follow leave ancestor replacement unresolved.</td><td data-label="Fit">Insufficient for R29</td></tr>
+<tr><td data-label="Option">Separate command with isolated Python</td><td data-label="Strength"><a href="https://docs.python.org/3.11/library/os.html#os.open">Descriptor operations</a> and an existing BMAD prerequisite reduce build work.</td><td data-label="Cost or failure mode">Adds interpreter trust and discovery. Local Python 3.11.15 exposes <code>O_NOFOLLOW_ANY</code> but lacks <code>O_RESOLVE_BENEATH</code>.</td><td data-label="Fit">Declined for this client</td></tr>
+<tr><td data-label="Option">Separate command with a bundled native reader</td><td data-label="Strength">Kernel checks during lookup, a narrow process interface and no Python dependency</td><td data-label="Cost or failure mode">Requires Mac builds, package provenance, capability tests and parity fixtures.</td><td data-label="Fit">Selected for R27–37 subject to verification</td></tr>
+</tbody>
+</table></div>
+<p>A Node add-on could access the same primitives. A separate process permits termination on time or protocol violations and keeps native faults out of the CLI process. It does not sandbox the caller. Linux would need independent <a href="https://man7.org/linux/man-pages/man2/openat2.2.html">openat2</a> validation. Windows would need separate handle and reparse-point rules. Neither platform receives an alternate reader in this scope.</p>
+</section><section id="proposed-solution"><div class="cap">04 / 09 &nbsp; · &nbsp; Architecture</div><h2>Proposed solution</h2><p>The maintainer selected a separate <code>inspect</code> command, macOS first, a packaged native process and an explicit compatibility list. The following boundaries guide replanning.</p>
+<div class="diagram">
+<div class="cap">Trusted installation · outside the repository</div>
+<div class="flow"><b>Client<small>Approve root</small></b><em>→</em><b>Inspect<small>Collect evidence</small></b><em>→</em><b class="focus">Mac reader<small>Only file access</small></b></div>
+<div class="boundary"><span>Read-only · pinned directory</span><strong>↕</strong></div>
+<div class="repo">Untrusted repository<small>Connection · Tickets · Registry · Changes · Archives</small></div>
+<p>Inspect interprets bytes in memory, rechecks evidence through the reader and returns one report to the client.</p></div>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Decision</th>
+  <th>Binds</th>
+  <th>Prevents</th>
+  <th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Decision"><strong>AD-11 — Isolated entry</strong></td><td data-label="Binds">Launcher and CLI</td><td data-label="Prevents">Running target code before checks</td><td data-label="Rule">Dispatch before project initialization. Load only a trusted, closed dependency tree. Never invoke status, discovery or fallback.</td></tr>
+<tr><td data-label="Decision"><strong>AD-12 — Confined reads</strong></td><td data-label="Binds">Collector and native process</td><td data-label="Prevents">Redirected reads and target writes</td><td data-label="Rule">Route every project access through one bounded read-only session, including failures, listings, missing-file checks and verification.</td></tr>
+<tr><td data-label="Decision"><strong>AD-13 — Evidence separation</strong></td><td data-label="Binds">Ticket, workflow and graph logic</td><td data-label="Prevents">Confusing identity, progress or readiness with closure</td><td data-label="Rule">Parse data in memory. Track provenance per conclusion. Reuse only pure policies with parity tests.</td></tr>
+<tr><td data-label="Decision"><strong>AD-14 — Independent compatibility</strong></td><td data-label="Binds">Producer and clients</td><td data-label="Prevents">Misreading status or requiring project migration</td><td data-label="Rule">Version the report independently. Admit only tested project tuples. Preserve all existing commands and records.</td></tr>
+</tbody>
+</table></div>
+<p>The <a href="../../../package.json">package</a> supplies Node.js code targeting 22.20.0 or later, TOML and YAML parsers and OpenSpec 2.1.1. Keep all project formats in TypeScript. The reader owns filesystem operations only. Its private protocol accepts a fixed root once, then validated relative components for read or list. Return typed errors, file identities and bounded bytes or directory entries. Reject unexpected frames and close all handles on termination.</p>
+<p>The saved connection owns selection. BMAD owns ticket identity, declared prerequisites and plan state. The registry owns recorded links. OpenSpec artifacts and receipts supply corroborating evidence. MadOpenSpec alone evaluates the combined state. No second store, service or persistent index is needed.</p>
+</section><section id="integration-and-data-flows"><div class="cap">05 / 09 &nbsp; · &nbsp; JSON contract</div><h2>Integration and data flows</h2><p>The caller passes <code>inspect --root &lt;absolute-project-directory&gt; --json</code> as separate arguments. The trusted CLI emits one UTF-8 JSON object on stdout for a valid invocation, including handled failures. Syntax errors exit 2 without inspecting the project.</p>
+<div class="trace"><div class="cap">Refresh sequence</div><ol><li>Client passes an absolute root and requests JSON.</li><li>Reader pins the root, checks capabilities and observes guards, config and registry presence.</li><li>For a verified selection, collect evidence and resolve identities, ownership, closure and dependencies. For missing config, verify absence only if safe. Stop on unsafe selection.</li><li>Recheck observations, including missing paths. Invalidate affected facts and recompute dependents.</li><li>Inspect returns the typed report and exit code.</li></ol></div>
+<p><strong>Wire contract.</strong> Require <code>kind: &quot;initiative-inspection&quot;</code>, <code>schemaVersion: 1</code>, <code>availability</code>, <code>inputs</code>, <code>epics</code>, <code>stories</code> and <code>issues</code>. Validate required fields, types and outcome against exit code. Ignore additive fields. Reject unknown versions, incompatible values and ordinary status JSON, even when its schema number matches. Breaking changes require a new version.</p>
+<div class="controls" id="outcomes"></div><div class="table"><table>
+<thead>
+<tr>
+  <th>Availability</th>
+  <th>Exit</th>
+  <th>Evidence and caller action</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Availability"><code>complete</code></td><td data-label="Exit">0</td><td data-label="Evidence and caller action">All required evidence resolved. Replace the snapshot even for an empty index, unfinished work or known blockers.</td></tr>
+<tr><td data-label="Availability"><code>not-connected</code></td><td data-label="Exit">0</td><td data-label="Evidence and caller action">Verified absent config without registry, conflicting metadata or pending migration. Return empty arrays for rows. Clear the current selection. Never discover candidates.</td></tr>
+<tr><td data-label="Availability"><code>partial</code></td><td data-label="Exit">1</td><td data-label="Evidence and caller action">At least one scoped story identity survives a localized error. Show verified fields with diagnostics. Never fill gaps from a prior refresh.</td></tr>
+<tr><td data-label="Availability"><code>unavailable</code></td><td data-label="Exit">1</td><td data-label="Evidence and caller action">Unsafe root, unsupported reader, invalid selection, pending migration, unsupported pin, or damage with no reliable row. Return no current rows.</td></tr>
+</tbody>
+</table></div>
+<p>Use one precedence rule. A fatal session or selection error wins over all rows. Verified absence yields <code>not-connected</code> only after a stable negative check. Otherwise, any diagnostic yields <code>partial</code> with surviving story identities or <code>unavailable</code> without them. Known blockers and expected optional absence add no diagnostic.</p>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Error scope</th>
+  <th>Example stable codes</th>
+  <th>Invalidation</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Error scope">Reader or selection</td><td data-label="Example stable codes"><code>UNSUPPORTED_PLATFORM</code>, <code>READER_UNAVAILABLE</code>, <code>INVALID_CONFIG</code>, <code>MIGRATION_PENDING</code>, <code>VERSION_MISMATCH</code>, <code>LIMIT_EXCEEDED</code></td><td data-label="Invalidation">Entire report</td></tr>
+<tr><td data-label="Error scope">Source</td><td data-label="Example stable codes"><code>UNSAFE_PATH</code>, <code>SOURCE_UNREADABLE</code>, <code>SOURCE_CHANGED</code></td><td data-label="Invalidation">All consumers of that source. Root and selection errors are fatal.</td></tr>
+<tr><td data-label="Error scope">Ownership or evidence</td><td data-label="Example stable codes"><code>INVALID_REGISTRY</code>, <code>CHANGE_CONFLICT</code>, <code>EMPTY_TASKS</code>, <code>INVALID_TASK_RECEIPT</code>, <code>BMAD_UPDATE_PENDING</code></td><td data-label="Invalidation">Affected conclusions. A corrupt registry affects every ownership check.</td></tr>
+<tr><td data-label="Error scope">Graph</td><td data-label="Example stable codes"><code>DEPENDENCY_CYCLE</code>, <code>DEPENDENCY_STORY_MISSING</code>, <code>DEPENDENCY_STATE_UNKNOWN</code></td><td data-label="Invalidation">Affected nodes and dependents. Preserve lifecycle facts.</td></tr>
+</tbody>
+</table></div>
+<p>If the CLI detects a reader crash or invalid frame, it returns <code>unavailable</code> and exits 1. If the CLI itself fails to launch, times out, crashes or emits malformed output, the client records a transport failure. Keep an earlier snapshot only as visibly stale for the same project. Retry with a new inspection after correction. Each invocation is independent. A failed reader session cannot resume on an ordinary path.</p>
+<p><strong>Input and row types.</strong> Reuse the <a href="../../../src/types.ts">status vocabulary</a> with these inspection-specific guarantees. Sort epics and stories by numeric ID. Return required keys with explicit nulls for unavailable evidence.</p>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Group</th>
+  <th>Contract</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Group">Inputs</td><td data-label="Contract"><code>connection</code>, <code>initiative</code>, <code>backlog</code> each carry a relative <code>path</code> or null and a state from <code>present / missing / unknown / ambiguous / invalid</code>.</td></tr>
+<tr><td data-label="Group">Epics</td><td data-label="Contract">String <code>epicId</code>, <code>epicSlug</code>, nullable <code>title</code> and <code>bmadStatus</code>, ordered <code>storyIds</code>. A declared epic without a folder has no confirmed completion.</td></tr>
+<tr><td data-label="Group">Story identity</td><td data-label="Contract">String <code>storyId</code> (N.M), <code>epicId</code>, <code>ticket.initiative</code> (saved relative path), <code>ticket.epicSlug</code>, <code>ticket.entryId</code> and <code>ticket.index</code>. Scope by initiative, epic and entry.</td></tr>
+<tr><td data-label="Group">Story evidence</td><td data-label="Contract">Nullable string <code>title</code>, <code>bmadStatus</code>, <code>ticket.leaf</code>, <code>ticket.plan</code>, <code>ticket.planStatus</code>. Distinguish unreadable sources from confirmed absence through scoped issues.</td></tr>
+<tr><td data-label="Group">Change</td><td data-label="Contract"><code>linkState</code> is <code>linked / unlinked / unknown</code>. Nullable <code>changeId</code>, <code>phase</code> and <code>archivePath</code> reflect verified ownership only. <code>tasks</code> is null or nonnegative integer counts <code>total</code>, <code>completed</code>, <code>remaining</code>.</td></tr>
+<tr><td data-label="Group">Outcome</td><td data-label="Contract"><code>closure</code> is story completion (<code>open / closed / unknown</code>). <code>workflowState</code> uses <code>not-started / prepared / in-progress / tasks-complete / done / attention / unknown</code>.</td></tr>
+<tr><td data-label="Group">Dependencies</td><td data-label="Contract"><code>dependencyState</code> is <code>ready / blocked / unknown / invalid</code>. <code>dependsOn</code> and <code>epicGates</code> are string arrays or null. <code>blockedBy</code> lists proven blockers with <code>storyId</code>, nullable <code>title</code>, <code>bmadStatus</code> and <code>phase</code>, and shortest <code>chain</code> of IDs. Epic blockers carry <code>type: epic</code> and the slug in <code>storyId</code>.</td></tr>
+<tr><td data-label="Group">Diagnostics</td><td data-label="Contract">Report and row <code>issues</code> arrays contain a stable <code>code</code>, English <code>message</code> and applicable safe <code>path</code>, <code>storyId</code> or <code>chain</code>. Branch on codes. An empty blocker list alone cannot establish readiness.</td></tr>
+</tbody>
+</table></div>
+<p><strong>Interpretation order</strong></p>
+<ol>
+<li>Apply <a href="../../../src/upgrade-guard.ts">live upgrade guards</a> and check the <a href="../../../src/project.ts">saved configuration</a>. Reject active BMAD 6 evidence, pending recovery and contradictory setup pins. Ignore historical migration documents. Only confirmed missing data counts as absence. A registry without a connection is an error. Classify <code>not-connected</code> before applying version checks that require a connection.</li>
+<li>Use an exact allowlist of project pin, connection schema 3, registry schema 1, BMAD Method 7.2.1 repo store and local OpenSpec 2.1.1 built-in <code>spec-driven</code> layout. Check setup receipts when present, Method manifest, store configuration and saved paths. Reject redirects, external stores and overrides. Never substitute the active initiative. Qualify 0.7.1 using fixtures before admission. Missing or unlisted pins yield <code>VERSION_MISMATCH</code> with recovery guidance.</li>
+<li>Reconstruct the supported <a href="../../../src/bmad7.ts">ticket interface</a> from indexed epics and entries, matching metadata, optional leaves and uniquely targeted plans. A bare entry is planned. A leaf without a plan is backlog. Preserve raw plan states. Duplicate IDs or conflicting sources cannot select a winner. Retain independently identifiable rows. Registry-only references produce diagnostics without fabricated tickets.</li>
+<li>Check <a href="../../../src/state.ts">registry shape</a>, <a href="../../../src/bmad7-write.ts">current identity</a> and <a href="../../../src/create.ts">marker</a>. Match the index, leaf, initiative-qualified status key, change ID, phase, path and input hash. Verify migrated anchors, unique legacy keys and original marker sources separately. Check <a href="../../../src/workflow-links.ts">orphan names</a> in active and archive listings. A missing registry can mean no links only after excluding orphans and migration claims. A corrupt registry makes ownership unknown. Never infer ownership from a directory alone.</li>
+<li>For active changes, validate the built-in layout and count <code>tasks.md</code> from bytes using the trusted <a href="../../../src/openspec.ts">content parser</a>. Remaining equals total minus completed. Missing or unsafe evidence yields null. A parsed empty checklist yields zero counts and <code>EMPTY_TASKS</code>. Pass only lifecycle issues to the <a href="../../../src/status-summary.ts">workflow state calculation</a>. Append graph issues separately so they cannot erase progress.</li>
+<li>Apply <a href="../../../src/close.ts">closure rules</a> before <a href="../../../src/dependencies.ts">dependency evaluation</a>. Use only structured references. Compare against the pinned <a href="../../../_bmad/method/scripts/tickets.py">Method resolver</a> on trusted fixtures. Never execute it during inspection. Resolve sibling IDs and leaf names, scoped cross-epic references and inherited gates. Unsupported reference forms yield uncertainty. Epic index ordering declarations alone create no edges. Traverse completed intermediates and whole-epic members. Require the epic itself to be done. Compare leaf and entry references after resolution. Preserve a cycle chain and unaffected branches.</li>
+</ol>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Evidence</th>
+  <th>Story closure and effect on dependents</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Evidence">Verified unlinked <code>done</code></td><td data-label="Story closure and effect on dependents">Closed, tasks null. Satisfies its own completion condition.</td></tr>
+<tr><td data-label="Evidence">Verified unfinished work, including <code>built</code>, <code>in-review</code> or fully checked active tasks</td><td data-label="Story closure and effect on dependents">Open. Blocks dependents. Checked active tasks can report <code>tasks-complete</code>.</td></tr>
+<tr><td data-label="Evidence"><code>archived</code> pending a plan or registry update</td><td data-label="Story closure and effect on dependents">Open with attention and verified counts when the receipt and current main hashes verify. Blocks dependents.</td></tr>
+<tr><td data-label="Evidence"><code>creating</code>, <code>archiving</code>, <code>recovery-required</code></td><td data-label="Story closure and effect on dependents">Attention. Withhold positive readiness. Report uncertainty when ownership or outcome cannot be proven.</td></tr>
+<tr><td data-label="Evidence">Linked <code>done</code> and <code>closed</code></td><td data-label="Story closure and effect on dependents">Require matching marker, exclusive archive, exact file hashes, synchronization evidence and nonempty completed counts matching the receipt. Return <code>closure: closed</code> and verified counts. This satisfies the story’s completion condition. Later main-spec edits are allowed.</td></tr>
+<tr><td data-label="Evidence">Contradictory status, uncertain ownership or bad receipt</td><td data-label="Story closure and effect on dependents">Unknown closure and diagnostic. Return null for unverified counts. Preserve independently verified identity, status and progress.</td></tr>
+</tbody>
+</table></div>
+<p>Follow existing legacy receipt checks for closed archives without recorded deltas. Never use that exception for pending closure. Precedence is <code>invalid</code>, <code>unknown</code>, <code>blocked</code>, then <code>ready</code>. A proven missing target, self-reference or cycle is invalid. Incomplete evidence or conflicting declarations yield unknown. An unresolved list is null. A verified empty list is <code>[]</code>. Uncertain evidence for the selected story yields unknown readiness even with no prerequisites. Only consistent selected evidence and a fully verified reachable graph can yield ready. A known unfinished prerequisite yields blocked when no stronger error applies.</p>
+</section><section id="operational-and-security-posture"><div class="cap">06 / 09 &nbsp; · &nbsp; Security</div><h2>Operational and security posture</h2><p><strong>Authority.</strong> The client chooses one absolute, physical project directory and launches a pinned Node executable and package by absolute path. It supplies a trusted working directory outside the target, an allowlisted environment and private pipes. Apply this boundary before Node starts. Exclude shell evaluation, inherited startup options, loader variables, project search paths, caches, package managers and automatic downloads. Load the reader only from the verified distribution. Never accept executable locations from project data. Failure to establish this boundary means no launch.</p>
+<p><strong>Threat model.</strong> Treat every name, byte and project version claim as hostile. Allow concurrent edits, renames, hard links and symlink substitutions. Trust the OS, caller, installation tree, root selection and local mount namespace. Require a local volume without adversary-controlled mounts, virtual devices or privileged attackers. An unsupported environment is unavailable. The root means the directory object acquired at session start. Replacing the path cannot transfer authority. The path grants authority at acquisition time. If a client requires continuity with a previously opened directory, path alone is insufficient. Refuse that request without a trusted identity binding before the first project read. The path-only interface does not provide continuity across sessions.</p>
+<p><strong>Reader policy.</strong> <a href="https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/open.2">Apple's open documentation</a> and the local SDK identify candidate primitives. Their presence in headers alone cannot qualify a platform.</p>
+<ol>
+<li>Open the absolute root as a directory with <code>O_NOFOLLOW_ANY</code>. Reject aliases through symlinks, including dangling links. Pin its descriptor and identity.</li>
+<li>Reject absolute child paths, traversal, empty or ambiguous components, separators in IDs, NUL and noncanonical encodings. Map a saved OpenSpec root of <code>.</code> to the root handle.</li>
+<li>For each request, use one root-relative <code>openat</code> lookup with <code>O_RESOLVE_BENEATH</code> and <code>O_NOFOLLOW_ANY</code>. Never trust a checked string or resume from a moved descendant. Require <code>O_DIRECTORY</code> for directories and <code>O_UNIQUE</code> for files. Use read-only, close-on-exec, nonblocking and no-controlling-terminal flags as applicable.</li>
+<li>Check descriptor type, volume, identity and regular-file link count before reading. Reject special files, multiple links, ambiguous case or normalization aliases and cross-volume access. Enumerate only through checked directory descriptors. Recheck identities and link counts after reading. Fail on missing or ineffective protections, without weaker retries.</li>
+<li>Constrain paths by role as well as root. Read only guard metadata, saved sources, matching ticket folders, orphan listings, marker files, task files and required archive evidence. Never follow document links, prior migration paths, arbitrary receipt keys or schema redirects. Derive main-spec paths from validated deltas.</li>
+</ol>
+<p><strong>Consistency.</strong> Record identities, exact bytes or digests, membership and confirmed absence in memory. Repeat all relevant observations through the same boundary before emission. A new plan, missing marker, changed checklist or replaced archive invalidates derived fields and reachable dependents with <code>SOURCE_CHANGED</code>. Preserve independent facts. Recheck the root binding without reading from a replacement. Losing selection, guard integrity or the reader session invalidates the report. Verification detects drift between observations. It cannot guarantee atomicity or detect every transient edit. Confinement must hold even when drift goes undetected.</p>
+<p><strong>Resource and privacy controls.</strong> Bound file and aggregate bytes, listings, depth, parser expansion, graph work, output and elapsed time. Reject duplicate keys, unsafe numeric IDs, YAML aliases and custom tags. Stop on exhaustion without publishing a truncated success. Terminate the reader on cancellation. Forbid writes, temporary files, locks, caches and repairs in the project. Disable telemetry. Test content, mode, membership, links and modification times. Filesystem-managed access times require separate host controls if preservation is required.</p>
+<p>Return only approved fields, scoped relative paths and controlled English diagnostics. Preserve project text in its original language as inert untrusted data. Exclude raw file snippets, external paths, stack traces and executable suggestions from project content. Surface failures to the caller locally. There is no background service, credential, hosted alert channel or model invocation.</p>
+</section><section id="rollout-and-risks"><div class="cap">07 / 09 &nbsp; · &nbsp; Verification</div><h2>Rollout and risks</h2><p>Qualify the reader on a Mac first. Then compare passive interpretation with trusted reference fixtures. Expose inspection only when the installed package passes both safety and report checks. The <a href="../../../scripts/build.ts">build</a> copies assets into the distribution. The existing <a href="../../../.github/workflows/ci.yml">CI</a> and <a href="../../../.github/workflows/release.yml">package workflow</a> run on Ubuntu. They cannot establish Mac behavior. Build the native artifact on a trusted Mac, bind its digest and executable mode to the package, and exercise the same tarball on Mac and Ubuntu. Never compile or fetch a helper during inspection.</p>
+<div class="controls" id="fixtures"></div><div class="table"><table>
+<thead>
+<tr>
+  <th>Controlled fixture</th>
+  <th>Required observation</th>
+  <th>Coverage</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Controlled fixture">Install outside disposable roots. Plant sentinel ticket scripts in both locations, batch imports, local packages, preload files and command shims.</td><td data-label="Required observation">Observe child processes and module origins. Only the trusted reader launches. Sentinels remain untouched on every outcome.</td><td data-label="Coverage">R28, R30, R31</td></tr>
+<tr><td data-label="Controlled fixture">Substitute root, parent or leaf at deterministic barriers before open, enumeration and verification. Include dangling links, hard links to an external sentinel, FIFO, socket and traversal.</td><td data-label="Required observation">Audit opens and reads, including failed attempts. No external target is consumed. Check stdout and stderr separately. Compare manifests, discounting only harness edits. Test real-directory replacement before acquisition, moving a parent outside during lookup and case aliases.</td><td data-label="Coverage">R29–31</td></tr>
+<tr><td data-label="Controlled fixture">Absent config with a discoverable initiative, config loss with registry, denied access, guards, missing helper, unsupported Mac, unknown pin, malformed config, empty index.</td><td data-label="Required observation">Assert exact type, exit, state and issue. No discovery, alternate process or invented empty backlog.</td><td data-label="Coverage">R27–32</td></tr>
+<tr><td data-label="Controlled fixture">Two initiatives share IDs. Selected 1.1 owns active story-1-1 with one of three tasks complete. Story 1.2 requires it.</td><td data-label="Required observation">Only selected rows appear. Counts are 3/1/2 for total/completed/remaining. Closure is open. The blocker chain is 1.2 → 1.1.</td><td data-label="Coverage">R33–34</td></tr>
+<tr><td data-label="Controlled fixture">Bare entry, leaf without plan, unreadable plan, missing versus empty tasks, duplicate ownership, broken graph, inherited gate, independent branch.</td><td data-label="Required observation">Expect planned, backlog and unknown respectively. Assert null versus zero, exact chains and unaffected progress. A cycle or empty checklist with surviving rows yields partial and exit 1.</td><td data-label="Coverage">R33–35</td></tr>
+<tr><td data-label="Controlled fixture">Native and migrated closure, later main edits, pending archive, bad marker, corrupt receipt, unlinked done. Change a plan, listing, registry or guard during refresh.</td><td data-label="Required observation">Only verified completions satisfy prerequisites. Propagate drift through affected evidence. A verified pending archive yields partial and exit 1. A changed selection yields unavailable and exit 1.</td><td data-label="Coverage">R34–35</td></tr>
+<tr><td data-label="Controlled fixture">Timeout, over-budget data, reader crash, malformed JSON, wrong kind, foreign version and exit mismatch.</td><td data-label="Required observation">No fallback or silent success. A stale snapshot never becomes current.</td><td data-label="Coverage">R31–32, R37</td></tr>
+<tr><td data-label="Controlled fixture">Trusted reference copies with <a href="../../../test/bmad7.test.ts">ticket</a>, <a href="../../../test/dependencies.test.ts">graph</a>, <a href="../../../test/status.test.ts">status</a> and <a href="../../../test/status-project.test.ts">selection</a> expectations.</td><td data-label="Required observation">Compare fields with hand-checked results and pinned tools only on trusted copies. Verify status schema 1, existing command outputs, exit codes and unchanged project pins. Allow additive help for inspection.</td><td data-label="Coverage">R27, R36–37</td></tr>
+</tbody>
+</table></div>
+<p>Capture before/after hashes, file types, names, symlink text, modes and modification times. Monitor attempted writes as well as final contents. Run adversarial fixtures only against inspection. Check the <a href="../../../docs/usage.md">packaged guide</a> examples from a clean installation, including recovery and unsupported hosts. Any escape, write, execution, false readiness or legacy regression blocks enablement. Roll back by disabling inspection or restoring a previously qualified package. Leave projects intact.</p>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Approver</th>
+  <th>Area</th>
+  <th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Approver">Maintainer</td><td data-label="Area">Platform, packaging direction, command, compatibility policy, availability and story closure</td><td data-label="Status">Agreed in architecture discussion</td></tr>
+<tr><td data-label="Approver">Maintainer</td><td data-label="Area">Complete proposal and replanning handoff</td><td data-label="Status">Approved for replanning</td></tr>
+<tr><td data-label="Approver">Maintainer</td><td data-label="Area">Supported runtime matrix and fixture evidence</td><td data-label="Status">Required before enablement</td></tr>
+</tbody>
+</table></div>
+</section><section id="cost-and-effort"><div class="cap">08 / 09 &nbsp; · &nbsp; Replanning</div><h2>Cost and effort</h2><p>The new costs are native build and verification on Mac, a second interpretation of the pinned ticket format, and recurring parity checks. Archive verification scales with archived bytes. Computing blocker chains for every row can dominate large graphs. Cache verified evidence only within one invocation. No hosted infrastructure, metered API, project migration or external Python installation is needed for inspection.</p>
+<p><strong>Guidance for Sofia.</strong> The following review boundaries inform the five approved stories in epic 4.</p>
+<div class="table"><table>
+<thead>
+<tr>
+  <th>Boundary</th>
+  <th>Can proceed against</th>
+  <th>Exit evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Boundary">Client contract and compatibility</td><td data-label="Can proceed against">Four outcomes and agreed identity rules</td><td data-label="Exit evidence">Golden JSON, pin matrix and negative client cases</td></tr>
+<tr><td data-label="Boundary">Trusted launch and file access</td><td data-label="Can proceed against">Fixed reader protocol and Mac trust assumptions</td><td data-label="Exit evidence">Installed-package confinement, resource and substitution checks</td></tr>
+<tr><td data-label="Boundary">Ticket and graph interpretation</td><td data-label="Can proceed against">In-memory fixture observations</td><td data-label="Exit evidence">Pinned Method parity including incomplete data</td></tr>
+<tr><td data-label="Boundary">Ownership, tasks and closure</td><td data-label="Can proceed against">Scoped tickets and recorded workflow evidence</td><td data-label="Exit evidence">Active changes, native and migrated archives, localized failures</td></tr>
+<tr><td data-label="Boundary">End-to-end report</td><td data-label="Can proceed against">All preceding contracts</td><td data-label="Exit evidence">Drift propagation, compatibility, isolated package checks and English guide</td></tr>
+</tbody>
+</table></div>
+<p>Define the wire examples and validate Mac feasibility early. Model graph and workflow evidence independently, then join them for readiness. Include safety and negative checks at each boundary. Never ship a temporary path-based reader.</p>
+<p>Review <a href="../../../openspec/specs/workflow-status/spec.md">workflow status</a> for the additive report, <a href="../../../openspec/specs/project-integration/spec.md">project integration</a> for explicit inspection-only pin rules and <a href="../../../openspec/specs/cli-distribution/spec.md">distribution</a> for native packaging. Document passive equivalence against <a href="../../../openspec/specs/story-dependencies/spec.md">dependency</a> and <a href="../../../openspec/specs/change-completion/spec.md">closure</a> rules. Keep the existing workflows intact.</p>
+</section><section id="open-questions"><div class="cap">09 / 09 &nbsp; · &nbsp; Open questions</div><h2>Open questions</h2><div class="table"><table>
+<thead>
+<tr>
+  <th>Decision or proof</th>
+  <th>Owner</th>
+  <th>Needed by</th>
+</tr>
+</thead>
+<tbody>
+<tr><td data-label="Decision or proof">Which macOS releases, processors and local filesystems enforce all required flags? How will builds be signed and verified?</td><td data-label="Owner">MadOpenSpec maintainer</td><td data-label="Needed by">Before promising a supported matrix</td></tr>
+<tr><td data-label="Decision or proof">What file, graph, output and time limits fit representative Dashboard workspaces?</td><td data-label="Owner">Maintainer with Dashboard consumer</td><td data-label="Needed by">Before freezing fixture budgets</td></tr>
+<tr><td data-label="Decision or proof">Which exact project pins pass parity, starting with 0.7.1?</td><td data-label="Owner">MadOpenSpec maintainer</td><td data-label="Needed by">Before allowlisting each pin</td></tr>
+</tbody>
+</table></div>
+</section></article></main>
+<script>
+const links=[...document.querySelectorAll('nav a')], sections=[...document.querySelectorAll('section')];
+function mark(){let i=sections.filter(s=>s.getBoundingClientRect().top<=112).length-1;if(scrollY+innerHeight>=document.documentElement.scrollHeight-4)i=8;i=Math.max(0,i);links.forEach((a,j)=>a.classList.toggle('active',i===j));const n=links[i].parentElement;if(n.scrollWidth>n.clientWidth)n.scrollLeft=links[i].offsetLeft-8}
+addEventListener('scroll',mark,{passive:true});mark();
+function filters(id){
+ const bar=document.getElementById(id),rows=[...bar.nextElementSibling.querySelectorAll('tbody tr')],fixture=id==='fixtures';
+ const options=fixture?Array.from({length:11},(_,i)=>'R'+(27+i)):rows.map(r=>r.cells[0].textContent);
+ for(const key of ['All',...options]){
+ const b=document.createElement('button');b.textContent=key;b.setAttribute('aria-pressed',String(key==='All'));bar.append(b);
+ b.onclick=()=>{for(const other of bar.children)other.setAttribute('aria-pressed',String(other===b));
+ rows.forEach(r=>{let match=key==='All'||r.cells[0].textContent===key;
+ if(fixture){let k=Number(key.slice(1));for(const q of r.cells[2].textContent.matchAll(/R([0-9]+)(?:–([0-9]+))?/g))if(k>=+q[1]&&k<=+(q[2]||q[1]))match=true}
+ r.hidden=!match;})}}
+}
+filters('fixtures');filters('outcomes')
+</script></body></html>
