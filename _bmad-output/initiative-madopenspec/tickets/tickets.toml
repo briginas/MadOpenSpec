@@ -27,3 +27,11 @@ title = "Safe initiative inspection"
 description = "External clients can refresh the saved initiative from a trusted installation while treating the selected project solely as data."
 covers = ["R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37"]
 after = []
+
+[[epic]]
+id = 5
+slug = "epic-installable-inspection"
+title = "Installable initiative inspection"
+description = "Maintainers install the qualified inspector through npm and update a connected project without losing its history."
+covers = ["R1", "R19", "R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37"]
+after = [{ epic = 2, needs = "verified BMAD 7 package checks" }, { epic = 3, needs = "English CLI and packaged guide" }, { epic = 4, needs = "verified inspection reports and native reader" }]

@@ -81,12 +81,13 @@ R27–R37 cover external inspection for AI Agent Dashboard v0.1, story 1.3 (Refr
 - A rejected BMAD 6 operation leaves the project intact and identifies the migration version.
 - A developer can follow the packaged guide through setup, error recovery and story closure in English while retaining non-English project content.
 - A trusted installation reports expected values for complete, disconnected, damaged and inaccessible fixtures without executing target code, changing files or reading outside the root.
+- A maintainer can install the approved 0.8.0 package from npm and inspect a project explicitly updated to 0.8.0 on the qualified configuration.
 
 ## Boundaries
 
 The release supports repository-backed tickets within the project root. External trackers and cross-repository writes are outside its scope.
 
-Inspection consumes the repository ticket and archive formats delivered by epic 2. Dashboard changes and release publication are outside the inspection scope.
+Inspection consumes the repository ticket and archive formats delivered by epic 2. Epic 4 covers the private inspection trial. Epic 5 covers public distribution and installation of MadOpenSpec 0.8.0 with qualified inspection. Dashboard changes remain outside the initiative.
 
 ## References
 
@@ -103,3 +104,4 @@ Inspection consumes the repository ticket and archive formats delivered by epic 
 - Decision: 2026-12-20 — Reopen the initiative for one English interface story in epic 3. Preserve both completed epics and the 0.6.0 product baseline.
 - Decision: 2026-12-22 — The maintainer declined the single-story proposal for epic 4. Review the architecture with Winston before revising the scope and story breakdown.
 - Decision: 2026-12-22 — After architecture review, the maintainer approved epic 4 with five ordered stories covering safe selection, ticket identity, progress, closure and readiness. The maintainer approved the acceptance criteria for all five stories.
+- Decision: 2026-12-26 — The maintainer approved epic 5 and story 5.1 for the 0.8.0 release and installation. The public release requires separate qualification and approval of its exact archive.

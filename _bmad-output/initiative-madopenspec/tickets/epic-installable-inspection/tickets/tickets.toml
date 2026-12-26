@@ -1,0 +1,14 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Install MadOpenSpec 0.8.0 with inspection"
+description = "A maintainer approves one verified 0.8.0 package for npm. A developer installs it and inspects a project upgraded from 0.7.1."
+verify = "Compare the approved tarball to npm, install it in the active profile and inspect an upgraded copy on the qualified Mac. Check Ubuntu refusal."
+covers = ["R1", "R19", "R27", "R28", "R29", "R30", "R31", "R32", "R33", "R34", "R35", "R36", "R37"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md", "openspec/specs/cli-distribution/spec.md", "openspec/specs/project-integration/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-installable-inspection/epic-installable-inspection.md, Requirements and Constraints", "architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, Rollout and risks", "specification — openspec/specs/cli-distribution/spec.md, Tagged CLI releases and Gate inspection enablement on the installed package", "specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version and Qualify inspection pins independently of workflow versions"]
+after = ["2.3", "3.1", "4.5"]
+refine = true
+hitl = true
+risk = "high"
