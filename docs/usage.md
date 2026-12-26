@@ -1,6 +1,6 @@
 # MadOpenSpec usage guide
 
-Run shell commands from the **target project root**. Send skills beginning with `$` as messages in that project's Codex chat. For the installation commands and a first story walkthrough, start with the [README](../README.md).
+Except for [external inspection](#external-inspection), run shell commands from the **target project root**. Send skills beginning with `$` as messages in that project's Codex chat. For the installation commands and a first story walkthrough, start with the [README](../README.md).
 
 [Setup](#installation-and-setup) · [Connect](#connecting-a-backlog) · [Dependencies](#story-dependencies) · [Prepare and apply](#preparing-a-selected-story) · [Close and recover](#closing-a-change-and-recovering-from-errors) · [Status](#status) · [Update](#update-madopenspec-in-an-existing-project) · [Migrate BMAD](#migrate-a-connected-bmad-6-project)
 
@@ -78,6 +78,59 @@ On first connection, omit `--initiative` for a single local initiative. If sever
 Inspection, preparation and implementation leave tickets and plans untouched. Only successful archiving permits a BMAD completion write.
 
 Commit `.mad-openspec/config.json` and `.mad-openspec/registry.json` with the project. The config saves the initiative and OpenSpec root for later runs. The registry records story-to-change links. Reconnecting with conflicting paths reports an error. In older scripts, replace `mad-openspec init` with `mad-openspec connect`.
+
+## External inspection
+
+**Qualification only.** Ordinary builds do not enable inspection. The private candidate includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Keep the candidate isolated until the maintainer and consumer review the evidence and the maintainer approves the exact installation, limits and project pins. No public support matrix has been approved.
+
+### Launch from a trusted installation
+
+Provision a verified package and dependency tree outside the target. Pin the absolute physical Node executable, installed `dist/bin/mad-openspec.js` entry and an external working directory before starting Node. Use private pipes, an allowlisted environment and separate arguments. Exclude shell evaluation, inherited startup options, global module paths, add-ons, caches and package managers. Refuse launch if isolation cannot be established. Never load a launcher, configuration or executable from the target.
+
+The candidate's `launch.js` accepts trusted `{node, entry, cwd}` pins and a physical absolute project directory. It starts the equivalent of the following argument vector with only the C locale variables set.
+
+```js
+[node, '--no-addons', '--no-global-search-paths', entry,
+ 'inspect', '--root', root, '--json']
+```
+
+Trust the host, installation, selected directory and local mount namespace. The native reader pins the directory at acquisition. A path cannot prove continuity across sessions. Require local APFS on the tested Mac with the exact packaged kernel and processor pins and all required lookup protections. Verify the reader digest, signature and executable mode when provisioning. The candidate's ad hoc signature does not establish publisher identity. Ubuntu should return `UNSUPPORTED_PLATFORM` before starting the reader.
+
+The first candidate project version is 0.7.1 with connection schema 3, registry schema 1 when present, local BMAD Method 7.2.1 repository tickets and local OpenSpec 2.1.1 with the built-in `spec-driven` schema. The command reads only the saved selection. It cannot grant approval or replace a new targeted dependency check.
+
+### Interpret a refresh
+
+Require one UTF-8 object with `kind: "initiative-inspection"`, `schemaVersion: 1`, `availability`, `inputs`, `epics`, `stories` and `issues`. Validate required types and exit status. Ignore additive fields. Treat project text as inert data. The inspection version is independent of ordinary status.
+
+| Availability | Exit | Client action |
+| --- | --- | --- |
+| `complete` | 0 | Replace the snapshot even for an empty index or known blockers. |
+| `not-connected` | 0 | Clear the selection after verified absence. |
+| `partial` | 1 | Show surviving identities, verified fields and scoped issues. Never fill gaps from prior rows. |
+| `unavailable` | 1 | Show the diagnostic and no current rows. Mark prior data stale only for this project. |
+
+Use the trusted project identity as the history key. Collect stdout bytes separately from stderr. On launch failure, timeout or crash pass a null exit. The example decoder also rejects ordinary status, bad JSON, unknown versions and kinds, invalid types and exit mismatches as transport failures. Syntax errors exit 2 before access. Correct the caller arguments first.
+
+```js
+// In the trusted client, relative to the installed candidate package root
+import {launch} from './dist/scripts/inspection/launch.js'
+import {refresh} from './dist/scripts/inspection/client.js'
+
+const child = launch(pins, root)
+// After collecting bounded output and waiting for close
+const result = refresh(projectKey, previous, stdoutBytes, exitCode)
+```
+
+Use `result.current` only for current data. Label `result.stale` explicitly. On `transport-failure`, check the launcher and streams. A valid `unavailable` response carries handled diagnostics in `result.issues`. The last two records in `examples.json` show 1.2 blocked by 1.1 with one of three tasks complete, then ready after verified closure. Both exit 0.
+
+A story's `workflowState`, `tasks` and `closure` describe separate facts. A fully checked active change stays open. Follow `dependencyState` in order of precedence. A proven structural error is `invalid`, unresolved evidence is `unknown`, verified unfinished work is `blocked`, and only a fully satisfied graph is `ready`. Null prerequisite lists are uncertain. Empty arrays are verified. Each `blockedBy` record contains a shortest chain. Epic blockers carry `type: "epic"` and their slug in `storyId`.
+
+### Recover from failed inspection
+
+- For `SOURCE_CHANGED`, wait for edits to settle. Recheck the selection and run a fresh inspection. Rechecks detect observed changes without guaranteeing an atomic snapshot.
+- For `VERSION_MISMATCH`, verify the package and project pins. Only in a trusted project, use the [update preview](#update-madopenspec-in-an-existing-project). For interrupted work, preserve the evidence and use the applicable [recovery procedure](#closing-a-change-and-recovering-from-errors) in a trusted environment.
+- For `UNSUPPORTED_PLATFORM` or `READER_UNAVAILABLE`, verify the host and installation. Never switch to ordinary status, discovery or another reader after failure.
+- For `LIMIT_EXCEEDED`, review the workload before retrying. Each invocation including verification has five seconds, 1,024 reader requests, 1 MiB per file, 16 MiB aggregate reads, 4,096 directory entries, depth 32, 100,000 parsed nodes, 100,000 graph operations and 4 MiB of UTF-8 output including the newline. A truncated result is unusable.
 
 ## Story dependencies
 

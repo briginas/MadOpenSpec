@@ -174,3 +174,105 @@ The CLI MUST omit retired document options from help and reject them as invalid 
 #### Scenario: Manual leaf override
 - **WHEN** a caller passes `--story-file` to `change create`
 - **THEN** the CLI exits with 2 without creating a link or changing any files
+
+### Requirement: Verify the saved selection for inspection
+
+Inspection SHALL check live migration and setup evidence and use only the saved local initiative. It MUST require stable, repeated confirmation of missing configuration without a registry, conflicting metadata or pending recovery before reporting `not-connected`. It MUST recheck all observations, including absences, before reporting success.
+
+#### Scenario: Disconnected project with discoverable tickets
+- **WHEN** the absence checks succeed even though local tickets exist
+- **THEN** inspection returns `not-connected`, exit 0, missing connection and empty row and issue arrays without searching for initiatives
+
+#### Scenario: Lost or invalid connection
+- **WHEN** a registry survives a missing config, the config is malformed or access is denied
+- **THEN** inspection returns `unavailable` with the applicable configuration or access diagnostic and no rows
+
+#### Scenario: Live and historical guards
+- **WHEN** a pending migration or live BMAD 6 installation is detected
+- **THEN** inspection returns `unavailable` with `MIGRATION_PENDING` or `BMAD6_UNSUPPORTED` respectively
+- **AND** historical migration documents alone do not block inspection
+
+#### Scenario: Selection changes during the session
+- **WHEN** the root binding, guards, saved selection or empty index changes between observations
+- **THEN** inspection discards the result and reports `unavailable` with `SOURCE_CHANGED` for drift without consuming replacement data outside the acquired root
+
+### Requirement: Restrict inspection to tested project configurations
+
+For a saved connection the reader and CLI SHALL admit only tested combinations of CLI pin, schema 3 connection, schema 1 registry when present, local BMAD Method 7.2.1 repository store and local OpenSpec 2.1.1 built-in `spec-driven` layout. They MUST check saved paths, manifests, store settings and any setup receipt before reading tickets. This list MUST NOT relax workflow version checks.
+
+#### Scenario: Missing or unlisted project pin
+- **WHEN** a connected project lacks a CLI pin or its pin has not passed qualification
+- **THEN** the result is `unavailable` with `VERSION_MISMATCH`, recovery guidance and no rows
+
+#### Scenario: Incompatible evidence under a candidate pin
+- **WHEN** a fixture uses an external store, redirected schema, contradictory setup receipt or unsupported metadata version
+- **THEN** inspection rejects the selection before reporting tickets or following redirects
+
+### Requirement: Verify change ownership during inspection
+
+Inspection SHALL report `linkState` as `linked` only for a unique match between the saved ticket, registry, change location and link marker. It MUST verify the index, scoped status key, leaf or confirmed absence, change ID, phase, path and input hash. It MUST expose `changeId`, `phase` and any applicable `archivePath` only for verified ownership.
+
+#### Scenario: Same number and a new title
+- **GIVEN** two initiatives contain 1.1 and the selected ticket owns active `story-1-1`
+- **WHEN** the selected title changes without changing the ticket identity
+- **THEN** the row remains `linked` to `story-1-1` with phase `active` and null `archivePath`
+- **AND** the other initiative supplies no facts
+
+#### Scenario: Migrated and native links
+- **GIVEN** the same initiative contains migrated and native tickets
+- **WHEN** inspection matches current ownership and checks the migrated link against its saved anchor, unique legacy key and original marker source
+- **THEN** each valid link retains its own change ID and phase
+- **AND** a verified archive location supplies its project-relative path without proving closure
+
+#### Scenario: Conflicting ownership
+- **WHEN** the ticket source, leaf, scoped key, exclusive location, marker source, ID, input hash, migration anchor or unique legacy mapping fails to match
+- **THEN** the affected row has `unknown` ownership, null change fields and null tasks with a scoped conflict diagnostic
+- **AND** independently verified tickets and links survive
+
+#### Scenario: Registry-only identity
+- **WHEN** a registry entry has no identifiable ticket in the selected index
+- **THEN** inspection reports the discrepancy without adding a story or assigning its progress to another row
+
+### Requirement: Distinguish absent links from missing evidence
+
+Inspection MUST check the registry, migration claims and active and archive listings in the saved OpenSpec root before reporting `unlinked`. A directory name alone MUST NOT establish ownership. Inspection SHALL recheck positive and negative observations through the confined reader.
+
+#### Scenario: Proven absence
+- **GIVEN** the registry is absent or contains no entry for the ticket
+- **WHEN** inspection rules out a matching active name, dated archive and migration claim
+- **THEN** the story is `unlinked` with null change fields and null tasks
+
+#### Scenario: Orphan or outstanding claim
+- **WHEN** a matching active name, archive or migration claim lacks a registry entry, or a required listing cannot be verified
+- **THEN** inspection reports `unknown` ownership and a diagnostic for each affected story without inferring a link or completion
+
+#### Scenario: Corrupt registry with surviving tickets
+- **GIVEN** the saved selection and ticket identities are verified
+- **WHEN** the registry contains malformed JSON or a corrupt schema 1 structure
+- **THEN** every row has `unknown` ownership with null change fields and tasks
+- **AND** the report retains ticket facts and returns `partial` with `INVALID_REGISTRY` and exit 1
+
+#### Scenario: Ownership evidence changes
+- **WHEN** the registry, a listing or a marker changes between collection and verification
+- **THEN** inspection reports `SOURCE_CHANGED` and invalidates ownership and progress for all consumers of the changed evidence
+- **AND** an arriving registry invalidates earlier absence and a replaced marker affects only its consumers
+
+### Requirement: Qualify inspection pins independently of workflow versions
+
+Each inspection compatibility entry MUST have recorded parity results on trusted reference copies and maintainer approval before admission. Inspection SHALL leave ordinary command version checks, machine values, exit codes, project languages and records intact.
+
+#### Scenario: Candidate pin
+- **GIVEN** a connected fixture uses project pin `0.7.1` with the required local toolchain
+- **WHEN** the maintainer reviews eligibility
+- **THEN** the evidence compares ticket identity, declarations, readiness, blockers, progress and closure with trusted expectations including migrated links
+- **AND** a missing comparison, discrepancy or outstanding approval keeps the combination outside the supported list
+
+#### Scenario: Version refusal
+- **GIVEN** the connection has a missing or unlisted pin
+- **WHEN** the installed inspector reads it on a qualified host
+- **THEN** it returns `unavailable`, `VERSION_MISMATCH`, recovery guidance, exit 1 and no rows without changing the pin
+
+#### Scenario: Ordinary commands
+- **GIVEN** the same trusted fixtures run through the baseline and candidate workflow commands
+- **WHEN** the maintainer compares results
+- **THEN** ordinary status retains discovery and schema 1, targeted checks still exit 1 for blockers and existing version refusals and stored formats remain intact

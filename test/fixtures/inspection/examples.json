@@ -1,0 +1,520 @@
+[
+  {
+    "exit": 0,
+    "report": {
+      "kind": "initiative-inspection", "schemaVersion": 1, "availability": "complete",
+      "inputs": {
+        "connection": {"path": ".mad-openspec/config.json", "state": "present"},
+        "initiative": {"path": "out/initiative-demo", "state": "present"},
+        "backlog": {"path": "out/initiative-demo/tickets/tickets.toml", "state": "present"}
+      },
+      "epics": [], "stories": [], "issues": []
+    }
+  },
+  {
+    "exit": 0,
+    "report": {
+      "kind": "initiative-inspection", "schemaVersion": 1, "availability": "not-connected",
+      "inputs": {
+        "connection": {"path": ".mad-openspec/config.json", "state": "missing"},
+        "initiative": {"path": null, "state": "unknown"},
+        "backlog": {"path": null, "state": "unknown"}
+      },
+      "epics": [], "stories": [], "issues": []
+    }
+  },
+  {
+    "exit": 1,
+    "report": {
+      "kind": "initiative-inspection", "schemaVersion": 1, "availability": "partial",
+      "inputs": {
+        "connection": {"path": ".mad-openspec/config.json", "state": "present"},
+        "initiative": {"path": "out/initiative-demo", "state": "present"},
+        "backlog": {"path": "out/initiative-demo/tickets/tickets.toml", "state": "present"}
+      },
+      "epics": [{"epicId":"1", "epicSlug":"epic-demo", "title":"Demo", "bmadStatus":"in-progress", "storyIds":["1.1"]}],
+      "stories": [{
+        "storyId":"1.1", "epicId":"1", "title":"Refresh", "bmadStatus":null,
+        "ticket":{
+          "initiative":"out/initiative-demo", "epicSlug":"epic-demo", "entryId":"1",
+          "index":"out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+          "leaf":"out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md", "plan":null, "planStatus":null
+        },
+        "linkState":"unlinked", "changeId":null, "phase":null, "archivePath":null, "tasks":null,
+        "closure":"unknown", "workflowState":"unknown", "dependencyState":"unknown",
+        "dependsOn":[], "epicGates":[], "blockedBy":[],
+        "issues":[{"code":"SOURCE_UNREADABLE", "message":"Required project evidence could not be read.", "path":"out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md", "storyId":"1.1"}]
+      }],
+      "issues":[{"code":"SOURCE_UNREADABLE", "message":"Required project evidence could not be read.", "path":"out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md"}, {"code":"SOURCE_UNREADABLE", "message":"Required project evidence could not be read.", "path":"out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md", "storyId":"1.1"}]
+    }
+  },
+  {
+    "exit": 1,
+    "report": {
+      "kind": "initiative-inspection", "schemaVersion": 1, "availability": "unavailable",
+      "inputs": {
+        "connection": {"path": null, "state": "unknown"},
+        "initiative": {"path": null, "state": "unknown"},
+        "backlog": {"path": null, "state": "unknown"}
+      },
+      "epics": [], "stories": [],
+      "issues": [{"code":"INVALID_CONFIG", "message":"Check the saved connection and local project configuration."}]
+    }
+  },
+  {
+    "exit": 0,
+    "report": {
+      "kind": "initiative-inspection", "schemaVersion": 1, "availability": "complete",
+      "inputs": {
+        "connection": {"path": ".mad-openspec/config.json", "state": "present"},
+        "initiative": {"path": "out/initiative-demo", "state": "present"},
+        "backlog": {"path": "out/initiative-demo/tickets/tickets.toml", "state": "present"}
+      },
+      "epics": [{"epicId":"1", "epicSlug":"epic-demo", "title":"Demo", "bmadStatus":"in-progress", "storyIds":["1.1"]}],
+      "stories": [{
+        "storyId":"1.1", "epicId":"1", "title":"Refresh", "bmadStatus":"in-review",
+        "ticket":{
+          "initiative":"out/initiative-demo", "epicSlug":"epic-demo", "entryId":"1",
+          "index":"out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+          "leaf":"out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md", "plan":"out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md", "planStatus":"in-review"
+        },
+        "linkState":"linked", "changeId":"story-1-1", "phase":"active", "archivePath":null,
+        "tasks":{"total":3, "completed":1, "remaining":2},
+        "closure":"open", "workflowState":"in-progress", "dependencyState":"ready",
+        "dependsOn":[], "epicGates":[], "blockedBy":[],
+        "issues":[]
+      }],
+      "issues":[]
+    }
+  },
+  {
+    "exit": 0,
+    "report": {
+      "kind": "initiative-inspection",
+      "schemaVersion": 1,
+      "availability": "complete",
+      "inputs": {
+        "connection": {
+          "path": ".mad-openspec/config.json",
+          "state": "present"
+        },
+        "initiative": {
+          "path": "out/initiative-demo",
+          "state": "present"
+        },
+        "backlog": {
+          "path": "out/initiative-demo/tickets/tickets.toml",
+          "state": "present"
+        }
+      },
+      "epics": [
+        {
+          "epicId": "1",
+          "epicSlug": "epic-demo",
+          "title": "Demo",
+          "bmadStatus": "in-progress",
+          "storyIds": [
+            "1.1"
+          ]
+        }
+      ],
+      "stories": [
+        {
+          "storyId": "1.1",
+          "epicId": "1",
+          "title": "Refresh",
+          "bmadStatus": "done",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "1",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md",
+            "plan": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md",
+            "planStatus": "done"
+          },
+          "linkState": "linked",
+          "changeId": "story-1-1",
+          "phase": "closed",
+          "archivePath": "openspec/changes/archive/2026-01-03-story-1-1",
+          "tasks": {
+            "total": 2,
+            "completed": 2,
+            "remaining": 0
+          },
+          "closure": "closed",
+          "workflowState": "done",
+          "dependencyState": "ready",
+          "dependsOn": [],
+          "epicGates": [],
+          "blockedBy": [],
+          "issues": []
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "exit": 1,
+    "report": {
+      "kind": "initiative-inspection",
+      "schemaVersion": 1,
+      "availability": "partial",
+      "inputs": {
+        "connection": {
+          "path": ".mad-openspec/config.json",
+          "state": "present"
+        },
+        "initiative": {
+          "path": "out/initiative-demo",
+          "state": "present"
+        },
+        "backlog": {
+          "path": "out/initiative-demo/tickets/tickets.toml",
+          "state": "present"
+        }
+      },
+      "epics": [
+        {
+          "epicId": "1",
+          "epicSlug": "epic-demo",
+          "title": "Demo",
+          "bmadStatus": "in-progress",
+          "storyIds": [
+            "1.1"
+          ]
+        }
+      ],
+      "stories": [
+        {
+          "storyId": "1.1",
+          "epicId": "1",
+          "title": "Refresh",
+          "bmadStatus": "done",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "1",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md",
+            "plan": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md",
+            "planStatus": "done"
+          },
+          "linkState": "linked",
+          "changeId": "story-1-1",
+          "phase": "archived",
+          "archivePath": "openspec/changes/archive/2026-01-03-story-1-1",
+          "tasks": {
+            "total": 2,
+            "completed": 2,
+            "remaining": 0
+          },
+          "closure": "open",
+          "workflowState": "attention",
+          "dependencyState": "unknown",
+          "dependsOn": [],
+          "epicGates": [],
+          "blockedBy": [],
+          "issues": [
+            {
+              "code": "BMAD_UPDATE_PENDING",
+              "message": "The archive is verified. The plan or final registry update is pending.",
+              "path": "openspec/changes/archive/2026-01-03-story-1-1",
+              "storyId": "1.1"
+            }
+          ]
+        }
+      ],
+      "issues": [
+        {
+          "code": "BMAD_UPDATE_PENDING",
+          "message": "The archive is verified. The plan or final registry update is pending.",
+          "path": "openspec/changes/archive/2026-01-03-story-1-1",
+          "storyId": "1.1"
+        }
+      ]
+    }
+  },
+  {
+    "exit": 1,
+    "report": {
+      "kind": "initiative-inspection",
+      "schemaVersion": 1,
+      "availability": "partial",
+      "inputs": {
+        "connection": {
+          "path": ".mad-openspec/config.json",
+          "state": "present"
+        },
+        "initiative": {
+          "path": "out/initiative-demo",
+          "state": "present"
+        },
+        "backlog": {
+          "path": "out/initiative-demo/tickets/tickets.toml",
+          "state": "present"
+        }
+      },
+      "epics": [
+        {
+          "epicId": "1",
+          "epicSlug": "epic-demo",
+          "title": "Demo",
+          "bmadStatus": "in-progress",
+          "storyIds": [
+            "1.1"
+          ]
+        }
+      ],
+      "stories": [
+        {
+          "storyId": "1.1",
+          "epicId": "1",
+          "title": "Refresh",
+          "bmadStatus": "done",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "1",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md",
+            "plan": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md",
+            "planStatus": "done"
+          },
+          "linkState": "linked",
+          "changeId": "story-1-1",
+          "phase": "closed",
+          "archivePath": "openspec/changes/archive/2026-01-03-story-1-1",
+          "tasks": null,
+          "closure": "unknown",
+          "workflowState": "attention",
+          "dependencyState": "unknown",
+          "dependsOn": [],
+          "epicGates": [],
+          "blockedBy": [],
+          "issues": [
+            {
+              "code": "INVALID_TASK_RECEIPT",
+              "message": "The archived checklist and completed task counts do not agree.",
+              "path": "openspec/changes/archive/2026-01-03-story-1-1/tasks.md",
+              "storyId": "1.1"
+            }
+          ]
+        }
+      ],
+      "issues": [
+        {
+          "code": "INVALID_TASK_RECEIPT",
+          "message": "The archived checklist and completed task counts do not agree.",
+          "path": "openspec/changes/archive/2026-01-03-story-1-1/tasks.md",
+          "storyId": "1.1"
+        }
+      ]
+    }
+  },
+  {
+    "exit": 0,
+    "report": {
+      "kind": "initiative-inspection",
+      "schemaVersion": 1,
+      "availability": "complete",
+      "inputs": {
+        "connection": {
+          "path": ".mad-openspec/config.json",
+          "state": "present"
+        },
+        "initiative": {
+          "path": "out/initiative-demo",
+          "state": "present"
+        },
+        "backlog": {
+          "path": "out/initiative-demo/tickets/tickets.toml",
+          "state": "present"
+        }
+      },
+      "epics": [
+        {
+          "epicId": "1",
+          "epicSlug": "epic-demo",
+          "title": "Demo",
+          "bmadStatus": "in-progress",
+          "storyIds": [
+            "1.1",
+            "1.2"
+          ]
+        }
+      ],
+      "stories": [
+        {
+          "storyId": "1.1",
+          "epicId": "1",
+          "title": "Refresh",
+          "bmadStatus": "in-review",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "1",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md",
+            "plan": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md",
+            "planStatus": "in-review"
+          },
+          "linkState": "linked",
+          "changeId": "story-1-1",
+          "phase": "active",
+          "archivePath": null,
+          "tasks": {
+            "total": 3,
+            "completed": 1,
+            "remaining": 2
+          },
+          "closure": "open",
+          "workflowState": "in-progress",
+          "dependencyState": "ready",
+          "dependsOn": [],
+          "epicGates": [],
+          "blockedBy": [],
+          "issues": []
+        },
+        {
+          "storyId": "1.2",
+          "epicId": "1",
+          "title": "Review",
+          "bmadStatus": "planned",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "2",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": null,
+            "plan": null,
+            "planStatus": null
+          },
+          "linkState": "unlinked",
+          "changeId": null,
+          "phase": null,
+          "archivePath": null,
+          "tasks": null,
+          "closure": "open",
+          "workflowState": "not-started",
+          "dependencyState": "blocked",
+          "dependsOn": [
+            "1.1"
+          ],
+          "epicGates": [],
+          "blockedBy": [
+            {
+              "storyId": "1.1",
+              "title": "Refresh",
+              "bmadStatus": "in-review",
+              "phase": "active",
+              "chain": [
+                "1.2",
+                "1.1"
+              ]
+            }
+          ],
+          "issues": []
+        }
+      ],
+      "issues": []
+    }
+  },
+  {
+    "exit": 0,
+    "report": {
+      "kind": "initiative-inspection",
+      "schemaVersion": 1,
+      "availability": "complete",
+      "inputs": {
+        "connection": {
+          "path": ".mad-openspec/config.json",
+          "state": "present"
+        },
+        "initiative": {
+          "path": "out/initiative-demo",
+          "state": "present"
+        },
+        "backlog": {
+          "path": "out/initiative-demo/tickets/tickets.toml",
+          "state": "present"
+        }
+      },
+      "epics": [
+        {
+          "epicId": "1",
+          "epicSlug": "epic-demo",
+          "title": "Demo",
+          "bmadStatus": "in-progress",
+          "storyIds": [
+            "1.1",
+            "1.2"
+          ]
+        }
+      ],
+      "stories": [
+        {
+          "storyId": "1.1",
+          "epicId": "1",
+          "title": "Refresh",
+          "bmadStatus": "done",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "1",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh.md",
+            "plan": "out/initiative-demo/tickets/epic-demo/tickets/story-refresh-plan.md",
+            "planStatus": "done"
+          },
+          "linkState": "linked",
+          "changeId": "story-1-1",
+          "phase": "closed",
+          "archivePath": "openspec/changes/archive/2026-01-03-story-1-1",
+          "tasks": {
+            "total": 2,
+            "completed": 2,
+            "remaining": 0
+          },
+          "closure": "closed",
+          "workflowState": "done",
+          "dependencyState": "ready",
+          "dependsOn": [],
+          "epicGates": [],
+          "blockedBy": [],
+          "issues": []
+        },
+        {
+          "storyId": "1.2",
+          "epicId": "1",
+          "title": "Review",
+          "bmadStatus": "planned",
+          "ticket": {
+            "initiative": "out/initiative-demo",
+            "epicSlug": "epic-demo",
+            "entryId": "2",
+            "index": "out/initiative-demo/tickets/epic-demo/tickets/tickets.toml",
+            "leaf": null,
+            "plan": null,
+            "planStatus": null
+          },
+          "linkState": "unlinked",
+          "changeId": null,
+          "phase": null,
+          "archivePath": null,
+          "tasks": null,
+          "closure": "open",
+          "workflowState": "not-started",
+          "dependencyState": "ready",
+          "dependsOn": [
+            "1.1"
+          ],
+          "epicGates": [],
+          "blockedBy": [],
+          "issues": []
+        }
+      ],
+      "issues": []
+    }
+  }
+]

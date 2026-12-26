@@ -486,6 +486,220 @@
           "remaining": 0
         }
       }
+    },
+    "4.1": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#4.1",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/story-inspect-the-saved-connection-safely-on-macos.md",
+      "changeId": "story-4-1",
+      "inputHash": "d00367933bef7af5e9b9606eb5d5601a99879325f64280286cb2582509af9f52",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-22-story-4-1",
+      "receipt": {
+        "archive": {
+          "change": "story-4-1",
+          "archivedAs": "2026-12-22-story-4-1",
+          "path": "openspec/changes/archive/2026-12-22-story-4-1",
+          "specsUpdated": true,
+          "totals": {
+            "added": 7,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "4cc5a587e5ececad35e3b488257454a8f616f510b85eec1c413da175540dada4",
+          ".openspec.yaml": "3086b0e80ca70d87ed750d926a664fb50b0d050464e8d0285742189f611ca87c",
+          "design.md": "47ab5ee63030b52f111f4ba59950b903718101e7b167122f522de4ce2f3cc0b5",
+          "proposal.md": "570ad2ebd8779caab13e3f50fe7e89260c2ea7e9d63f2eeb28a4af3a8e34b60b",
+          "qualification.md": "59360f95b90b40df1493ddc0b55fb36f679023135ee33a38226e5174d1f23aac",
+          "specs/cli-distribution/spec.md": "4f4f22c8eb31d6b51a0f9d68688cf28ec59b75bc0ccb3757caaabf57c6cde5dc",
+          "specs/project-integration/spec.md": "c6b8e8180b9fe2334cd5f99f4a2e0ab468fd31e8d0e74d12271943c9346e41dc",
+          "specs/workflow-status/spec.md": "ed33add114f10e8527ed9689a79f5607d6bee628595312ddc0aa65b38a977477",
+          "tasks.md": "ffd78b738af95f7aa3a0c38a461531ac30a1f0723d0a57b172df134ac391aded"
+        },
+        "mainSpecs": {
+          "openspec/specs/cli-distribution/spec.md": "7667f40896377fe7fc6da1bc97f6cba1c8ae9d9c1142bbe683fff2e7a19ded99",
+          "openspec/specs/project-integration/spec.md": "007dcd32a34d877f55fa1bbb184a38d639235a655668d235be7193c378447f8a",
+          "openspec/specs/workflow-status/spec.md": "0c3a7952dbb85e8c6b35e2fdcf5064696d0272b00d45f922a2b31aa9dbff64c9"
+        },
+        "tasks": {
+          "total": 16,
+          "completed": 16,
+          "remaining": 0
+        }
+      }
+    },
+    "4.2": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#4.2",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/story-identify-stories-in-a-partially-readable-backlog.md",
+      "changeId": "story-4-2",
+      "inputHash": "54b5450c83dc92e5d8fecd69c1d816537f6a69768cb4e91261546e7e540929f5",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-25-story-4-2",
+      "receipt": {
+        "archive": {
+          "change": "story-4-2",
+          "archivedAs": "2026-12-25-story-4-2",
+          "path": "openspec/changes/archive/2026-12-25-story-4-2",
+          "specsUpdated": true,
+          "totals": {
+            "added": 4,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "2659a66846988d795d16dc532803d23cdf6f1019fd61b57975893dce93443938",
+          ".openspec.yaml": "afbefe343039e0e79acc7bf7e923d373466247f2302d825aa7cb678dfa8bad12",
+          "design.md": "56a0ca8199de19c41a4238451760c3ba3f931a2a649e5a7d3fe7f9c7caad365a",
+          "proposal.md": "8d38b8e02d05ef4e189a403b872288f2767de2db68d12abb40fde83840c49cfd",
+          "qualification.md": "fa43e6969489164b428e3db658bdc3f924425297600ecca24105db02cd95981c",
+          "specs/story-dependencies/spec.md": "d14299005f83ccdae49edc2b7d9367a1f6416eddd87d2d58fee1e8f0df546cc5",
+          "specs/workflow-status/spec.md": "a046de9270942e48773f6de79dc15ce4aae17ade034cd625b29859cd58a5714c",
+          "tasks.md": "4a0ee906008f76281885507d2afa8192f4ae2fbc469d2a43f6c1d309bccdf2ee"
+        },
+        "mainSpecs": {
+          "openspec/specs/story-dependencies/spec.md": "ccefcdbbc5d1f150d3503acb7cb6d87daabd43106a183fd337b24f5f857685be",
+          "openspec/specs/workflow-status/spec.md": "098c7da203cbe6c8dbfc82f80216ca0a5f86a2f74c9ae87355a607f2c6c74758"
+        },
+        "tasks": {
+          "total": 15,
+          "completed": 15,
+          "remaining": 0
+        }
+      }
+    },
+    "4.3": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#4.3",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/story-explain-active-change-progress-and-ownership.md",
+      "changeId": "story-4-3",
+      "inputHash": "92e9767534c278c64daa14201aa7acab5b96aeed9cc0e30aaa2b0dbc6e53f521",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-25-story-4-3",
+      "receipt": {
+        "archive": {
+          "change": "story-4-3",
+          "archivedAs": "2026-12-25-story-4-3",
+          "path": "openspec/changes/archive/2026-12-25-story-4-3",
+          "specsUpdated": true,
+          "totals": {
+            "added": 4,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "ffc0fd9ccc8dd0ef97bf25b3ed9a148cec6359a387cbdeb35a920dd829b6a86a",
+          ".openspec.yaml": "afbefe343039e0e79acc7bf7e923d373466247f2302d825aa7cb678dfa8bad12",
+          "design.md": "319c46b37f803f648606b77d3f44c765793d050602619d6f01a3125fbf3269af",
+          "proposal.md": "bdce8c7b1415954f2c01ec59c0fadd67a48ed033fb6b75710caca6fbdb4fcd80",
+          "qualification.md": "ce330581d89914cb94f25f3e99edea3a8e3d96191ef8d0882829d0313fda0094",
+          "specs/project-integration/spec.md": "8b7e7e413dee98ab5cf373b8025c2fc80cc81b5e1f19acd16ce8fd44a057c723",
+          "specs/workflow-status/spec.md": "87da73f64ef3e8c1750a020f5a5968ff742d7a368dad5a390c9167ac0a7a74c6",
+          "tasks.md": "465f1fc23c7a29264d014b28ba0ee37621785aea46ed8220bf5751c0c0f14e9e"
+        },
+        "mainSpecs": {
+          "openspec/specs/project-integration/spec.md": "df326b561754aa83455c85fd4cca801f60cdaef72dbf59bd171941e8cda99b6d",
+          "openspec/specs/workflow-status/spec.md": "2c78b0bc9efbf4448f783274da00a0678d1d288aa54fe9dd5437390dc16ccde6"
+        },
+        "tasks": {
+          "total": 15,
+          "completed": 15,
+          "remaining": 0
+        }
+      }
+    },
+    "4.4": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#4.4",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/story-distinguish-confirmed-story-closure-from-pending-recovery.md",
+      "changeId": "story-4-4",
+      "inputHash": "d07040941a12ea86a6eda2c1ce13637931f7c776f2ad21f1e789ed6d173772d9",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-25-story-4-4",
+      "receipt": {
+        "archive": {
+          "change": "story-4-4",
+          "archivedAs": "2026-12-25-story-4-4",
+          "path": "openspec/changes/archive/2026-12-25-story-4-4",
+          "specsUpdated": true,
+          "totals": {
+            "added": 2,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "dd48ccc39da2d09dddb311b3570272abfd5d614512e5562349a0d9aea6319481",
+          ".openspec.yaml": "afbefe343039e0e79acc7bf7e923d373466247f2302d825aa7cb678dfa8bad12",
+          "design.md": "790966e70c8e11c8f874cca55974a000067b8de98188fb4cb6dee4dd594f4760",
+          "proposal.md": "f41a9bfdffcb22386825eb3c5cca37caecd27e9ac61509db493f2bec8e092ffd",
+          "qualification.md": "ecbbc3f0af5d260688780481c419b0cbabf1cca928aa1d83e60a8529d9a25e5d",
+          "specs/workflow-status/spec.md": "b872d01605fe53c6b7e94d6161cb5f1cfcd16d9cfaac2535935e14b8c4474457",
+          "tasks.md": "959ef271ee4ef26854d8503d8b1761732357be3b7d9f8e5bc68a525f5fe9e63b"
+        },
+        "mainSpecs": {
+          "openspec/specs/workflow-status/spec.md": "8994ef6ff6187bb3957b5f374bbff63c277e7203cbcbfbb02c76ead28a937a22"
+        },
+        "tasks": {
+          "total": 13,
+          "completed": 13,
+          "remaining": 0
+        }
+      }
+    },
+    "4.5": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#4.5",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-safe-initiative-inspection/tickets/story-explain-blockers-and-refresh-after-evidence-changes.md",
+      "changeId": "story-4-5",
+      "inputHash": "d98395f2a0d02d65663ade4456bfd1f4af68ffa1a9c397225c88bc8bbbb81e24",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-26-story-4-5",
+      "receipt": {
+        "archive": {
+          "change": "story-4-5",
+          "archivedAs": "2026-12-26-story-4-5",
+          "path": "openspec/changes/archive/2026-12-26-story-4-5",
+          "specsUpdated": true,
+          "totals": {
+            "added": 6,
+            "modified": 0,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "0e7cedc72717a5edd7ebb12f93c04195b833bd70015dc2418e604ce15de76271",
+          ".openspec.yaml": "7b80b133197a31c1d77bb4b9e770f8241d3c2e3d57ca24c110b2cd741bad10da",
+          "design.md": "336328bf2aada21cfc8a4378c3a3ade45ebc4ebb93eab79081bbcb859b2d33ff",
+          "proposal.md": "e373411411e9308aebc016ade4fb1547a13f074f307e8fa3e707db6154131c7d",
+          "qualification.md": "5a247d275719860b3441120a691cb62c7bdbdb42007ba23af6efb6bf38e27375",
+          "specs/cli-distribution/spec.md": "dead79f5a11cda062f534c6c997b6ca690990cd87a59ee8d19b89f781a9af89a",
+          "specs/project-integration/spec.md": "6326f890356fda6a33f25eeb41d890f68d8fd8526458d667d4dc158dc8091e9e",
+          "specs/story-dependencies/spec.md": "7b3d0f3dd7c79c7deeaad068793a4a85dfea4bd420390983f379783f63b90524",
+          "specs/workflow-status/spec.md": "73439725cd1ebe970c77e9130e9fdddfb8f134007cb60903ce8626d540a58cd3",
+          "tasks.md": "ac53fec91eba6c1c63c8b13f36cdcf770fcb84ee9cc9ea0b5681bdcdc6d548bb"
+        },
+        "mainSpecs": {
+          "openspec/specs/cli-distribution/spec.md": "fc6cbcefe68901f6c4f2c9b23e0007a52c0701d1cafc3696978bd170d4024781",
+          "openspec/specs/project-integration/spec.md": "1cdd6d99b83eed4089565e444d91e1bbfd103c90f1250f4d56ef063e35fd9fa9",
+          "openspec/specs/story-dependencies/spec.md": "c4bbf624ed708631fdf32efb2948bbf8f25d246396b3bfb46922349e9b5e8791",
+          "openspec/specs/workflow-status/spec.md": "011ede802b055128fe5800c5e56abb2093f5bbe993278c99da1fad92248247c2"
+        },
+        "tasks": {
+          "total": 16,
+          "completed": 16,
+          "remaining": 0
+        }
+      }
     }
   }
 }
