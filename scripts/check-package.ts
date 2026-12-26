@@ -5,10 +5,11 @@ import {stat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile} from '
 import os from 'node:os';
 import path from 'node:path';
 import {checkInstallation, checkLockfile} from './package-contents.ts';
+import {checkInstalledInspection} from './inspection/check-installation.ts';
 import {snapshot} from '../test/helpers/project.ts';
 
-const consumer = process.argv[2];
-assert.ok(consumer, 'Usage: node scripts/check-package.ts <npm consumer directory>');
+const [, , consumer, readerSha256] = process.argv;
+assert.ok(consumer && readerSha256, 'Usage: node scripts/check-package.ts <npm consumer directory> <approved reader SHA-256>');
 const modules = path.join(await realpath(consumer), 'node_modules');
 const installed = path.join(modules, 'mad-openspec');
 const bin = path.join(modules, '.bin/mad-openspec');
@@ -29,6 +30,7 @@ assert.equal(await realpath(bin), path.join(installed,'dist/bin/mad-openspec.js'
 assert.equal(run(consumer,['--version']).trim(), version);
 await checkLockfile();
 await checkInstallation(modules);
+await checkInstalledInspection(consumer, readerSha256);
 const help = run(consumer,['--help']);
 for (const option of ['--initiative','--bmad-version <7.2.1>','--bmad-profile <planning|full>','0.5.1'])
   assert.ok(help.includes(option),option);
@@ -43,7 +45,8 @@ const notes = changelog.split(/^## /m).find(section=>section.startsWith('['+vers
 assert.ok(notes,'Missing release notes for '+version);
 assert.match(help, /The CLI always uses English/);
 assert.match(guide, /workflowState.*dependencyState.*issues\[\]\.code/);
-assert.match(notes, /scripts that match message text/);
+assert.match(changelog, /scripts that match message text/);
+assert.match(notes, /inspect/);
 for (const doc of [guide,readme,notes]) {
   assert.ok(doc.includes('blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project'));
   assert.match(doc,/7\.2\.1/);

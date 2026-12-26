@@ -45,7 +45,7 @@ export function checkVersion(projectVersion: string | null) {
 
 // Add a source release here when its project files have an upgrade path.
 export function canUpdate(version: string) {
-  return ['0.5.0', '0.5.1', '0.6.0', '0.7.0', cliVersion].includes(version);
+  return ['0.5.0', '0.5.1', '0.6.0', '0.7.0', '0.7.1', cliVersion].includes(version);
 }
 
 export async function checkSetupVersion(root: string) {

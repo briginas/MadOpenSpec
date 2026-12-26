@@ -19,7 +19,7 @@ function project(): Files {
   return {
     [configPath]: JSON.stringify({
       schemaVersion: 3,
-      madOpenSpecVersion: '0.7.1',
+      madOpenSpecVersion: '0.8.0',
       bmad: {manifest, initiative, version: '7.2.1'},
       openspec: {root: '.', version: '2.1.1', schema: 'spec-driven'},
     }),

@@ -116,13 +116,18 @@ function relative(value: unknown): string {
 }
 const method = '.agents/skills/bmod-method/bmod.toml';
 const version = '7.2.1';
-const pin = '0.7.1';
+const pin = '0.8.0';
 
-function setupReceipt(setup: Table) {
+function setupSettings(setup: Table) {
   const settings = table(setup.settings, 'SETUP_CONFLICT');
-  if (setup.schemaVersion !== 1 || !Array.isArray(setup.steps)) fail('SETUP_CONFLICT');
+  if (setup.schemaVersion !== 1) fail('SETUP_CONFLICT');
   if (typeof settings.bmadVersion === 'string' && settings.bmadVersion.startsWith('6.')) fail('BMAD6_UNSUPPORTED');
   if (settings.bmadVersion !== version) fail('SETUP_CONFLICT');
+  return settings;
+}
+
+function verifySetupSteps(setup: Table) {
+  if (!Array.isArray(setup.steps)) fail('SETUP_CONFLICT');
   const seen = new Set<string>();
   for (const item of setup.steps) {
     const step = table(item, 'SETUP_CONFLICT');
@@ -145,7 +150,6 @@ function setupReceipt(setup: Table) {
       }
     }
   }
-  return settings;
 }
 
 export async function selection(
@@ -185,10 +189,11 @@ export async function selection(
     if (v !== version) fail('SETUP_CONFLICT');
   }
   const receipt = await optional('.mad-openspec/setup-state.json', 'SETUP_CONFLICT');
-  const settings = receipt && setupReceipt(receipt);
+  const settings = receipt && setupSettings(receipt);
   const config = await optional(configPath);
   const registryPath = '.mad-openspec/registry.json';
   if (!config) {
+    if (receipt) verifySetupSteps(receipt);
     if (await read(registryPath)) fail('INVALID_REGISTRY');
     await verified();
     return report(null);
@@ -197,6 +202,7 @@ export async function selection(
   const bmad = table(config.bmad);
   if (typeof bmad.version === 'string' && bmad.version.startsWith('6.')) fail('BMAD6_UNSUPPORTED');
   if (config.madOpenSpecVersion !== pin) fail('VERSION_MISMATCH');
+  if (receipt) verifySetupSteps(receipt);
   const os = table(config.openspec);
   if (
     config.schemaVersion !== 3 ||

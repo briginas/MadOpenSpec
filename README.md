@@ -32,7 +32,7 @@ BMAD uses English for conversations and documents by default. To chat in Russian
 
 To install both complete BMAD 7 modules, add `--bmad-profile full` to both setup commands. [Check the version and profile](docs/usage.md#installation-and-setup) before installing.
 
-**Breaking change in 0.6.0.** BMAD 6 projects and the `migrate` command are no longer supported. For a new migration, back up your project and use [MadOpenSpec 0.5.1](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it. For native or already migrated BMAD 7 projects on 0.5.0, 0.5.1, 0.6.0 or 0.7.0, [preview and run the update](docs/usage.md#update-madopenspec-in-an-existing-project).
+**Breaking change in 0.6.0.** BMAD 6 projects and the `migrate` command are no longer supported. For a new migration, back up your project and use [MadOpenSpec 0.5.1](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it. For native or already migrated BMAD 7 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0 or 0.7.1, [preview and run the update](docs/usage.md#update-madopenspec-in-an-existing-project).
 
 Install the CLI from npm, then run setup from your target project.
 
@@ -55,6 +55,8 @@ Connect the backlog from the project root and check which stories are open.
 mad-openspec connect
 mad-openspec status
 ```
+
+For read-only reports from external clients on the qualified Mac configuration, see [external inspection](docs/usage.md#external-inspection).
 
 ## Take one story through implementation
 
@@ -91,23 +93,18 @@ The smoke suite exercises the source and packaged CLI in temporary projects. To 
 
 ### Verify the release archive locally
 
-The release check inspects the installed files and verifies that the consumer resolves one copy of `bmad-method@7.2.1`. It installs both profiles in separate projects, checks safe refusal of BMAD 6 metadata and takes a blocked ticket through verified closure and retry. Setup needs network access.
+Build and qualify the release archive from a clean source revision on the qualified Mac. Use the same archive on Ubuntu to check installed files, both BMAD 7 profiles, safe refusal of BMAD 6 metadata, verified closure and inspection refusal. Setup needs network access.
 
 ```sh
-candidate=$(mktemp -d)
-archive=$(npm pack --silent --pack-destination "$candidate")
-mkdir "$candidate/consumer"
-npm install --prefix "$candidate/consumer" "$candidate/$archive"
-node scripts/check-package.ts "$candidate/consumer"
+node scripts/inspection/build.ts
+node scripts/inspection/qualify.ts /absolute/path/to/mad-openspec-0.8.0.tgz /absolute/path/to/0.7.1/dist/bin/mad-openspec.js
 ```
 
-The archive and consumer installation remain in `$candidate` for inspection. A failed check stops the release before the archive is uploaded for publication.
+The [release procedure](scripts/inspection/README.md) describes the candidate records and the installed package check.
 
 ## Publish a release
 
-Update the version in the package manifest and lockfile. Add a matching version section to `CHANGELOG.md` with the user-visible changes, omitting routine upgrade reminders. Commit the changes, then push the commit and its matching stable version tag (for example, `v0.3.8`). GitHub Actions runs CI, installs the release tarball in a clean directory, publishes that tarball to npm and compares its SHA-512 digest with the registry integrity value before creating the GitHub Release from the changelog section. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
-
-For the first publication only, set the repository variable `NPM_BOOTSTRAP_TAG` to the first tag before pushing it. Download the successful run's `npm-package` artifact and publish the tarball with `npm publish <tarball> --access public`. Verify installation from npm, create the GitHub Release for the same tag, configure the trusted publisher on npm, and remove the variable.
+Update the package manifest, lockfile and changelog, then commit the release source. Qualify one archive and obtain the maintainer's approval after consumer review. Follow the [candidate handoff procedure](scripts/inspection/README.md#handoff-to-github-actions) to bind its digest and evidence to the annotated version tag. GitHub Actions runs CI, verifies the archive in a clean installation, publishes the checked bytes through npm trusted publishing and compares registry integrity before creating the GitHub Release. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
 
 ## License
 

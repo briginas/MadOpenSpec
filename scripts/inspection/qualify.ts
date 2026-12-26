@@ -16,15 +16,16 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import {dirname, join} from 'node:path';
+import {dirname, join, relative} from 'node:path';
 import {once} from 'node:events';
 import {createServer} from 'node:net';
-import {launch} from './launch.ts';
 import {digest, session} from './session.ts';
 import {configPath, limits, type Report} from './report.ts';
 import {selection} from './selection.ts';
 
 const archive = realpathSync(process.argv[2]);
+const baseline = realpathSync(process.argv[3]);
+assert.equal(execFileSync(process.execPath, [baseline, '--version'], {encoding: 'utf8'}).trim(), '0.7.1');
 const work = mkdtempSync(join('/private/tmp', 'qualify-'));
 const cwd = join(work, 'consumer');
 mkdirSync(cwd);
@@ -38,6 +39,7 @@ assert.equal(digest(readFileSync(exe)), pin.sha256);
 assert.equal(lstatSync(exe).mode & 0o7777, 0o755);
 execFileSync('/usr/bin/codesign', ['--verify', '--strict', exe]);
 const {refresh} = await import(join(dist, 'scripts/inspection/client.js'));
+const {launch}: typeof import('./launch.ts') = await import(join(dist, 'scripts/inspection/launch.js'));
 assert.match(readFileSync(join(dist, '../docs/usage.md'), 'utf8'), /## External inspection/);
 const examples = JSON.parse(
   readFileSync(new URL('../../test/fixtures/inspection/examples.json', import.meta.url), 'utf8'),
@@ -47,7 +49,7 @@ const initiative = 'out/initiative-demo';
 const index = initiative + '/tickets/tickets.toml';
 const config = {
   schemaVersion: 3,
-  madOpenSpecVersion: '0.7.1',
+  madOpenSpecVersion: '0.8.0',
   bmad: {version: '7.2.1', initiative, manifest: '.agents/skills/bmod-method/bmod.toml'},
   openspec: {root: '.', version: '2.1.1', schema: 'spec-driven'},
 };
@@ -67,7 +69,7 @@ function fixture() {
 }
 
 function manifest(root: string) {
-  const records: unknown[] = [];
+  const records: [string, bigint, bigint, bigint, bigint, string | null][] = [];
   function walk(file: string) {
     const st = lstatSync(file, {bigint: true});
     records.push([
@@ -234,9 +236,11 @@ try {
   chmodSync(exe, 0o755);
 }
 const metadata = readFileSync(exe + '.json');
-writeFileSync(exe + '.json', JSON.stringify({...pin, arch: 'unsupported'}));
 try {
-  await check(clean, 'UNSUPPORTED_PLATFORM');
+  for (const mismatch of [{arch: 'unsupported'}, {node: 'v0.0.0'}]) {
+    writeFileSync(exe + '.json', JSON.stringify({...pin, ...mismatch}));
+    await check(clean, 'UNSUPPORTED_PLATFORM');
+  }
 } finally {
   writeFileSync(exe + '.json', metadata);
 }
@@ -804,15 +808,20 @@ for (const bytes of ['00000001', '0000001400000002000000000000000000000000000000
   );
 }
 
-const {frozen} = await import('../../test/helpers/upgrade.ts');
+const {frozen, index: referenceIndex} = await import('../../test/helpers/upgrade.ts');
+const setupPath = '.mad-openspec/setup-state.json';
 for (const migrated of [false, true]) {
   const reference = mkdtempSync(join(work, 'parity-'));
   await copyPlanningInstallation(reference);
+  for (const name of ['guide', 'prepare', 'apply', 'close']) {
+    const skill = `skills/mad-openspec-${name}/SKILL.md`;
+    put(join(reference, '.agents', skill), readFileSync(join(dirname(baseline), '../..', skill), 'utf8'));
+  }
   if (migrated) {
     for (const [name, value] of Object.entries(frozen)) {
       put(
         join(reference, name),
-        name === configPath || name === '.mad-openspec/setup-state.json' ? value.replaceAll('0.5.1', '0.7.1') : value,
+        name === configPath || name === setupPath ? value.replaceAll('0.5.1', '0.7.1') : value,
       );
     }
   } else {
@@ -820,20 +829,56 @@ for (const migrated of [false, true]) {
     put(join(reference, 'openspec/config.yaml'), 'schema: spec-driven');
     put(
       join(reference, configPath),
-      JSON.stringify({...config, bmad: {...config.bmad, initiative: '_bmad-output/initiative-demo'}}),
+      JSON.stringify({
+        ...config, madOpenSpecVersion: '0.7.1', bmad: {...config.bmad, initiative: '_bmad-output/initiative-demo'},
+      }),
     );
+    put(join(reference, setupPath), frozen[setupPath].replaceAll('0.5.1', '0.7.1'));
+    const input = JSON.parse(readFileSync(new URL('../../test/fixtures/change-input.json', import.meta.url), 'utf8'));
+    input.story.source = referenceIndex;
+    put(join(reference, 'input.json'), JSON.stringify(input));
+    execFileSync(pins.node, [baseline, 'change', 'create', '--story', '1.2', '--input', 'input.json'], {
+      cwd: reference, env: {...process.env, OPENSPEC_TELEMETRY: '0'},
+    });
   }
-  const ordinary = (entry: string, args: string[]) => {
+  const ordinary = (entry: string, args: string[], readOnly = true) => {
     const before = manifest(reference);
     const cmd = spawnSync(pins.node, [entry, ...args, '--json'], {
       cwd: reference,
       encoding: 'utf8',
       env: {...process.env, OPENSPEC_TELEMETRY: '0'},
     });
-    assert.deepEqual(manifest(reference), before);
+    if (readOnly) assert.deepEqual(manifest(reference), before);
     return {exit: cmd.status, report: JSON.parse(cmd.stdout), stderr: cmd.stderr};
   };
-  const expected = ordinary(normal, ['status']);
+  const args = ['change', 'check', '--story', '1.2'];
+  const expected = ordinary(baseline, ['status']);
+  const targeted = ordinary(baseline, args);
+  await check(reference, 'VERSION_MISMATCH');
+  assert.equal(ordinary(pins.entry, ['status']).report.issues[0]?.code, 'VERSION_MISMATCH');
+  const preview = ordinary(pins.entry, ['update', '--dry-run']);
+  assert.equal(preview.exit, 0, JSON.stringify(preview.report));
+  assert.equal(preview.report.previousVersion, '0.7.1');
+  const changedPaths: string[] = preview.report.files;
+  for (const path of [configPath, setupPath]) assert.ok(changedPaths.includes(path));
+  const unaffected = () => manifest(reference).filter(([path, , mode]) =>
+    (mode & 0o170000n) !== 0o040000n && !changedPaths.includes(relative(reference, path)));
+  const retained = unaffected();
+  const oldConfig = readFileSync(join(reference, configPath), 'utf8');
+  const oldSetup = readFileSync(join(reference, setupPath), 'utf8');
+  const updated = ordinary(pins.entry, ['update'], false);
+  assert.equal(updated.exit, 0, JSON.stringify(updated.report));
+  assert.deepEqual(updated.report.files, changedPaths);
+  assert.deepEqual(unaffected(), retained);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(reference, configPath), 'utf8')),
+    JSON.parse(oldConfig.replaceAll('0.7.1', config.madOpenSpecVersion)),
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(reference, setupPath), 'utf8')),
+    JSON.parse(oldSetup.replaceAll('0.7.1', config.madOpenSpecVersion)),
+  );
+  assert.deepEqual(ordinary(pins.entry, ['update']).report.files, []);
   assert.deepEqual(ordinary(pins.entry, ['status']), expected);
   assert.equal(expected.exit, 0, JSON.stringify(expected.report.issues));
   const passive = await check(reference, undefined, undefined, true);
@@ -858,8 +903,6 @@ for (const migrated of [false, true]) {
       assert.deepEqual(row[field], other[field], field + ' ' + row.storyId);
     assert.equal(row.closure, other.workflowState === 'done' ? 'closed' : 'open');
   }
-  const args = ['change', 'check', '--story', '1.2'];
-  const targeted = ordinary(normal, args);
   assert.deepEqual(ordinary(pins.entry, args), targeted);
   assert.equal(targeted.exit, migrated ? 0 : 1);
   assert.deepEqual(targeted.report.blockedBy, passive.stories[1].blockedBy);

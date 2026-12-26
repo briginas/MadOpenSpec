@@ -29,7 +29,7 @@ async function files(root:string) {
     [name,[text,(await stat(path.join(root,name),{bigint:true})).mtimeNs]] as const)));
 }
 
-for (const version of ['0.5.0','0.5.1','0.6.0']) for (const setup of [true,false]) {
+for (const version of ['0.5.0','0.5.1','0.6.0','0.7.1']) for (const setup of [true,false]) {
   test('preserve migrated '+version+' links with setup='+setup,async t=>{
     const f = await migrated(t,version,setup);
     if (version === '0.6.0') await installPreviousSkills(f.root);
@@ -122,7 +122,7 @@ test('reject individual substitutions and missing ownership records',async t=>{
   }
 });
 
-for (const version of ['0.5.0','0.5.1','0.6.0']) for (const setup of [true,false]) {
+for (const version of ['0.5.0','0.5.1','0.6.0','0.7.1']) for (const setup of [true,false]) {
   test('preserve native '+version+' links and blockers with setup='+setup,async t=>{
     const f = await localMethod(t);
     await nativeTickets(f.root,true);

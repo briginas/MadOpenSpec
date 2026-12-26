@@ -1,7 +1,8 @@
 # Inspection qualification
 
-Only the isolated candidate uses this entry point. The normal package builds from
-`bin/` and `src/`. Never run ordinary workflow commands on untrusted fixtures.
+The portable development build uses `bin/` and `src/`. On the qualification Mac,
+the release builder adds the inspection entry and native reader to a staged npm
+package. Run ordinary workflow commands only on trusted reference copies.
 
 The launcher models a trusted caller. Pin the physical Node executable, verified
 installation including its entire dependency tree, and working directory outside
@@ -21,25 +22,26 @@ project dependencies installed and the npm dependency cache populated.
 
 ```sh
 npm run typecheck
-npm run build
 npm test
 npm run test:smoke
 node scripts/inspection/build.ts
 ```
 
-Save the reported tarball path and SHA-256 digest. Pass the absolute path as
-the sole argument to `node scripts/inspection/qualify.ts`. The harness installs
+Commit the release source before running the builder. Keep the reported tarball
+and `provenance.json`. Pass the absolute tarball path and the absolute entry of a
+separate ordinary npm 0.7.1 installation to `node scripts/inspection/qualify.ts`.
+The harness installs
 offline with lifecycle scripts disabled, in a new private directory under
 `/private/tmp`. It prints the directory for inspection. Use only a disposable
 installation because the harness tests missing and corrupted reader files.
 
 The candidate carries a locally ad hoc signed helper. The build and harness
-run `codesign --verify --strict`. At launch the CLI checks the pinned kernel
-and architecture, a regular single-link file, mode 0755 and the recorded
+run `codesign --verify --strict`. At launch the CLI checks the pinned kernel,
+architecture and Node runtime, a regular single-link file, mode 0755 and the recorded
 SHA-256 digest. The caller must trust the package and its pins independently.
 The signature does not establish a publisher identity.
 
-Only the isolated package dispatches `inspect --root <absolute-project-directory> --json`.
+The release archive dispatches `inspect --root <absolute-project-directory> --json`.
 A stable selected index returns `complete` (exit 0) even when empty. Confirmed
 disconnection returns `not-connected` (exit 0). The harness compares all four outcomes in the
 [reference responses](../../test/fixtures/inspection/examples.json), including
@@ -136,7 +138,7 @@ The private protocol allows 1,024 requests including root acquisition and releas
 
 One project inspection has a five-second hard deadline from command dispatch.
 Verification consumes the same allowance as the first pass. The initial limits
-are 1 MiB per file, 16 MiB total, 4,096 listing entries, depth 32, 100,000
+are 1 MiB per file, 16 MiB total, 1,024 reader requests, 4,096 listing entries, depth 32, 100,000
 parsed nodes, 100,000 graph operations and 4 MiB of UTF-8 output including
 the newline. Exhaustion returns `unavailable` and `LIMIT_EXCEEDED` with
 exit 1 and no rows. Never retry, fall back to another reader or emit truncated
@@ -145,12 +147,19 @@ response size and elapsed time before enablement.
 
 ## Admission and rollback
 
-The ordinary build excludes the inspection entry and native binary. Only
-the private candidate builder stages them. Keep the candidate outside the
-normal distribution. Test project pin 0.7.1 with schema 3, registry schema
-1 when present, Method 7.2.1 repo and built-in OpenSpec 2.1.1. Run the
-packaged client examples on the pinned Mac kernel and architecture with
-local APFS. Verify that Ubuntu refuses inspection on the identical tarball.
+The release builder stages one executable reader with the CLI assets and client
+examples. On the qualified Mac, test native and migrated projects explicitly
+updated from 0.7.1 to 0.8.0. Use schema 3, registry schema 1 when present,
+Method 7.2.1 repository storage and built-in OpenSpec 2.1.1. Run the installed
+Mac audit on local APFS and the pinned kernel, architecture and runtime.
+Install the identical archive on Ubuntu and check both BMAD 7 profiles,
+legacy refusal, closure and inspection refusal.
+
+```sh
+consumer=$(mktemp -d)
+npm install --ignore-scripts --prefix "$consumer" /absolute/path/to/mad-openspec-0.8.0.tgz
+node scripts/check-package.ts "$consumer" "<reader SHA-256 from provenance.json>"
+```
 
 Record the tarball and helper digests, toolchain, runtime, operating system,
 filesystem, audit, measured limits and fixture outcomes in the change.
@@ -159,3 +168,34 @@ approved artifact on approved configurations. Keep incomplete or failed
 candidates disabled. Repeat qualification for changed bytes. To roll back,
 remove the candidate from trusted launcher configuration or restore a
 previously approved installation. Preserve inspected projects.
+
+## Handoff to GitHub Actions
+
+1. Prepare `qualification.md` with the exact source revision, archive SHA-512,
+   reader identity, build toolchain and signing, Mac and Ubuntu results,
+   supported project pin and measured resource limits. Review the report with
+   the consumer and obtain approval of that exact archive from the maintainer.
+2. Record the approval in `approval.json`. Set `version`, `source` and
+   `integrity` to the values in `provenance.json`. Include `readerSha256`,
+   `projectPin`, `qualificationSha256` for the exact report bytes,
+   `maintainer`, and `approvedAt` as an ISO timestamp. Set
+   `consumerReviewed`, `macQualified` and `ubuntuRefusalVerified` to true
+   after confirming each result. Keep approval evidence and the approved
+   archive in the same artifact commit. Review all four files for private
+   data before pushing.
+3. Use a separate Git repository to commit the four files at its root.
+   Push that commit to `refs/heads/release-candidates/v0.8.0` on the release
+   repository. Push the release source commit through the usual source branch.
+4. Create an annotated tag `v0.8.0` on that source revision. Put the following
+   two lines in its message and push the tag to trigger `release.yml`.
+
+   ```text
+   Candidate-Commit: <full artifact commit ID>
+   Archive-Integrity: <sha512-... value from provenance.json>
+   ```
+
+GitHub Actions verifies the tag, candidate branch, provenance and approval
+against the archive before installation. It rechecks the digest at publication
+and compares npm integrity before the GitHub Release. Keep the candidate branch
+on the approved commit for retries. If npm already holds the exact archive,
+the workflow can complete the GitHub Release after a fresh integrity match.

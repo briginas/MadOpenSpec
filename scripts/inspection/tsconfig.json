@@ -1,5 +1,5 @@
 {
   "extends":"../../tsconfig.build.json",
   "include":["./*.ts"],
-  "exclude":["./build.ts","./qualify.ts"]
+  "exclude":["./build.ts","./check-installation.ts","./qualify.ts"]
 }

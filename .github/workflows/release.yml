@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   check:
     uses: ./.github/workflows/ci.yml
@@ -14,21 +18,23 @@ jobs:
   package:
     needs: check
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.candidate.outputs.version }}
+      integrity: ${{ steps.candidate.outputs.integrity }}
+      tag-object: ${{ steps.candidate.outputs.tag-object }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '22.20.0'
-          cache: npm
-      - name: Check the stable version tag
-        id: version
-        run: |
-          version=$(node -p "require('./package.json').version")
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          test "$GITHUB_REF_NAME" = "v$version"
-          echo "value=$version" >> "$GITHUB_OUTPUT"
+          package-manager-cache: false
+      - name: Extract the approved archive and verify its source tag and digest
+        id: candidate
+        run: node scripts/release-candidate.ts extract "$GITHUB_REF_NAME" "$RUNNER_TEMP"
       - name: Extract release notes from the changelog
         run: |
           notes="$RUNNER_TEMP/release-notes.md"
@@ -41,7 +47,6 @@ jobs:
             echo "Missing release notes for $GITHUB_REF_NAME in CHANGELOG.md" >&2
             exit 1
           fi
-      - run: npm ci
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: false
@@ -50,21 +55,30 @@ jobs:
           uv venv --python 3.12 "$RUNNER_TEMP/bmad"
           uv pip install --python "$RUNNER_TEMP/bmad/bin/python" PyYAML==6.0.5
           echo "$RUNNER_TEMP/bmad/bin" >> "$GITHUB_PATH"
-      - name: Pack and install the release archive
+      - name: Install the approved release archive
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
         run: |
-          version=${GITHUB_REF_NAME#v}
-          npm pack --pack-destination "$RUNNER_TEMP"
           mkdir "$RUNNER_TEMP/consumer"
           cd "$RUNNER_TEMP/consumer"
-          npm install --prefix . "$RUNNER_TEMP/mad-openspec-$version.tgz"
-      - name: Verify BMAD 7 profiles, legacy refusal and ticket closure from the installed archive
-        run: node scripts/check-package.ts "$RUNNER_TEMP/consumer"
+          npm install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/mad-openspec-$VERSION.tgz"
+      - name: Verify installed profiles, legacy refusal, closure and inspection refusal
+        env:
+          READER_SHA256: ${{ steps.candidate.outputs.reader-sha256 }}
+        run: node scripts/check-package.ts "$RUNNER_TEMP/consumer" "$READER_SHA256"
+      - name: Recheck the approved archive before handoff
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+          INTEGRITY: ${{ steps.candidate.outputs.integrity }}
+        run: node scripts/release-candidate.ts verify "$RUNNER_TEMP/mad-openspec-$VERSION.tgz" "$INTEGRITY"
       - uses: actions/upload-artifact@v4
+        id: upload
         with:
-          name: npm-package
+          name: npm-package-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/mad-openspec-${{ steps.version.outputs.value }}.tgz
+            ${{ runner.temp }}/mad-openspec-${{ steps.candidate.outputs.version }}.tgz
             ${{ runner.temp }}/release-notes.md
+            ${{ runner.temp }}/qualification.md
           if-no-files-found: error
 
   publish:
@@ -81,43 +95,69 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          package-manager-cache: false
       - uses: actions/download-artifact@v4
         with:
-          name: npm-package
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
           path: ${{ runner.temp }}/release
       - name: Publish the checked tarball
-        run: npm publish "$RUNNER_TEMP/release/mad-openspec-${GITHUB_REF_NAME#v}.tgz" --access public --registry=https://registry.npmjs.org
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          INTEGRITY: ${{ needs.package.outputs.integrity }}
+          TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
+        run: |
+          archive="$RUNNER_TEMP/release/mad-openspec-$VERSION.tgz"
+          test "$(git ls-remote --refs origin "refs/tags/$GITHUB_REF_NAME" | cut -f1)" = "$TAG_OBJECT"
+          node scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
+          if node scripts/release-candidate.ts registry "$VERSION" "$INTEGRITY"; then
+            echo "The approved archive is already published."
+          else
+            status=$?
+            if [[ "$status" != 3 ]]; then exit "$status"; fi
+            npm publish "$archive" --ignore-scripts --access public --registry=https://registry.npmjs.org
+          fi
 
   release:
-    needs: publish
+    needs: [package, publish]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - uses: actions/download-artifact@v4
         with:
-          name: npm-package
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
           path: ${{ runner.temp }}/release
       - name: Verify the public npm version
         timeout-minutes: 12
         shell: bash
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          INTEGRITY: ${{ needs.package.outputs.integrity }}
         run: |
-          version=${GITHUB_REF_NAME#v}
-          archive="$RUNNER_TEMP/release/mad-openspec-$version.tgz"
-          expected="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
+          archive="$RUNNER_TEMP/release/mad-openspec-$VERSION.tgz"
+          node scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
           for attempt in {1..60}; do
-            if actual=$(curl -fsS --max-time 10 "https://registry.npmjs.org/mad-openspec/$version" | jq -er '.dist.integrity'); then
-              if [[ "$actual" != "$expected" ]]; then
-                echo "Registry integrity differs from the tested archive" >&2
-                exit 1
-              fi
+            if node scripts/release-candidate.ts registry "$VERSION" "$INTEGRITY"; then
               exit 0
+            else
+              status=$?
+              if [[ "$status" != 3 ]]; then exit "$status"; fi
             fi
             sleep 10
           done
-          echo "Timed out waiting for mad-openspec@$version" >&2
+          echo "Timed out waiting for mad-openspec@$VERSION" >&2
           exit 1
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file "$RUNNER_TEMP/release/release-notes.md"
+          TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
+        run: |
+          test "$(git ls-remote --refs origin "refs/tags/$GITHUB_REF_NAME" | cut -f1)" = "$TAG_OBJECT"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release/qualification.md" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file "$RUNNER_TEMP/release/release-notes.md"

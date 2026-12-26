@@ -7,9 +7,10 @@ import {Budget, fail, limits, type Code} from './report.ts';
 
 export const digest = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 export function helper() {
+  if (process.platform !== 'darwin') fail('UNSUPPORTED_PLATFORM');
   const file = fileURLToPath(new URL('./reader', import.meta.url));
   const pin = JSON.parse(readFileSync(file + '.json', 'utf8'));
-  if (process.platform !== 'darwin' || process.arch !== pin.arch || release() !== pin.kernel)
+  if (process.arch !== pin.arch || release() !== pin.kernel || process.version !== pin.node)
     fail('UNSUPPORTED_PLATFORM');
   const st = lstatSync(file);
   if (!st.isFile() || st.nlink !== 1 || (st.mode & 0o7777) !== 0o755 || digest(readFileSync(file)) !== pin.sha256)

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0] · 2026-12-26
+
+- The npm package adds read-only `inspect` for external clients on the qualified Mac configuration. It reports the saved initiative with ticket identity, progress, closure and blockers. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.8.0/docs/usage.md#external-inspection) for the runtime, project pin, limits and response handling.
+- Native and migrated BMAD 7.2.1 projects on 0.7.1 can explicitly update and retain their ticket links, language settings and archives. For a new BMAD 6 migration, use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it.
+- The release workflow installs the approved archive to verify the BMAD 7 profiles and Ubuntu inspection refusal. It publishes the same archive to npm and checks registry integrity before creating the GitHub Release.
+
 ## [0.7.1] · 2026-12-22
 
 - `status` and `change check` now flag missing links, unfinished operations and conflicting completion records. Independent stories remain available. Batch ticket lookups speed up both commands on larger BMAD backlogs.
@@ -53,6 +59,8 @@
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.8.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.0
+[0.7.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.7.1
 [0.7.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.7.0
 [0.6.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.6.0
 [0.5.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.5.1
