@@ -1,6 +1,6 @@
 {
   "schemaVersion": 3,
-  "madOpenSpecVersion": "0.7.1",
+  "madOpenSpecVersion": "0.8.0",
   "bmad": {
     "version": "7.2.1",
     "manifest": ".agents/skills/bmod-method/bmod.toml",
