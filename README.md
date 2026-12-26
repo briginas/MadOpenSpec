@@ -1,25 +1,25 @@
 # MadOpenSpec
 
-MadOpenSpec makes spec-driven development (SDD) easier to follow by connecting a plan for what to build with an up-to-date specification of what the project already does. BMAD’s planning tools turn product goals into requirements, epics, and stories. OpenSpec records the expected behavior for each change and keeps the project specs current as stories are completed.
+MadOpenSpec connects BMAD 7 planning with spec-driven development (SDD) in OpenSpec. In BMAD, you define requirements and group story tickets into epics within an initiative stored in your repository. OpenSpec records the project’s accepted behavior and describes how each proposed change would affect it.
 
-MadOpenSpec links each selected BMAD story to one OpenSpec change. Review the proposed behavior and tasks, implement the story, and run the project checks. When you close the change, MadOpenSpec updates the project specs, archives the change, and marks the story `done` in BMAD.
+MadOpenSpec links each selected story to one OpenSpec change and checks story and epic dependencies before implementation. When you close the change, MadOpenSpec verifies the archive and the updated project specs before setting the story’s plan status to `done` in BMAD. When planning the next change, BMAD’s PM and PO agents use those specs to identify what still needs to be built.
 
 ## How the tools fit together
 
 ```text
-BMAD          Plan requirements, epics, and stories
+BMAD 7        Plan requirements, epics, and stories
   |
-  | selected story
+  | selected story from the connected initiative
   v
 MadOpenSpec   Link the story to one OpenSpec change
   |
   | linked change
   v
-OpenSpec      Specify behavior and tasks
+OpenSpec      Specify behavior and implementation tasks
   |
   | updated specs and archived change
   v
-MadOpenSpec   Mark the linked story done in BMAD
+MadOpenSpec   Verify both and mark the linked story done in BMAD
 ```
 
 ## Set up the tools
