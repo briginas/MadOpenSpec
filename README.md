@@ -104,7 +104,9 @@ The [release procedure](scripts/inspection/README.md) describes the candidate re
 
 ## Publish a release
 
-Update the package manifest, lockfile and changelog, then commit the release source. Qualify one archive and obtain the maintainer's approval after consumer review. Follow the [candidate handoff procedure](scripts/inspection/README.md#handoff-to-github-actions) to bind its digest and evidence to the annotated version tag. GitHub Actions runs CI, verifies the archive in a clean installation, publishes the checked bytes through npm trusted publishing and compares registry integrity before creating the GitHub Release. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
+Update the package manifest and lockfile. Copy the template from the opening comment in [CHANGELOG.md](https://github.com/briginas/MadOpenSpec/blob/main/CHANGELOG.md?plain=1) and fill in the new entry. GitHub Actions uses the tag (`vX.Y.Z`) as the release title and the text under `## [X.Y.Z]` as the description. Use `###` for sections within a release and omit empty sections.
+
+Commit the release source. Qualify one archive and obtain the maintainer's approval after consumer review. Follow the [candidate handoff procedure](scripts/inspection/README.md#handoff-to-github-actions) to bind its digest and evidence to the annotated version tag. GitHub Actions runs CI, verifies the archive in a clean installation, publishes the checked bytes through npm trusted publishing and compares registry integrity before creating the GitHub Release. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
 
 ## License
 

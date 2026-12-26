@@ -1,5 +1,42 @@
 # Changelog
 
+<!--
+Release template. Paste a copy of the entry after this comment, above the latest release.
+Replace the placeholders, omit empty sections and use absolute links in the notes.
+Add [X.Y.Z]: https://github.com/briginas/MadOpenSpec/releases/tag/vX.Y.Z
+to the link definitions at the end of this file.
+
+## [X.Y.Z] · YYYY-MM-DD
+
+Summarize the main benefit for users in one or two sentences.
+
+### What's new
+
+- Describe a new capability and give a short example.
+
+### Improvements
+
+- Explain what is easier, faster or more reliable.
+
+### Bug fixes
+
+- Describe the symptom and the corrected behavior.
+
+### Breaking changes
+
+- Identify who is affected and what they need to change.
+
+### Upgrade instructions
+
+List supported starting versions, commands and how to verify the upgrade.
+Cover inspect compatibility, native and migrated BMAD 7 projects, the BMAD 6
+migration guide and recovery of interrupted migrations.
+
+### Known limitations
+
+- Explain the affected configurations and any workarounds.
+-->
+
 ## [0.8.0] · 2026-12-26
 
 - The npm package adds read-only `inspect` for external clients on the qualified Mac configuration. It reports the saved initiative with ticket identity, progress, closure and blockers. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.8.0/docs/usage.md#external-inspection) for the runtime, project pin, limits and response handling.

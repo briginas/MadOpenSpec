@@ -178,4 +178,7 @@ jobs:
           TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
         run: |
           test "$(git ls-remote --refs origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$TAG_OBJECT"
-          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/release/qualification.md" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file "$RUNNER_TEMP/release/release-notes.md"
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/release/qualification.md" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$RELEASE_TAG" \
+            --notes-file "$RUNNER_TEMP/release/release-notes.md"
