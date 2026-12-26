@@ -2,6 +2,14 @@ name: CI
 
 on:
   workflow_call:
+    inputs:
+      source-ref:
+        description: Ref or commit to check
+        type: string
+    outputs:
+      source:
+        description: Commit that passed CI
+        value: ${{ jobs.check.outputs.source }}
 
 permissions:
   contents: read
@@ -10,12 +18,18 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      source: ${{ steps.source.outputs.sha }}
     env:
       OPENSPEC_TELEMETRY: '0'
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.source-ref || github.sha }}
           persist-credentials: false
+      - name: Record checked source
+        id: source
+        run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v6
         with:
           node-version: '22.20.0'
