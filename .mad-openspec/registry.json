@@ -707,9 +707,42 @@
       "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-installable-inspection/tickets/story-install-madopenspec-0-8-0-with-inspection.md",
       "changeId": "story-5-1",
       "inputHash": "5c9b32ecd43abe62ae223dfca4c496bf0653721e78b9d2ebb9e6a3c1213d33d9",
-      "phase": "active",
-      "archivePath": null,
-      "receipt": null
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-26-story-5-1",
+      "receipt": {
+        "archive": {
+          "change": "story-5-1",
+          "archivedAs": "2026-12-26-story-5-1",
+          "path": "openspec/changes/archive/2026-12-26-story-5-1",
+          "specsUpdated": true,
+          "totals": {
+            "added": 0,
+            "modified": 6,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "ffbc53fd48bcf74609c4200db8bcee265391b01ed4499eddb1091099ffa071fe",
+          ".openspec.yaml": "7b80b133197a31c1d77bb4b9e770f8241d3c2e3d57ca24c110b2cd741bad10da",
+          "design.md": "ff4bd1455f0498114f9057733f85f35792a9dc15685a6833effa2254c20039e4",
+          "proposal.md": "3d48f32beb40045d0288686f61e09e0940b5130835420b1bd0e560958d65d810",
+          "qualification.md": "f713ad6aedc04f795c41e1737b940c2f6914a431c07b62b8a7f1ddcdcc6c1d11",
+          "release-evidence.md": "5daf73e51abb8f5a24e7d70fe6f8bb6956c2f2a646e8c82f98d531971a1dd7e1",
+          "specs/cli-distribution/spec.md": "ac3a62f868112b00df1ba72f101258d036c2df1424f9a7ba576c9a2b47e8edab",
+          "specs/project-integration/spec.md": "af3cd6f5fe2f16f3cbd6af405ca31894e54075441a88956572fdf013058072cb",
+          "tasks.md": "f787a8b7596c0e29130afc3552a9c83635447df718c230df6c85877f87291f04"
+        },
+        "mainSpecs": {
+          "openspec/specs/cli-distribution/spec.md": "92daea40958009f5938a6da07e3103db3b2b0b4164e7e544d56a5ea2f48a0326",
+          "openspec/specs/project-integration/spec.md": "1abbc691c0fc53f080bbc8d39819b23ebf9d7317271f2b36a0cdb77d4c14001f"
+        },
+        "tasks": {
+          "total": 10,
+          "completed": 10,
+          "remaining": 0
+        }
+      }
     }
   }
 }
