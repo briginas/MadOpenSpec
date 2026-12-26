@@ -836,6 +836,7 @@ for (const migrated of [false, true]) {
     put(join(reference, setupPath), frozen[setupPath].replaceAll('0.5.1', '0.7.1'));
     const input = JSON.parse(readFileSync(new URL('../../test/fixtures/change-input.json', import.meta.url), 'utf8'));
     input.story.source = referenceIndex;
+    input.references = [];
     put(join(reference, 'input.json'), JSON.stringify(input));
     execFileSync(pins.node, [baseline, 'change', 'create', '--story', '1.2', '--input', 'input.json'], {
       cwd: reference, env: {...process.env, OPENSPEC_TELEMETRY: '0'},

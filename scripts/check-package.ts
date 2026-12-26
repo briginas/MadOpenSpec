@@ -51,7 +51,7 @@ for (const doc of [guide,readme,notes]) {
   assert.ok(doc.includes('blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project'));
   assert.match(doc,/7\.2\.1/);
   assert.match(doc,/started (?:the migration|it|them)/);
-  assert.match(doc,/migrated BMAD 7 projects/);
+  assert.match(doc,/migrated BMAD 7(?:\.2\.1)? projects/);
 }
 console.log('Verified mad-openspec@' + version + ' and packaged assets');
 
