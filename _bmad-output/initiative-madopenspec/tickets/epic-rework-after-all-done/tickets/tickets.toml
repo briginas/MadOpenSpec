@@ -1,0 +1,14 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Resume an active change after an explicit return for repair"
+description = "A developer can describe a defect after all tasks are checked. Codex reopens the matching task and resumes the same change while keeping closure separate."
+verify = "In chat and with independent review, follow a repair from all tasks checked through one reopened task to a verified result. Confirm no automatic close."
+covers = ["R5", "R6", "R7", "R26", "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md", "_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "openspec/specs/agent-workflow/spec.md", "openspec/specs/story-dependencies/spec.md", "openspec/specs/change-completion/spec.md", "openspec/specs/project-integration/spec.md"]
+references = ["brief — _bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md, Solution and Success criteria", "architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-1 through AD-4 and AD-9", "specification — openspec/specs/agent-workflow/spec.md, Single implementation workflow and Select the next workflow step in chat", "specification — openspec/specs/story-dependencies/spec.md, Targeted pre-implementation check", "specification — openspec/specs/change-completion/spec.md, Run project checks during implementation", "specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version"]
+after = []
+hitl = false
+risk = "medium"
+refine = true

@@ -7,6 +7,7 @@ sources: [_bmad-output/initiative-madopenspec/initiative-madopenspec.md]
 companions: [_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md]
 after: []
 refined: true
+status: done
 risk: high
 ---
 

@@ -8,6 +8,8 @@ import {readRegistry, writeRegistry} from '../src/state.ts';
 import {connectProject} from '../src/connect.ts';
 import {ticketForWrite} from '../src/bmad7-write.ts';
 import {ticketScript} from '../src/bmad7-install.ts';
+import {openSpecBin, runProcess} from '../src/openspec.ts';
+import type {Task} from '../src/types.ts';
 
 const dir = initiative+'/tickets/epic-1/tickets/';
 const index = dir+'tickets.toml';
@@ -160,6 +162,49 @@ test('guide separates story selection from a command and prepare renews approval
   assert.match(prepare, /refine the same linked change.*strict validation.*fresh approval/);
 });
 
+test('repair uses the current approval and targeted check before the first write', async () => {
+  const apply = await skill('apply');
+  assert.match(apply, /Require `phase: active`[\s\S]*ticket.initiative.*ticket.index.*ticket.epicSlug.*ticket.entryId/);
+  assert.match(apply, /approval is missing, outdated or unclear.*before implementation/);
+  assert.match(apply, /exit code 0 with valid JSON[\s\S]*schemaVersion: 1.*selected `storyId`[\s\S]*dependencyState: ready.*dependsOn[\s\S]*Empty `blockedBy` and `issues`/);
+  assert.match(apply, /failed check alone leaves every task mark intact.*normal apply request describing what to fix is sufficient/);
+  assert.match(apply, /every repair resume.*active link, ticket ownership, current plan approval and fresh targeted readiness.*before editing code or checkboxes or invoking upstream apply.*Stop on any failed prerequisite/);
+});
+
+test('repair distinguishes a unique task, ambiguity and a changed criterion', async () => {
+  const apply = await skill('apply');
+  assert.match(apply, /one clear match under an unchanged criterion.*without asking for a task number or extra permission/);
+  assert.match(apply, /criterion is unclear or zero or several tasks match.*ask.*before editing.*ordinary chat.*text choices and end the turn.*Repeat the checks on resume/);
+  assert.match(apply, /criterion changes, pause and follow the BMAD and prepare handoff/);
+  assert.match(apply, /\$mad-openspec-prepare story N\.M.*same story ID, existing change ID[\s\S]*openspec validate <changeId> --strict.*Wait for approval.*fresh `mad-openspec change check --story N\.M --json`/);
+});
+
+test('repair checks the task line before editing and confirms sole pending work before handoff', async () => {
+  const apply = await skill('apply');
+  const repair = apply.split('## Repair after `all_done`')[1].split('## Implement and report')[0];
+  const parts = repair.split('openspec instructions apply --change <changeId> --json');
+  assert.equal(parts.length, 3);
+  assert.match(parts[1], /confirm the change ID.*Only reopen a task at `all_done`/);
+  assert.match(parts[1], /sourcePath.*line.*description and checked mark.*Stop before writing on any conflict.*Clear only that checkbox/);
+  assert.doesNotMatch(parts[1], /openspec-apply-change/);
+  assert.match(parts[2], /same change.*ready.*exactly one pending task.*path, line and description.*stop without further edits or upstream implementation.*invoke `openspec-apply-change` with the verified change ID/);
+});
+
+test('repair reports the failing example and checks before fresh progress or a diagnostic', async () => {
+  const apply = await skill('apply');
+  assert.match(apply, /rerun the original failing example against the approved criterion.*actual result.*project checks.*review the user requested/);
+  assert.match(apply, /Withhold the closure offer.*task or required check is incomplete, unavailable or failed.*all_done/);
+  assert.match(apply, /mad-openspec change progress --story N\.M.*exact stdout.*again for each completion message.*diagnostic in place of the checklist/);
+});
+
+test('repair cancels the previous offer and separates independent review, acceptance and close', async () => {
+  const apply = await skill('apply');
+  assert.match(apply, /Cancel any previous closure offer.*as soon as repair is requested.*reply to a cancelled offer cannot close/);
+  assert.match(apply, /Where independent review applies.*passing independent recheck of the repair and then explicit user acceptance before offering closure/);
+  assert.match(apply, /Earlier acceptance does not count.*Acceptance leaves the change open.*separate explicit decision to close the repaired change/);
+  assert.match(apply, /successful repair permits one new offer.*Repeating a completion report never renews an offer/);
+});
+
 test('apply and close gate follow-up actions and preserve the final report output', async () => {
   const apply = await skill('apply');
   assert.match(apply, /Offer closure once, only when all tasks are complete and all applicable checks have passed/);
@@ -206,6 +251,48 @@ async function ready(t: TestContext, status = 'built', hasLeaf = true) {
   await put(f.root,change+'tasks.md','- [x] 1.1 Complete\n');
   return f;
 }
+
+test('native apply exposes only the reopened task and preserves linked project evidence', async t => {
+  const f = await ready(t);
+  const {root} = f;
+  const file = change+'tasks.md';
+  const complete = '# Tasks\n\n- [x] 1.1 Send invitation\n- [x] 1.2 List pending invitations\n- [x] 1.3 Avoid duplicates\n\nLocal note.\n';
+  const reopened = complete.replace('[x] 1.2','[ ] 1.2');
+  await put(root,file,complete);
+  await put(root,'invitations.json','{"pending":[]}');
+  const before = await snapshot(root);
+  const instructions = async (count: number) => {
+    const result = await runProcess(process.execPath,[
+      openSpecBin(),'instructions','apply','--change','story-1-2','--json'
+    ],{cwd:root,env:{...process.env,OPENSPEC_TELEMETRY:'0'}});
+    assert.equal(result.code,0,result.stderr);
+    const data = JSON.parse(result.stdout);
+    assert.equal(data.changeName,'story-1-2');
+    assert.equal(data.state,count === 3 ? 'all_done' : 'ready');
+    assert.deepEqual(data.progress,{total:3,complete:count,remaining:3-count});
+    return data.tasks as Task[];
+  };
+  const initial = await instructions(3);
+  const target = initial[1];
+  assert.equal(target.sourcePath,path.join(root,file));
+  assert.equal(complete.split('\n')[target.line-1],'- [x] '+target.description);
+  assert.equal((await invoke(f,'change','check','--story','1.2','--json')).json.dependencyState,'ready');
+  assert.deepEqual(await snapshot(root),before);
+
+  await put(root,file,reopened);
+  const pending = (await instructions(2)).filter(task=>!task.done);
+  assert.deepEqual(pending,[{...target,done:false}]);
+  const progress = await invoke(f,'change','progress','--story','1.2');
+  assert.match(progress.out,/2 of 3 complete[\s\S]*→ 1\.2 List pending invitations/);
+  assert.deepEqual(await snapshot(root),{...before,[file]:reopened});
+
+  // Simulate the upstream repair and checkoff in the disposable project.
+  const fixed = '{"pending":["invitation"]}';
+  await put(root,'invitations.json',fixed);
+  await put(root,file,complete);
+  assert.deepEqual(await instructions(3),initial);
+  assert.deepEqual(await snapshot(root),{...before,'invitations.json':fixed});
+});
 
 test('close keeps the plan unchanged on preflight and uncertain archive failures', async t => {
   const f = await ready(t);

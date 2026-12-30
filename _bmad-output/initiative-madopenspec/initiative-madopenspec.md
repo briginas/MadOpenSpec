@@ -1,7 +1,7 @@
 ---
 type: initiative
 title: MadOpenSpec
-sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md"]
+sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md"]
 companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md"]
 status: in-progress
 risk: high
@@ -72,6 +72,16 @@ R38–R40 govern decisions in ordinary Codex chat.
 - R39: WHEN Codex asks for a decision, Codex shall end its turn to await the next user message.
 - R40: IF the user has not explicitly chosen an action, THEN Codex shall keep that action pending.
 
+R41–R47 cover repairs after OpenSpec reports `all_done`.
+
+- R41: WHEN a requested repair after `all_done` maps to one task under an unchanged criterion, apply shall reopen only that task.
+- R42: IF the criterion or task match is unclear, THEN apply shall ask for clarification before editing.
+- R43: WHEN OpenSpec confirms the reopened task as the sole pending task, apply shall resume the same linked change through upstream apply.
+- R44: WHEN reporting a repair, apply shall include the result of checking the original failure against the approved criterion.
+- R45: WHERE independent review applies, apply shall withhold the closure offer until a passing recheck followed by explicit user acceptance.
+- R46: WHEN the user returns work for repair, apply shall cancel the previous closure offer.
+- R47: WHEN the repair meets all closure offer conditions, apply shall offer closure once for that repair.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -89,10 +99,13 @@ R38–R40 govern decisions in ordinary Codex chat.
 - A trusted installation reports expected values for complete, disconnected, damaged and inaccessible fixtures without executing target code, changing files or reading outside the root.
 - A maintainer can install the approved 0.8.0 package from npm and inspect a project explicitly updated to 0.8.0 on the qualified configuration.
 - In ordinary chat, each of the four skills ends its turn after asking for a decision. Silence and suggested answers leave the corresponding action pending.
+- In a completed active checklist, a requested repair reopens exactly one task. Independent review, acceptance and close remain separate decisions.
 
 ## Boundaries
 
 Epic 6 changes how the four skills ask for decisions in ordinary chat. Other interaction modes and existing approval, readiness and recovery rules remain unchanged.
+
+Epic 7 reuses the ticket workflow from epic 2 and the chat choices from epic 6. Exclude new review records, feedback tracking and changes to CLI closure.
 
 The release supports repository-backed tickets within the project root. External trackers and cross-repository writes are outside its scope.
 
@@ -100,6 +113,7 @@ Inspection consumes the repository ticket and archive formats delivered by epic 
 
 ## References
 
+- brief — _bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md, Solution and Success criteria
 - prd — _bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md, BMAD 7 only in 0.6.0
 - architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, Support boundary for 0.6.0
 - architecture — _bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md, Proposed solution and Rollout and risks
@@ -116,3 +130,4 @@ Inspection consumes the repository ticket and archive formats delivered by epic 
 - Decision: 2026-12-22 — After architecture review, the maintainer approved epic 4 with five ordered stories covering safe selection, ticket identity, progress, closure and readiness. The maintainer approved the acceptance criteria for all five stories.
 - Decision: 2026-12-26 — The maintainer approved epic 5 and story 5.1 for the 0.8.0 release and installation. The public release requires separate qualification and approval of its exact archive.
 - Decision: 2026-12-30 — Plan one story in epic 6 for explicit chat decisions. Include guide alongside prepare, apply and close. Replace the accepted card behavior in ordinary chat through the linked change.
+- Decision: 2026-12-30 — Plan epic 7 as one repair story for chat and independent review. Use the existing apply request without separate authorization or feedback tracking.

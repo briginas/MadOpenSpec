@@ -81,6 +81,45 @@ for (const version of sourceVersions) for (const setup of [true,false]) {
   });
 }
 
+// Captured from v0.8.1:skills/mad-openspec-apply/SKILL.md before the repair workflow.
+const originalApply = await readFile(new URL('./fixtures/apply-0.8.1.md',import.meta.url),'utf8');
+const applyPath = '.agents/skills/mad-openspec-apply/SKILL.md';
+
+test('update recognizes the released 0.8.1 apply skill even when the pin is unchanged', async t => {
+  const f = await migrated(t,'0.8.1',false);
+  const target = await readFile(new URL('../skills/mad-openspec-apply/SKILL.md',import.meta.url),'utf8');
+  assert.notEqual(originalApply,target);
+  await put(f.root,applyPath,originalApply);
+  const before = await files(f.root);
+  const preview = await invoke(f,'update','--dry-run','--json');
+  assert.equal(preview.code,0,preview.out);
+  assert.ok(preview.json.files.includes(applyPath));
+  assert.deepEqual(await files(f.root),before);
+  const update = await invoke(f,'update','--json');
+  assert.equal(update.code,0,update.out);
+  assert.deepEqual(update.json.files,preview.json.files);
+  const after = await files(f.root);
+  assert.equal(after[applyPath][0],target);
+  for (const file of [registry,marker,tasks,index]) assert.deepEqual(after[file],before[file]);
+  const repeat = await invoke(f,'update','--json');
+  assert.equal(repeat.code,0,repeat.out);
+  assert.deepEqual(repeat.json.files,[]);
+  assert.deepEqual(await files(f.root),after);
+});
+
+test('preview and update preserve local edits to the 0.8.1 apply skill', async t => {
+  const f = await migrated(t,'0.8.1',true);
+  await put(f.root,applyPath,originalApply+'\nLocal instructions.\n');
+  const before = await files(f.root);
+  for (const flags of [['--dry-run'],[]]) {
+    const result = await invoke(f,'update','--json',...flags);
+    assert.equal(result.code,1,result.out);
+    assert.equal(result.json.issues[0].code,'UPDATE_CONFLICT');
+    assert.equal(result.json.issues[0].path,applyPath);
+    assert.deepEqual(await files(f.root),before);
+  }
+});
+
 test('reject unsupported pins and local edits before writing',async t=>{
   const f = await migrated(t,'0.5.1',false);
   for (const version of ['0.4.0','9.0.0',undefined]) {

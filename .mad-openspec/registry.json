@@ -824,6 +824,45 @@
           "remaining": 0
         }
       }
+    },
+    "7.1": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-rework-after-all-done/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#7.1",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-rework-after-all-done/tickets/story-resume-an-active-change-after-an-explicit-return-for-repair.md",
+      "changeId": "story-7-1",
+      "inputHash": "831243b61ff67fed8013035870788d46f97aaa3b28a761eb3e9d884ae904e0aa",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-30-story-7-1",
+      "receipt": {
+        "archive": {
+          "change": "story-7-1",
+          "archivedAs": "2026-12-30-story-7-1",
+          "path": "openspec/changes/archive/2026-12-30-story-7-1",
+          "specsUpdated": true,
+          "totals": {
+            "added": 2,
+            "modified": 2,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "80fe3f3ef086b26a268779adc700730a7e4e5e66a91f0f8b53637a2176512b48",
+          ".openspec.yaml": "801c93bd7020ebc579b659b6e2e8b1df6a1b5c3e2adfffcba05cc692ae51f16a",
+          "design.md": "b4f703ba761b6937211f775ef5cb2cebd736c1effd5bbc562f993021a0656582",
+          "proposal.md": "4b189f446e8254024a96f72e4d2a772e133302afc698ed17025bee58e471c48d",
+          "specs/agent-workflow/spec.md": "c198e09b9dbdd441cb06cead9fc1cb1dc51e0394eaff0b0b3cb6a019631b7ec5",
+          "tasks.md": "ad3c2a80252b1d4e916a3beecf6a09c045be868734c7ab1a840803f4c3a0e49c"
+        },
+        "mainSpecs": {
+          "openspec/specs/agent-workflow/spec.md": "79996c32dfdb230b8749dd54b89cfe2cc5ebd69939ab6efde5c4b4d21fa66209"
+        },
+        "tasks": {
+          "total": 12,
+          "completed": 12,
+          "remaining": 0
+        }
+      }
     }
   }
 }

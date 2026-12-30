@@ -64,7 +64,7 @@ Repeat the link and phase checks and run a fresh targeted check whenever impleme
 
 ## When the user changes direction during apply
 
-Compare the request with the approved requirements and acceptance scenarios before the next code edit or task checkoff. If only the implementation method changes, continue the current OpenSpec apply and verify the agreed outcome. For example, fixing a parser so it can confirm the cadastral number of a house found in NSPD still meets the original criterion.
+Compare the request with the approved requirements and acceptance scenarios before the next code or checkbox edit. If only the implementation method changes, continue the current OpenSpec apply and verify the agreed outcome. For example, fixing a parser so it can confirm the cadastral number of a house found in NSPD still meets the original criterion.
 
 If the expected outcome changes, pause upstream apply immediately, including code edits and completion marks. Accepting a Yandex or OSM outline at lookup and moving house confirmation to scene creation changes what passes at each stage. Use the following handoff:
 
@@ -74,6 +74,17 @@ If the expected outcome changes, pause upstream apply immediately, including cod
 4. Once the BMAD sources reflect the decision, invoke `$mad-openspec-prepare story N.M` with the same story ID, existing change ID and updated sources. Refine that linked change in place. Align its requirements, acceptance scenarios, design, tasks and planned checks. Compare completed work with the revised criteria, retain work and checkmarks that still satisfy them, and reopen tasks needing changes.
 5. Run `openspec validate <changeId> --strict` and present the revised plan through prepare's approval step only after validation passes. Wait for approval of this plan. Then invoke `$mad-openspec-apply story N.M` for the same ID and run a fresh `mad-openspec change check --story N.M --json` under the readiness rules above before resuming OpenSpec implementation.
 
+## Repair after `all_done`
+
+A failed check alone leaves every task mark intact. A normal apply request describing what to fix is sufficient. Cancel any previous closure offer for this change as soon as repair is requested, even if you need clarification. A reply to a cancelled offer cannot close the change.
+
+On every repair resume, repeat the active link, ticket ownership, current plan approval and fresh targeted readiness checks above before editing code or checkboxes or invoking upstream apply. Stop on any failed prerequisite. Use the same verified change ID throughout.
+
+1. Run `openspec instructions apply --change <changeId> --json` and confirm the change ID. Stop on missing or invalid evidence. For `blocked`, report the blocker and pause. For `ready`, follow normal apply for pending work. Only reopen a task at `all_done`.
+2. Compare the defect with the approved acceptance scenarios and completed tasks. If the criterion changes, pause and follow the BMAD and prepare handoff above. If the criterion is unclear or zero or several tasks match, ask which criterion or task applies before editing. In ordinary chat, give explicit text choices and end the turn even when cards are available. Repeat the checks on resume.
+3. For one clear match under an unchanged criterion, identify the task and explain why it covers the defect. Proceed without asking for a task number or extra permission. Immediately before writing, verify the task's `sourcePath`, `line`, description and checked mark against the latest instructions and current file. Stop before writing on any conflict. Clear only that checkbox, preserving formatting, other marks and unrelated edits.
+4. Immediately rerun `openspec instructions apply --change <changeId> --json`. Require the same change, `ready` and exactly one pending task matching the original path, line and description. On any discrepancy or read failure, report it and stop without further edits or upstream implementation. Only then invoke `openspec-apply-change` with the verified change ID as described below.
+
 ## Implement and report
 
 Apply the following reporting rule throughout the upstream workflow, including its final report. After recording one or more completed tasks in OpenSpec, run `mad-openspec change progress --story N.M` with the selected story ID before sending the completion message. Put the step result and any checks first. End the message with the command's exact stdout in a plain text code block. Run it again for each completion message so the arrow reflects the latest checkboxes. If the command fails, report its diagnostic in place of the checklist.
@@ -82,7 +93,13 @@ Apply the following reporting rule throughout the upstream workflow, including i
 
 Run the target project's applicable tests, lint, type checks and build. Check off completed tasks and confirm progress in OpenSpec. Report the change ID, progress, actual check results and any missing context. Keep implementation and task tracking in OpenSpec. Skip the parallel BMAD build/dev workflow for this story. Use `$mad-openspec-close` for formal closure, when the CLI archives the change and updates BMAD status.
 
-Offer closure once, only when all tasks are complete and all applicable checks have passed. Localize the question “Close change `<changeId>`?” and the prose choice “Leave the change open” to the user's language. Offer `$mad-openspec-close <changeId>` as the exact closure action. Use the actual linked `changeId` in both places.
+For a repair, rerun the original failing example against the approved criterion. Report its actual result alongside the project checks and any review the user requested. Withhold the closure offer if any task or required check is incomplete, unavailable or failed, even at `all_done`.
+
+## Offer closure
+
+Where independent review applies, wait for a passing independent recheck of the repair and then explicit user acceptance before offering closure. Earlier acceptance does not count. Acceptance leaves the change open. Only a separate explicit decision to close the repaired change invokes close.
+
+Offer closure once, only when all tasks are complete and all applicable checks have passed. A successful repair permits one new offer once the conditions above hold. Repeating a completion report never renews an offer. Localize the question “Close change `<changeId>`?” and the prose choice “Leave the change open” to the user's language. Offer `$mad-openspec-close <changeId>` as the exact closure action. Use the actual linked `changeId` in both places.
 
 In ordinary chat or any text-only client, report the implementation and checks first, then put the question and choices before the final verbatim progress block or its read diagnostic. End the turn there. Outside ordinary chat with cards available, send the report ending with that block or diagnostic as an intermediate message, then immediately offer the choices in a separate card in the same turn and wait for a submitted choice.
 

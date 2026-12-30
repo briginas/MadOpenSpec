@@ -43,3 +43,11 @@ title = "Explicit decisions in ordinary chat"
 description = "Developers choose a story or workflow action by replying to a plain-text question. Each question ends the turn even when a choice tool is available."
 covers = ["R5", "R6", "R7", "R23", "R38", "R39", "R40"]
 after = []
+
+[[epic]]
+id = 7
+slug = "epic-rework-after-all-done"
+title = "Rework after task completion"
+description = "Developers can repair an approved change after all tasks are checked and decide separately whether to close it."
+covers = ["R5", "R6", "R7", "R26", "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47"]
+after = []
