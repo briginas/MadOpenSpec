@@ -12,3 +12,18 @@ after = ["2.3", "3.1", "4.5"]
 refine = true
 hitl = true
 risk = "high"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Prepare the MadOpenSpec 0.8.1 candidate"
+description = "Maintainers can verify an installable 0.8.1 candidate with the ordinary chat skill fixes, explicit project updates, and release-specific read-only inspection."
+verify = "Install one candidate on the qualification Mac and Ubuntu. Update isolated native and migrated projects, verify the inspection and refusal results, and record the archive evidence."
+covers = ["R1", "R19", "R27", "R30", "R31", "R33", "R34", "R36", "R37"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md", "openspec/specs/cli-distribution/spec.md", "openspec/specs/project-integration/spec.md", "openspec/specs/agent-workflow/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-installable-inspection/epic-installable-inspection.md, Requirements and Constraints", "specification — openspec/specs/cli-distribution/spec.md, Gate inspection enablement on the installed package and Document and verify the external inspection client", "specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version and Qualify inspection pins independently of workflow versions", "specification — openspec/specs/agent-workflow/spec.md, Select the next workflow step in chat"]
+after = [1]
+refine = true
+hitl = false
+risk = "high"
