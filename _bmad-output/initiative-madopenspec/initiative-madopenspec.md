@@ -3,7 +3,7 @@ type: initiative
 title: MadOpenSpec
 sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md"]
 companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md"]
-status: in-progress
+status: done
 risk: high
 ---
 
