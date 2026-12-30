@@ -89,5 +89,7 @@ Use disposable projects and simulated remote outcomes for release rehearsals. Ac
 - Decision: 2026-12-30 — The maintainer requested story planning. Use the approved initiative requirements verbatim and the release verification companion for acceptance cases.
 - Decision: 2026-12-30 — The maintainer declined a separate epic architecture review. Use the existing architecture and release contracts when planning the stories.
 - Decision: 2026-12-30 — The maintainer approved four stories in order. Story 8.1 supplies the source commit for 8.2. Story 8.3 uses the qualified archive and report from 8.2. Story 8.4 needs the verified local tag from 8.3 because pushing it can trigger publication.
+- Decision: 2026-12-30 — Story 8.1 depends on the upgrade and inspection baseline from story 5.2 and the ordinary chat decision rules from story 6.1. Both prerequisites are complete.
 - Decision: 2026-12-30 — In story 8.1 the skill may commit only the exact version edits the maintainer explicitly approved. Selecting a version grants no commit permission.
+- Decision: 2026-12-30 — The maintainer approved the acceptance criteria and verification cases for stories 8.1 through 8.4. Implementation requires a separate decision.
 - Risk is high because pushing a version tag can publish to npm. Rehearse missing consent and stale approval with simulated remotes and verify that neither case sends the tag.
