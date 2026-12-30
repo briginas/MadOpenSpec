@@ -66,6 +66,12 @@ R27–R37 cover external inspection for AI Agent Dashboard v0.1, story 1.3 (Refr
 - R36: MadOpenSpec shall preserve existing command behavior, output formats, exit codes and project records.
 - R37: The packaged guide shall document the trusted invocation, supported environments, result contract and error handling for external clients.
 
+R38–R40 govern decisions in ordinary Codex chat.
+
+- R38: In ordinary chat, guide, prepare, apply and close shall ask plain-text questions with explicit choices without calling `request_user_input_async`, even when available.
+- R39: WHEN Codex asks for a decision, Codex shall end its turn to await the next user message.
+- R40: IF the user has not explicitly chosen an action, THEN Codex shall keep that action pending.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -82,8 +88,11 @@ R27–R37 cover external inspection for AI Agent Dashboard v0.1, story 1.3 (Refr
 - A developer can follow the packaged guide through setup, error recovery and story closure in English while retaining non-English project content.
 - A trusted installation reports expected values for complete, disconnected, damaged and inaccessible fixtures without executing target code, changing files or reading outside the root.
 - A maintainer can install the approved 0.8.0 package from npm and inspect a project explicitly updated to 0.8.0 on the qualified configuration.
+- In ordinary chat, each of the four skills ends its turn after asking for a decision. Silence and suggested answers leave the corresponding action pending.
 
 ## Boundaries
+
+Epic 6 changes how the four skills ask for decisions in ordinary chat. Other interaction modes and existing approval, readiness and recovery rules remain unchanged.
 
 The release supports repository-backed tickets within the project root. External trackers and cross-repository writes are outside its scope.
 
@@ -97,6 +106,7 @@ Inspection consumes the repository ticket and archive formats delivered by epic 
 - backlog — _bmad-output/initiative-madopenspec/archive-v6/epics.md, Requirements and coverage
 - specification — openspec/specs/workflow-status/spec.md, Current story status and Report ticket and change failures
 - specification — openspec/specs/story-dependencies/spec.md, Verify BMAD 7 completion from current sources
+- specification — openspec/specs/agent-workflow/spec.md, Select the next workflow step in chat
 
 ## Notes
 
@@ -105,3 +115,4 @@ Inspection consumes the repository ticket and archive formats delivered by epic 
 - Decision: 2026-12-22 — The maintainer declined the single-story proposal for epic 4. Review the architecture with Winston before revising the scope and story breakdown.
 - Decision: 2026-12-22 — After architecture review, the maintainer approved epic 4 with five ordered stories covering safe selection, ticket identity, progress, closure and readiness. The maintainer approved the acceptance criteria for all five stories.
 - Decision: 2026-12-26 — The maintainer approved epic 5 and story 5.1 for the 0.8.0 release and installation. The public release requires separate qualification and approval of its exact archive.
+- Decision: 2026-12-30 — Plan one story in epic 6 for explicit chat decisions. Include guide alongside prepare, apply and close. Replace the accepted card behavior in ordinary chat through the linked change.

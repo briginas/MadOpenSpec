@@ -1,0 +1,14 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Confirm workflow actions in ordinary chat"
+description = "Developers answer explicit questions in ordinary chat. Codex waits for their next message before acting on a choice."
+verify = "Walk through all four skills with and without asynchronous input. Check the last line of each report and verify that only an explicit reply selects an action."
+covers = ["R5", "R6", "R7", "R23", "R38", "R39", "R40"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "openspec/specs/agent-workflow/spec.md", "openspec/specs/project-integration/spec.md"]
+references = ["architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-1 and AD-2", "specification — openspec/specs/agent-workflow/spec.md, Select the next workflow step in chat", "specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
