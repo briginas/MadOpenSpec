@@ -130,22 +130,61 @@ test('a newly unfinished prerequisite blocks resume without changing progress or
   assert.deepEqual(await snapshot(f.root),before);
 });
 
+const skill = (name:string) => readFile(new URL('../skills/mad-openspec-'+name+'/SKILL.md',import.meta.url),'utf8');
+
+for (const name of ['guide', 'prepare', 'apply', 'close']) {
+  test(name+' uses text in ordinary chat and reserves cards for other modes', async () => {
+    const text = await skill(name);
+    assert.equal(await readFile(new URL('../.agents/skills/mad-openspec-'+name+'/SKILL.md',import.meta.url),'utf8'),text);
+    assert.match(text, /user's language for questions and prose choices.*commands and identifiers exact/);
+    assert.match(text, /Ordinary chat:.*plain-text question with explicit choices.*Never call `request_user_input_async`, even when available/);
+    assert.match(text, /End the turn.*Wait for the next user message without polling, setting a timeout or starting the offered action/);
+    assert.match(text, /Only an explicit reply.*authorizes the offered action/);
+    assert.match(text, /Silence, elapsed time, suggested or preselected options.*unrelated replies leave it pending/);
+    assert.match(text, /ambiguous.*ask for clarification.*end the turn again/);
+    assert.match(text, /Other modes:.*Use `request_user_input_async` when available.*submitted choice.*same choices in text/);
+    assert.equal(text.match(/request_user_input_async/g)?.length,2);
+  });
+}
+
+test('guide separates story selection from a command and prepare renews approval after revisions', async () => {
+  const guide = await skill('guide');
+  assert.match(guide, /Guide is read-only/);
+  assert.match(guide, /each story by its actual `storyId` and title/);
+  assert.match(guide, /Selecting a story alone.*never authorizes a command/);
+  assert.match(guide, /exact command.*`storyId` or linked `changeId`.*Stop here.*separate action choice/);
+  assert.match(guide, /\$mad-openspec-prepare story 1\.4/);
+  const prepare = await skill('prepare');
+  assert.match(prepare, /validated plan.*approve the plan.*\$mad-openspec-apply story N\.M.*Request revisions.*selected `storyId`/);
+  assert.match(prepare, /Choosing apply approves the presented plan.*fresh targeted dependency check/);
+  assert.match(prepare, /refine the same linked change.*strict validation.*fresh approval/);
+});
+
+test('apply and close gate follow-up actions and preserve the final report output', async () => {
+  const apply = await skill('apply');
+  assert.match(apply, /Offer closure once, only when all tasks are complete and all applicable checks have passed/);
+  assert.match(apply, /Close change `<changeId>`.*Leave the change open.*\$mad-openspec-close <changeId>.*actual linked `changeId`/);
+  assert.match(apply, /Only an explicit close choice.*partial progress or failed checks.*Never repeat an unanswered offer/);
+  assert.match(apply, /report the implementation and checks first.*question and choices before the final verbatim progress block or its read diagnostic/);
+  const close = await skill('close');
+  assert.match(close, /After successful closure.*project-wide `mad-openspec status --json`.*only if this confirms an unfinished story/);
+  assert.match(close, /all stories are done or none can be confirmed unfinished, end with the report/);
+  assert.match(close, /\$mad-openspec-guide.*Stop here.*explicit guide choice.*fresh project-wide story selection/);
+  assert.match(close, /report the archive and BMAD outcome first.*question and choices before the final verbatim epic block or its read diagnostic/);
+  assert.match(close, /If close fails.*end with the closure diagnostic without offering guide/);
+  for (const text of [apply, close]) {
+    assert.match(text, /In ordinary chat or any text-only client.*End the turn there/);
+    assert.match(text, /Outside ordinary chat with cards available.*report ending with that block or diagnostic.*separate card.*wait for a submitted choice/);
+  }
+});
+
 test('packaged guidance keeps ticket scope, approval, targeted checks and task tracking together', async () => {
-  const skill = (name:string) => readFile(new URL('../skills/mad-openspec-'+name+'/SKILL.md',import.meta.url),'utf8');
   const prepare = await skill('prepare');
   for (const term of ['ticket.index','ticket.leaf','ticket.plan','missing acceptance criteria','story.source']) assert.ok(prepare.includes(term));
   const apply = await skill('apply');
   for (const term of ['renewed approval','change check --story N.M --json','exact change ID','fresh targeted check','ticket.initiative']) assert.ok(apply.includes(term),term);
   const guide = await skill('guide');
   const close = await skill('close');
-  for (const text of [guide, prepare, apply, close]) {
-    assert.match(text, /user's language/);
-    assert.match(text, /prose choice/);
-    assert.match(text, /request_user_input_async/);
-  }
-  assert.ok(prepare.includes('$mad-openspec-apply story N.M'));
-  assert.ok(apply.includes('$mad-openspec-close <changeId>'));
-  assert.ok(close.includes('$mad-openspec-guide'));
   assert.match(guide, /inputs.initiative/);
   assert.match(guide, /connect --initiative/);
   for (const text of [guide, prepare, apply]) {

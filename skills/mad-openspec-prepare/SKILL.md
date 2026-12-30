@@ -7,6 +7,17 @@ description: Use when a user selects a BMAD story for preparation as an OpenSpec
 
 Prepare one linked change for user approval. The agent interprets the story and refines the plan. The CLI validates the input and creates the files. Implementation starts after approval.
 
+## Ask for a decision
+
+Use the user's language for questions and prose choices. Keep commands and identifiers exact.
+
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+
+## Prepare the change
+
 Use the installed `mad-openspec` CLI. For a local npm installation, use `npx --no-install mad-openspec`. For an explicitly supplied binary, use `node <path-to-bin>`. Ask before installing tools. Consult `--help`, `docs/usage.md` and `schemas/change-input.schema.json` in the installed package or specified checkout for command and JSON details.
 
 For native `openspec` commands, use the OpenSpec 2.1.1 dependency bundled with MadOpenSpec. From the project root, set the path for the current shell and check the version. For a global npm installation, run
@@ -29,6 +40,6 @@ For a local installation, use `export PATH="$PWD/node_modules/.bin:$PATH"` and v
 
    The CLI resolves the ticket leaf automatically. On `STORY_ALREADY_LINKED`, refine the linked change. Preserve the registry when resolving ownership conflicts.
 5. **Refine and validate the plan.** Use native OpenSpec status and instructions for the exact change ID to find outstanding artifacts. Complete the specs, design and technical tasks. If a decision depends on missing context, explain what remains and ask specific questions. Verify readiness with native status and strict validation. A scaffold or MadOpenSpec's `active` phase alone cannot establish readiness.
-6. **Request approval.** Present the validated plan, key decisions, open questions and check results. Use `request_user_input_async` to ask in the user's language whether they approve the plan and want to start implementation. Localize the question “Do you approve the plan and want to start implementing story N.M?” and the prose choice “Request revisions”. Offer `$mad-openspec-apply story N.M` as the exact approval action. Replace both occurrences of `N.M` with the selected `storyId`. If cards are unavailable, present the same question and options in text.
+6. **Request approval.** Present the validated plan, key decisions, open questions and check results. Ask “Do you approve the plan and want to start implementing story N.M?” Offer `$mad-openspec-apply story N.M` or “Request revisions”. Replace both occurrences of `N.M` with the selected `storyId`.
 
-   Wait for the user's submitted reply. A submitted apply choice approves the presented plan and invokes apply for that story, including its fresh targeted dependency check. An earlier approval expires when the agreed outcome changes. For revisions, obtain the requested changes, refine the plan in the change, validate it again and present it for approval.
+   Choosing apply approves the presented plan and invokes apply for that story, including its fresh targeted dependency check. For revisions, clarify the requested changes as needed, refine the same linked change, run strict validation again and present the revised plan for fresh approval. Earlier approval does not cover the revised plan.

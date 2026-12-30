@@ -7,6 +7,15 @@ description: Explain the current MadOpenSpec workflow stage and recommend the ne
 
 Explain where the project or selected story stands and recommend one next step. Guide is read-only. If the user has separately requested an action, continue with the applicable workflow after the explanation.
 
+## Ask for a decision
+
+Use the user's language for questions and prose choices. Keep commands and identifiers exact.
+
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+
 ## Read status and select a focus
 
 From the target project root, run `mad-openspec status --json`. For a local npm installation, use `npx --no-install mad-openspec`. Distinguish terminal commands from chat invocations such as `$mad-openspec-prepare story 1.2`.
@@ -24,7 +33,7 @@ Choose the focus in this order:
 1. A story ID (`story N.M`) or linked change ID (such as `story-1-2`) supplied by the user. Confirm the match in `stories`. If it is missing, report that and keep the user's selection.
 2. A single story or change already selected in the conversation. When the user asks to select the next story, including from the close skill, start a fresh project overview at step 4.
 3. The sole story in `summary.activeStoryIds`.
-4. A project overview. If several stories are open, list their IDs, titles and states and ask the user to choose. If none are open, show unfinished candidates, taking known dependencies into account. Recommend a sole suitable candidate with the reason. Story order alone cannot determine the choice.
+4. A project overview. If several stories are open, list their IDs, titles and states and ask the user to choose. If none are open, show unfinished candidates, taking known dependencies into account. If several qualify, ask the user to choose before recommending a command. Recommend a sole suitable candidate with the reason. Story order alone cannot determine the choice.
 
 ## Recommend the next step
 
@@ -53,8 +62,13 @@ Dependency state does not prevent prepare or close. For `attention` or `unknown`
 
 State what is ready, what remains and why the recommended action follows. Identify any unknown checks, approvals or early BMAD stages.
 
-Use `request_user_input_async` for choices when available. Localize the question and prose choices to the user's language. Keep commands and identifiers exact. If several stories qualify, offer one option per story with its actual `storyId` and title. Use the submitted choice to focus the recommendation. When the recommended action has a command, offer that exact command as a ready reply, for example `$mad-openspec-prepare story 1.4`. Substitute the selected story's actual `storyId` or linked `changeId`. If cards are unavailable, show the same options in text. Wait for a submitted reply before invoking the selected skill.
+If several stories qualify, ask “Which story should we focus on?” Offer each story by its actual `storyId` and title. Selecting a story alone only focuses the recommendation. It never authorizes a command.
 
-For example, when a story is prepared and approval is unknown:
+When the recommendation has a command, offer that exact command as a ready reply using the selected `storyId` or linked `changeId`. In ordinary chat, include “Stop here”. Wait for a separate action choice before handing off to the requested workflow.
 
-> Story 1.2 has an open change, `story-1-2`, with no tasks marked complete. Review and approve the change. Once approved, run `$mad-openspec-apply story 1.2` in chat. The skill will check the dependencies again before implementation.
+For example, after the user picks story 1.4 with no linked change:
+
+> Story 1.4 has no OpenSpec change. Prepare it now?
+>
+> 1. `$mad-openspec-prepare story 1.4`
+> 2. Stop here

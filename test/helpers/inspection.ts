@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {Budget, response, configPath, fail, type Report} from '../../scripts/inspection/report.ts';
 import {selection} from '../../scripts/inspection/selection.ts';
+import {cliVersion} from '../../src/version.ts';
 const initiative = 'out/initiative-demo';
 const index = initiative + '/tickets/tickets.toml';
 const folder = (id: number) => initiative + '/tickets/epic-' + id;
@@ -19,7 +20,7 @@ function project(): Files {
   return {
     [configPath]: JSON.stringify({
       schemaVersion: 3,
-      madOpenSpecVersion: '0.8.0',
+      madOpenSpecVersion: cliVersion,
       bmad: {manifest, initiative, version: '7.2.1'},
       openspec: {root: '.', version: '2.1.1', schema: 'spec-driven'},
     }),

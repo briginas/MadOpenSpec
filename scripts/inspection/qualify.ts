@@ -21,11 +21,13 @@ import {once} from 'node:events';
 import {createServer} from 'node:net';
 import {digest, session} from './session.ts';
 import {configPath, limits, type Report} from './report.ts';
-import {selection} from './selection.ts';
+import {inspectionProjectPin, selection} from './selection.ts';
+import {cliVersion} from '../../src/version.ts';
 
 const archive = realpathSync(process.argv[2]);
 const baseline = realpathSync(process.argv[3]);
-assert.equal(execFileSync(process.execPath, [baseline, '--version'], {encoding: 'utf8'}).trim(), '0.7.1');
+const baselineVersion = '0.8.0';
+assert.equal(execFileSync(process.execPath, [baseline, '--version'], {encoding: 'utf8'}).trim(), baselineVersion);
 const work = mkdtempSync(join('/private/tmp', 'qualify-'));
 const cwd = join(work, 'consumer');
 mkdirSync(cwd);
@@ -33,6 +35,9 @@ console.log({work, sha256: digest(readFileSync(archive))});
 execFileSync('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', archive], {cwd});
 const dist = join(cwd, 'node_modules/mad-openspec/dist');
 const pins = {cwd, node: realpathSync(process.execPath), entry: join(dist, 'bin/mad-openspec.js')};
+const installedVersion = execFileSync(pins.node, [pins.entry, '--version'], {cwd, encoding: 'utf8'}).trim();
+assert.equal(installedVersion, cliVersion);
+assert.equal(installedVersion, inspectionProjectPin);
 const exe = join(dist, 'scripts/inspection/reader');
 const pin = JSON.parse(readFileSync(exe + '.json', 'utf8'));
 assert.equal(digest(readFileSync(exe)), pin.sha256);
@@ -49,7 +54,7 @@ const initiative = 'out/initiative-demo';
 const index = initiative + '/tickets/tickets.toml';
 const config = {
   schemaVersion: 3,
-  madOpenSpecVersion: '0.8.0',
+  madOpenSpecVersion: installedVersion,
   bmad: {version: '7.2.1', initiative, manifest: '.agents/skills/bmod-method/bmod.toml'},
   openspec: {root: '.', version: '2.1.1', schema: 'spec-driven'},
 };
@@ -198,6 +203,7 @@ for (const [path, value, code] of [
   ['.mad-openspec/migration/pending.json', '{', 'MIGRATION_PENDING'],
   ['_bmad/_config/manifest.yaml', 'installation: { version: 6.0.0 }', 'BMAD6_UNSUPPORTED'],
   [configPath, JSON.stringify({...config, madOpenSpecVersion: undefined}), 'VERSION_MISMATCH'],
+  [configPath, JSON.stringify({...config, madOpenSpecVersion: '0.7.1'}), 'VERSION_MISMATCH'],
   [configPath, JSON.stringify({...config, madOpenSpecVersion: 'unknown'}), 'VERSION_MISMATCH'],
   [index, '#'.repeat(limits.file + 1), 'LIMIT_EXCEEDED'],
   [index, 'a=' + '['.repeat(34) + ']'.repeat(34), 'LIMIT_EXCEEDED'],
@@ -821,7 +827,7 @@ for (const migrated of [false, true]) {
     for (const [name, value] of Object.entries(frozen)) {
       put(
         join(reference, name),
-        name === configPath || name === setupPath ? value.replaceAll('0.5.1', '0.7.1') : value,
+        name === configPath || name === setupPath ? value.replaceAll('0.5.1', baselineVersion) : value,
       );
     }
   } else {
@@ -830,10 +836,10 @@ for (const migrated of [false, true]) {
     put(
       join(reference, configPath),
       JSON.stringify({
-        ...config, madOpenSpecVersion: '0.7.1', bmad: {...config.bmad, initiative: '_bmad-output/initiative-demo'},
+        ...config, madOpenSpecVersion: baselineVersion, bmad: {...config.bmad, initiative: '_bmad-output/initiative-demo'},
       }),
     );
-    put(join(reference, setupPath), frozen[setupPath].replaceAll('0.5.1', '0.7.1'));
+    put(join(reference, setupPath), frozen[setupPath].replaceAll('0.5.1', baselineVersion));
     const input = JSON.parse(readFileSync(new URL('../../test/fixtures/change-input.json', import.meta.url), 'utf8'));
     input.story.source = referenceIndex;
     input.references = [];
@@ -859,7 +865,8 @@ for (const migrated of [false, true]) {
   assert.equal(ordinary(pins.entry, ['status']).report.issues[0]?.code, 'VERSION_MISMATCH');
   const preview = ordinary(pins.entry, ['update', '--dry-run']);
   assert.equal(preview.exit, 0, JSON.stringify(preview.report));
-  assert.equal(preview.report.previousVersion, '0.7.1');
+  assert.equal(preview.report.previousVersion, baselineVersion);
+  assert.equal(preview.report.cliVersion, installedVersion);
   const changedPaths: string[] = preview.report.files;
   for (const path of [configPath, setupPath]) assert.ok(changedPaths.includes(path));
   const unaffected = () => manifest(reference).filter(([path, , mode]) =>
@@ -873,11 +880,11 @@ for (const migrated of [false, true]) {
   assert.deepEqual(unaffected(), retained);
   assert.deepEqual(
     JSON.parse(readFileSync(join(reference, configPath), 'utf8')),
-    JSON.parse(oldConfig.replaceAll('0.7.1', config.madOpenSpecVersion)),
+    JSON.parse(oldConfig.replaceAll(baselineVersion, installedVersion)),
   );
   assert.deepEqual(
     JSON.parse(readFileSync(join(reference, setupPath), 'utf8')),
-    JSON.parse(oldSetup.replaceAll('0.7.1', config.madOpenSpecVersion)),
+    JSON.parse(oldSetup.replaceAll(baselineVersion, installedVersion)),
   );
   assert.deepEqual(ordinary(pins.entry, ['update']).report.files, []);
   assert.deepEqual(ordinary(pins.entry, ['status']), expected);

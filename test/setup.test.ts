@@ -41,7 +41,10 @@ test('setup installs tools without connecting and repeats without permanent writ
   const root=await fixture(t),i=installers();const r=await setup(root,{}, {installers:i});assert.equal(r.toolchain,'ready');assert.deepEqual(i.calls,['bmad','openspec']);
   const rule = await readFile(path.join(root,'.mad-openspec/bmad-planning.md'),'utf8');
   assert.match(rule,/in "English".*tickets in "English"/);
-  assert.equal(await readFile(path.join(root,'.agents/skills/mad-openspec-guide/SKILL.md'),'utf8'),await readFile(new URL('../skills/mad-openspec-guide/SKILL.md',import.meta.url),'utf8'));
+  for (const name of ['guide', 'prepare', 'apply', 'close']) {
+    const file = 'skills/mad-openspec-'+name+'/SKILL.md';
+    assert.equal(await readFile(path.join(root,'.agents',file),'utf8'),await readFile(new URL('../'+file,import.meta.url),'utf8'));
+  }
   assert.equal((await readdir(path.join(root,'.mad-openspec'))).includes('config.json'),false);
   const before=await snapshot(root);const mtime=(await stat(path.join(root,'.mad-openspec/setup-state.json'))).mtimeMs;
   const repeat=await setup(root,{}, {installers:i});assert.equal(repeat.toolchain,'ready');assert.deepEqual(i.calls,['bmad','openspec']);assert.deepEqual(await snapshot(root),before);assert.equal((await stat(path.join(root,'.mad-openspec/setup-state.json'))).mtimeMs,mtime);

@@ -12,6 +12,7 @@ import {session, type Query} from '../scripts/inspection/session.ts';
 import {mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {cliVersion, setupStatePath} from '../src/version.ts';
 
 const examples: {exit: number; report: Report}[] = JSON.parse(
   readFileSync(new URL('./fixtures/inspection/examples.json', import.meta.url), 'utf8'),
@@ -120,7 +121,7 @@ const initiative = 'out/initiative-demo';
 const index = initiative + '/tickets/tickets.toml';
 const config = {
   schemaVersion: 3,
-  madOpenSpecVersion: '0.8.0',
+  madOpenSpecVersion: cliVersion,
   bmad: {version: '7.2.1', initiative, manifest: '.agents/skills/bmod-method/bmod.toml'},
   openspec: {root: '.', version: '2.1.1', schema: 'spec-driven'},
 };
@@ -192,23 +193,27 @@ test('inspect only the qualified tuple and live metadata', async () => {
   for (const [path, value, code] of changes) await assert.rejects(inspect({...project(), [path]: value}), {code}, path);
   for (const [patch, code] of [
     [{madOpenSpecVersion: undefined}, 'VERSION_MISMATCH'],
-    [{madOpenSpecVersion: '0.7.1'}, 'VERSION_MISMATCH'],
+    [{madOpenSpecVersion: 'unknown'}, 'VERSION_MISMATCH'],
     [{schemaVersion: 2}, 'INVALID_CONFIG'],
     [{bmad: {...config.bmad, initiative: '../initiative-a'}}, 'UNSAFE_PATH'],
     [{openspec: {...config.openspec, root: '/tmp'}}, 'UNSAFE_PATH'],
     [{openspec: {...config.openspec, version: '1.16.0'}}, 'UNSUPPORTED_SCHEMA'],
   ] as const)
     await assert.rejects(inspect({...project(), [configPath]: JSON.stringify({...config, ...patch})}), {code});
-  const files = {
-    ...project(),
-    [configPath]: JSON.stringify({...config, madOpenSpecVersion: '0.7.1'}),
-    '.mad-openspec/setup-state.json': JSON.stringify({
-      schemaVersion: 1,
-      settings: {bmadVersion: '7.2.1', openspecRoot: '.'},
-      steps: [{id: 'mad-openspec-skills', expected: '0.7.1', actual: '0.7.1'}],
-    }),
-  };
-  await assert.rejects(inspect(files), {code: 'VERSION_MISMATCH'});
+  const receipt = (version: string) => JSON.stringify({
+    schemaVersion: 1,
+    settings: {bmadVersion: '7.2.1', openspecRoot: '.'},
+    steps: [{id: 'mad-openspec-skills', expected: version, actual: version}],
+  });
+  assert.deepEqual(await inspect({...project(), [setupStatePath]: receipt(cliVersion)}), report(initiative));
+  for (const previousVersion of ['0.7.1', '0.8.0']) {
+    const files = {...project(), [setupStatePath]: receipt(previousVersion)};
+    await assert.rejects(inspect(files), {code: 'SETUP_CONFLICT'});
+    await assert.rejects(
+      inspect({...files, [configPath]: JSON.stringify({...config, madOpenSpecVersion: previousVersion})}),
+      {code: 'VERSION_MISMATCH'},
+    );
+  }
 });
 test('reject ambiguous metadata and enforce work limits', () => {
   for (const [file, value] of [

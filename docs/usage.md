@@ -32,7 +32,7 @@ For Russian documents as well, add `--document-output-language Russian` to both 
 
 To verify the selection, run `mad-openspec setup --dry-run --json` with the same flags and find the entry with `id` equal to `bmad` in `steps`. Check `expected`, `profile`, `communicationLanguage` and `documentOutputLanguage`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`.
 
-MadOpenSpec 0.8.0 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
+MadOpenSpec 0.8.1 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
 
 Fresh OpenSpec artifacts use English. Setup preserves compatible installations and their settings. It reports conflicts for incompatible versions, modified skills, conflicting explicit settings, or unsafe paths. Keep the OpenSpec store inside the project and use the built-in schema without overrides.
 
@@ -81,7 +81,7 @@ Commit `.mad-openspec/config.json` and `.mad-openspec/registry.json` with the pr
 
 ## External inspection
 
-The approved npm archive for MadOpenSpec 0.8.0 includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Verify the archive and supported configuration using the qualification record attached to the GitHub Release. The earlier private 0.7.1 trial has its own installation and approval.
+The MadOpenSpec 0.8.1 inspection archive includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Verify an approved release archive and its supported configuration against the qualification record attached to its GitHub Release. Candidate checks use the qualification record for the exact tarball. The 0.8.0 release and private 0.7.1 trial have their own pins and approvals.
 
 ### Launch from a trusted installation
 
@@ -94,9 +94,9 @@ The installed `launch.js` accepts trusted `{node, entry, cwd}` pins and a physic
  'inspect', '--root', root, '--json']
 ```
 
-Trust the host, installation, selected directory and local mount namespace. The native reader pins the directory at acquisition. A path cannot prove continuity across sessions. The 0.8.0 configuration covers the tested arm64 Mac with macOS 27.2.1 (26B131), Darwin 27.2.0, Node.js 26.3.0 and local APFS. Match the exact kernel, architecture and runtime in the packaged `reader.json`. Verify the installed reader SHA-256, mode 0755 and strict code signature against the qualification record. The signature is ad hoc. Ubuntu returns `UNSUPPORTED_PLATFORM` before starting the reader. Ordinary commands retain their existing platform and version policy.
+Trust the host, installation, selected directory and local mount namespace. The native reader pins the directory at acquisition. A path cannot prove continuity across sessions. The 0.8.1 qualification configuration uses an arm64 Mac with macOS 27.2.1 (26B131), Darwin 27.2.0, Node.js 26.3.0 and local APFS. Match the exact kernel, architecture and runtime in the packaged `reader.json`. Verify the installed reader SHA-256, mode 0755 and strict code signature against the qualification record. The signature is ad hoc. Ubuntu returns `UNSUPPORTED_PLATFORM` before starting the reader. Ordinary commands retain their existing platform and version policy.
 
-Public inspection requires a project pin of 0.8.0 with connection schema 3, registry schema 1 when present, local BMAD Method 7.2.1 repository tickets and local OpenSpec 2.1.1 with the built-in `spec-driven` schema. Follow the [explicit update procedure](#update-madopenspec-in-an-existing-project) for a trusted 0.7.1 project. Inspection reads the saved selection. Before implementing work, confirm approval and run a new targeted dependency check in the trusted project.
+MadOpenSpec 0.8.1 inspection requires a project pin of 0.8.1 with connection schema 3, registry schema 1 when present, local BMAD Method 7.2.1 repository tickets and local OpenSpec 2.1.1 with the built-in `spec-driven` schema. A missing or older pin returns `VERSION_MISMATCH`. Follow the [explicit update procedure](#update-madopenspec-in-an-existing-project) for a trusted 0.8.0 project or another supported starting version. Inspection reads the saved selection. Before implementing work, confirm approval and run a new targeted dependency check in the trusted project.
 
 ### Interpret a refresh
 
@@ -156,11 +156,24 @@ See the [two-ticket example](examples/story-dependencies/README.md). Both comman
 
 A targeted check exits with 1 for any state other than `ready`. Extraction exits with 1 for unknown or invalid data anywhere in the backlog. You can still prepare a story or close a completed change. If either check reports `SOURCE_CHANGED`, wait for edits to finish and rerun it.
 
+## Choosing the next step in chat
+
+In ordinary chat, all four skills ask a text question in your language and list the choices, even when the client supports cards. The turn ends after the question and any required report output. Reply with an option number, the exact command or an unambiguous choice in your own words. Silence, elapsed time and suggested or preselected answers leave the action pending. You can ask a follow-up question without starting the action. If your choice is unclear, the agent asks for clarification and waits again.
+
+| Skill | Your choices |
+| --- | --- |
+| Guide | When several stories qualify, pick one by ID and title. Your selection focuses the recommendation. In a separate reply, choose the suggested command, such as `$mad-openspec-prepare story 1.2`, or stop. |
+| Prepare | Choose `$mad-openspec-apply story 1.2` to approve the validated plan and start apply, or request revisions. The agent validates the revised change and asks again. |
+| Apply | After all tasks and applicable checks pass, choose `$mad-openspec-close story-1-2` or leave the change open. The agent offers closure once. |
+| Close | After successful closure, choose `$mad-openspec-guide` for a fresh overview or stop. This choice appears only when project status confirms unfinished work across the project. |
+
+Apply and close report the outcome first, then any question and choices, and end with the exact CLI checklist or its read diagnostic. Outside ordinary chat, clients with cards show choices separately and wait for a submitted answer. Other clients show the same choices in text.
+
 ## Preparing a selected story
 
 Send `$mad-openspec-prepare story 1.2` in Codex. The agent reads the story, related requirements, current specs, and active changes. It creates `story-1-2`, refines its proposal, delta specs, design, and tasks, and presents the change for your approval.
 
-After approval, send `$mad-openspec-apply story 1.2` or `$mad-openspec-apply story-1-2`. With no argument, apply uses the story selected in the chat or the sole active linked change. It asks you to choose if several qualify. At every start or resume it checks readiness for that story, then invokes the upstream OpenSpec apply skill and runs the project's applicable checks.
+To resume an approved change, send `$mad-openspec-apply story 1.2` or `$mad-openspec-apply story-1-2`. With no argument, apply uses the story selected in the chat or the sole active linked change. It asks you to choose if several qualify. At every start or resume it confirms approval and checks readiness for that story, then invokes the upstream OpenSpec apply skill and runs the project's applicable checks.
 
 Use the same linked change even when a plan exists. If approval is missing or outdated, pause implementation and task checkoffs. Route changed requirements to `$bmad-agent-pm` and ticket or epic revisions to `$bmad-agent-po`. Refresh the comparison with accepted specs, refine the same change and validate it again. Obtain renewed approval and run a fresh targeted check before resuming. A newly unfinished prerequisite stops implementation until the check returns `ready` again. Keep the checklist in OpenSpec.
 
@@ -259,14 +272,16 @@ Send `$mad-openspec-guide` for help interpreting status or `$mad-openspec-guide 
 
 ## Update MadOpenSpec in an existing project
 
-Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1, 0.6.0, 0.7.0 or 0.7.1 can upgrade directly. Back up the project first.
+Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1 or 0.8.0 can upgrade directly to 0.8.1. Back up the project first.
 
 Starting with 0.7.0, scripts that match Russian messages need to switch to structured output. For example, read `workflowState` and `dependencyState` from `mad-openspec status --json` and use `issues[].code` for diagnostics. Human-readable messages can change.
 
 If you have a BMAD 6 installation, pending journal or profile backup, [resolve it before upgrading](#migrate-a-connected-bmad-6-project).
 
+During candidate qualification, install the 0.8.1 tarball in a disposable npm prefix and invoke that installation's executable from an isolated project copy. For a published 0.8.1 release, start with the npm installation below.
+
 ```sh
-npm install -g mad-openspec@0.8.0
+npm install -g mad-openspec@0.8.1
 mad-openspec --version
 mad-openspec update --dry-run
 mad-openspec update
@@ -299,7 +314,7 @@ JS
 
 ## Migrate a connected BMAD 6 project
 
-MadOpenSpec 0.8.0 refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
+MadOpenSpec 0.8.1 refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
 
 ### Recover an interrupted operation first
 
@@ -337,4 +352,4 @@ mad-openspec change check --story 1.2 --json
 mad-openspec change progress --story 1.2
 ```
 
-With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. After successful verification, [install 0.8.0, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).
+With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. After successful verification, [install 0.8.1, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).

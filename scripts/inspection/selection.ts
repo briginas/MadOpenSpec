@@ -116,7 +116,8 @@ function relative(value: unknown): string {
 }
 const method = '.agents/skills/bmod-method/bmod.toml';
 const version = '7.2.1';
-const pin = '0.8.0';
+// Each new inspection pin requires qualification of the matching release archive.
+export const inspectionProjectPin = '0.8.1';
 
 function setupSettings(setup: Table) {
   const settings = table(setup.settings, 'SETUP_CONFLICT');
@@ -132,7 +133,8 @@ function verifySetupSteps(setup: Table) {
   for (const item of setup.steps) {
     const step = table(item, 'SETUP_CONFLICT');
     const expected =
-      step.id === 'bmad' ? version : step.id === 'openspec' ? '2.1.1' : step.id === 'mad-openspec-skills' ? pin : null;
+      step.id === 'bmad' ? version : step.id === 'openspec' ? '2.1.1' :
+        step.id === 'mad-openspec-skills' ? inspectionProjectPin : null;
     if (
       typeof step.id !== 'string' ||
       !expected ||
@@ -201,7 +203,7 @@ export async function selection(
 
   const bmad = table(config.bmad);
   if (typeof bmad.version === 'string' && bmad.version.startsWith('6.')) fail('BMAD6_UNSUPPORTED');
-  if (config.madOpenSpecVersion !== pin) fail('VERSION_MISMATCH');
+  if (config.madOpenSpecVersion !== inspectionProjectPin) fail('VERSION_MISMATCH');
   if (receipt) verifySetupSteps(receipt);
   const os = table(config.openspec);
   if (

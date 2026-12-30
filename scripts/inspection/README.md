@@ -29,7 +29,7 @@ node scripts/inspection/build.ts
 
 Commit the release source before running the builder. Keep the reported tarball
 and `provenance.json`. Pass the absolute tarball path and the absolute entry of a
-separate ordinary npm 0.7.1 installation to `node scripts/inspection/qualify.ts`.
+separate npm 0.8.0 installation to `node scripts/inspection/qualify.ts`.
 The harness installs
 offline with lifecycle scripts disabled, in a new private directory under
 `/private/tmp`. It prints the directory for inspection. Use only a disposable
@@ -149,7 +149,8 @@ response size and elapsed time before enablement.
 
 The release builder stages one executable reader with the CLI assets and client
 examples. On the qualified Mac, test native and migrated projects explicitly
-updated from 0.7.1 to 0.8.0. Use schema 3, registry schema 1 when present,
+updated from 0.8.0 to 0.8.1. Confirm the installed candidate version and require
+`VERSION_MISMATCH` for the older pin before updating. Use schema 3, registry schema 1 when present,
 Method 7.2.1 repository storage and built-in OpenSpec 2.1.1. Run the installed
 Mac audit on local APFS and the pinned kernel, architecture and runtime.
 Install the identical archive on Ubuntu and check both BMAD 7 profiles,
@@ -157,7 +158,7 @@ legacy refusal, closure and inspection refusal.
 
 ```sh
 consumer=$(mktemp -d)
-npm install --ignore-scripts --prefix "$consumer" /absolute/path/to/mad-openspec-0.8.0.tgz
+npm install --ignore-scripts --prefix "$consumer" /absolute/path/to/mad-openspec-0.8.1.tgz
 node scripts/check-package.ts "$consumer" "<reader SHA-256 from provenance.json>"
 ```
 
@@ -184,9 +185,9 @@ previously approved installation. Preserve inspected projects.
    archive in the same artifact commit. Review all four files for private
    data before pushing.
 3. Use a separate Git repository to commit the four files at its root.
-   Push that commit to `refs/heads/release-candidates/v0.8.0` on the release
+   Push that commit to `refs/heads/release-candidates/v0.8.1` on the release
    repository. Push the release source commit through the usual source branch.
-4. Create an annotated tag `v0.8.0` on that source revision. Put the following
+4. Create an annotated tag `v0.8.1` on that source revision. Put the following
    two lines in its message and push the tag to trigger `release.yml`.
 
    ```text

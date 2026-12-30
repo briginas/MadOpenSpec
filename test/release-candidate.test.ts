@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {archiveIntegrity, candidate, verifyArchive, verifyRegistryIntegrity} from '../scripts/release-candidate.ts';
+import {cliVersion} from '../src/version.ts';
 
 test('a source tag admits only the archive and qualification approved for that revision', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'mad-release-gate-'));
@@ -24,7 +25,7 @@ test('a source tag admits only the archive and qualification approved for that r
   const hash = (content: string | Buffer) => createHash('sha256').update(content).digest('hex');
   const bytes = Buffer.from('archive fixture');
   const integrity = archiveIntegrity(bytes);
-  const version = '0.8.0';
+  const version = cliVersion;
   const tag = 'v' + version;
   const branch = 'refs/remotes/origin/release-candidates/' + tag;
   const filename = 'mad-openspec-' + version + '.tgz';
@@ -65,6 +66,8 @@ test('a source tag admits only the archive and qualification approved for that r
   const wrongSource = commit('wrong source');
   json('approval.json', {...approval, macQualified: false});
   const failedChecks = commit('failed checks');
+  json('approval.json', {...approval, projectPin: '0.8.0'});
+  const wrongPin = commit('wrong project pin');
   const tagWith = (artifact: string) => git(
     'tag', '--force', '--annotate', '--no-sign', '-m',
     `Candidate-Commit: ${artifact}\nArchive-Integrity: ${integrity}`, tag, source,
@@ -83,6 +86,7 @@ test('a source tag admits only the archive and qualification approved for that r
     [substituted, /Archive differs/],
     [wrongSource, /Approval source mismatch/],
     [failedChecks, /Missing Mac qualification/],
+    [wrongPin, /Expected values to be strictly equal/],
   ] as const) {
     tagWith(artifact);
     git('update-ref', branch, artifact);

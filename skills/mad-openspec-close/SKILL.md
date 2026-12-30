@@ -5,6 +5,17 @@ description: Use when implementation of a linked MadOpenSpec change is finished 
 
 # Close an implemented change
 
+## Ask for a decision
+
+Use the user's language for questions and prose choices. Keep commands and identifiers exact.
+
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+
+## Verify and close the change
+
 Confirm the exact change ID from the user's request and `mad-openspec status --json`. Keep the matching row's `storyId`, `epicId` and pre-close `phase`. Use the installed CLI, or `npx --no-install mad-openspec` for a local npm installation. Once implementation and its applicable checks are complete, close the change. For example:
 
 ```sh
@@ -25,10 +36,10 @@ Close verifies the story link, required artifacts, a nonempty checklist with eve
 
 After success, run `mad-openspec status --epic N --just-closed N.M` with the saved IDs. If the pre-close phase was already `closed`, run `mad-openspec status --epic N` instead. End the message with the command's fresh stdout verbatim in a plain text code block, after the outcome and any checks. A successful retry from `archived` qualifies for the annotation.
 
-Use a fresh project-wide `mad-openspec status --json` after success to check for unfinished stories across all epics. When all stories are done, end with the report. If the project status is inconclusive, report the diagnostic before the epic block and offer a next step only if an unfinished story is confirmed.
+After successful closure, run a fresh project-wide `mad-openspec status --json` across all epics. Offer guide only if this confirms an unfinished story. If all stories are done or none can be confirmed unfinished, end with the report. Include any project status diagnostic before the epic block.
 
-When work remains, localize the question “Choose the next story?” and the prose choice “Stop here” to the user's language. Offer `$mad-openspec-guide` as the exact action to continue.
+When work remains, ask “Choose the next story?” Offer `$mad-openspec-guide` or “Stop here”. Only an explicit guide choice starts a fresh project-wide story selection. Stopping ends the workflow.
 
-When offering these choices with `request_user_input_async`, send the close report as an intermediate chat message ending with the verbatim epic block or its read diagnostic. Immediately call the tool in the same turn and wait for the user's reply before sending a final response. In a text-only client, put the question and choices before the report's final CLI block or diagnostic. Only a submitted guide choice opens project-wide story selection. The finish choice ends the workflow.
+In ordinary chat or any text-only client, report the archive and BMAD outcome first, then put any eligible question and choices before the final verbatim epic block or its read diagnostic. End the turn there. Outside ordinary chat with cards available, send the report ending with that block or diagnostic as an intermediate message, then immediately offer any eligible choices in a separate card in the same turn and wait for a submitted choice.
 
-If close fails, inspect `mad-openspec status --json` for recovery details and end with the closure diagnostic. If only the epic read fails, report the successful close and end with the read diagnostic.
+If close fails, inspect `mad-openspec status --json` for recovery details and end with the closure diagnostic without offering guide. If only the epic read fails, report the successful close and end with the read diagnostic.

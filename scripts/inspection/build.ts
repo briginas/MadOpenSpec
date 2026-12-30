@@ -3,12 +3,16 @@ import {createHash} from 'node:crypto';
 import {chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {release, tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {inspectionProjectPin} from './selection.ts';
 import {digest} from './session.ts';
 
 if (process.platform !== 'darwin') throw Error('Build the release candidate on the qualification Mac.');
 const git = (...args: string[]) => execFileSync('git', args, {encoding: 'utf8'}).trim();
 if (git('status', '--porcelain', '--untracked-files=all')) throw Error('Commit the release source before packing.');
 const source = git('rev-parse', 'HEAD');
+const info = JSON.parse(readFileSync('package.json', 'utf8'));
+if (info.version !== inspectionProjectPin)
+  throw Error(`Package version ${info.version} differs from inspection project pin ${inspectionProjectPin}.`);
 execFileSync(process.execPath, ['scripts/build.ts'], {stdio: 'inherit'});
 const work = mkdtempSync(join(realpathSync(tmpdir()), 'inspect-'));
 const stage = join(work, 'package');
@@ -16,7 +20,6 @@ const out = join(stage, 'dist/scripts/inspection');
 mkdirSync(stage);
 for (const name of ['package.json', 'dist', 'skills', 'schemas', 'docs', 'README.md', 'CHANGELOG.md', 'LICENSE'])
   cpSync(name, join(stage, name), {recursive: true});
-const info = JSON.parse(readFileSync('package.json', 'utf8'));
 delete info.scripts;
 writeFileSync(join(stage, 'package.json'), JSON.stringify(info, null, 2) + '\n');
 execFileSync(

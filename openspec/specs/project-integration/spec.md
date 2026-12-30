@@ -85,7 +85,7 @@ The CLI MUST confine writes to the configured project after resolving symlinks, 
 
 ### Requirement: Pin and explicitly update the project CLI version
 
-Connections SHALL pin the CLI version. Workflow commands MUST reject missing or mismatched pins with recovery instructions. Update SHALL support native and migrated BMAD 7 projects from 0.5.0, 0.5.1 and 0.6.0 with or without setup receipts. MadOpenSpec 0.8.0 SHALL also support explicit update of native and migrated 0.7.1 BMAD 7 projects.
+Connections SHALL pin the CLI version. Workflow commands MUST reject missing or mismatched pins with recovery instructions. Update SHALL support native and migrated BMAD 7 projects from 0.5.0, 0.5.1 and 0.6.0 with or without setup receipts. MadOpenSpec 0.8.0 SHALL also support explicit update of native and migrated 0.7.1 BMAD 7 projects. MadOpenSpec 0.8.1 SHALL support explicit update of native and migrated BMAD 7 projects from 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1 and 0.8.0.
 
 #### Scenario: Existing connected project
 - **WHEN** an eligible project updates
@@ -116,6 +116,14 @@ Connections SHALL pin the CLI version. Workflow commands MUST reject missing or 
 - **THEN** preview leaves the project unchanged and the update records the 0.8.0 pin and refreshes the managed skills and setup receipt where applicable
 - **AND** the update preserves languages, links, migration anchors, archive receipts, progress and blocker evidence
 - **AND** the repeat has no pending writes
+
+#### Scenario: Update a 0.8.0 project to 0.8.1
+- **GIVEN** a native or migrated BMAD 7 project is pinned to 0.8.0 and its managed skills have their released contents
+- **WHEN** the maintainer previews, applies and repeats the update with the installed 0.8.1 candidate
+- **THEN** preview lists intended writes and leaves the project unchanged
+- **AND** the update records the 0.8.1 pin and refreshes the managed skills and setup receipt where applicable
+- **AND** the update preserves languages, links, migration anchors, archive receipts, progress and blocker evidence
+- **AND** the repeat lists no pending writes
 
 ### Requirement: Select a local BMAD 7 initiative
 
@@ -266,7 +274,7 @@ Inspection MUST check the registry, migration claims and active and archive list
 
 ### Requirement: Qualify inspection pins independently of workflow versions
 
-Each inspection compatibility entry MUST have recorded parity results on trusted reference copies and maintainer approval before admission. Public MadOpenSpec 0.8.0 SHALL admit only its independently qualified 0.8.0 project pin. Inspection SHALL leave ordinary command version checks, machine values, exit codes, project languages and records intact.
+Each inspection pin MUST have recorded parity on trusted reference copies and maintainer approval before public admission. Public 0.8.0 SHALL admit only project pin 0.8.0. The 0.8.1 candidate SHALL admit only project pin 0.8.1 during independent qualification. Inspection SHALL preserve ordinary command version checks, machine values, exit codes, project languages and records.
 
 #### Scenario: Candidate pin
 - **GIVEN** a connected fixture uses project pin `0.7.1` with the required local toolchain
@@ -294,3 +302,14 @@ Each inspection compatibility entry MUST have recorded parity results on trusted
 - **GIVEN** 0.7.1 passed qualification for a separate historical private installation
 - **WHEN** the public 0.8.0 inspector reads a connection still pinned to 0.7.1
 - **THEN** it returns unavailable with VERSION_MISMATCH, exit 1 and no rows
+
+#### Scenario: Inspect projects explicitly updated to 0.8.1
+- **GIVEN** trusted native and migrated projects have been explicitly updated from 0.8.0 to 0.8.1 with the required local toolchain
+- **WHEN** the installed 0.8.1 candidate inspects them on the qualification Mac
+- **THEN** the report agrees with trusted ticket identity, progress, blockers and closure evidence
+- **AND** read-only inspection leaves project files and metadata unchanged
+
+#### Scenario: Refuse older inspection pins in the 0.8.1 candidate
+- **GIVEN** a connected project uses a 0.8.0 or 0.7.1 pin and a matching setup receipt when present
+- **WHEN** the installed 0.8.1 candidate inspects it on the qualification Mac before explicit update
+- **THEN** the report is unavailable with VERSION_MISMATCH, exit 1 and no rows

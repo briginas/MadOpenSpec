@@ -5,6 +5,17 @@ description: Use when a user requests implementation of an agreed OpenSpec chang
 
 # Implement an approved change
 
+## Ask for a decision
+
+Use the user's language for questions and prose choices. Keep commands and identifiers exact.
+
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+
+## Run the skill
+
 Invoke this skill in Codex chat with the same story ID used for preparation.
 
 ```text
@@ -73,4 +84,6 @@ Run the target project's applicable tests, lint, type checks and build. Check of
 
 Offer closure once, only when all tasks are complete and all applicable checks have passed. Localize the question “Close change `<changeId>`?” and the prose choice “Leave the change open” to the user's language. Offer `$mad-openspec-close <changeId>` as the exact closure action. Use the actual linked `changeId` in both places.
 
-When `request_user_input_async` is available, send the implementation report as an intermediate chat message ending with the verbatim progress block. Immediately call the tool in the same turn and wait for the user's reply before sending a final response. In a text-only client, put the question and choices before the report's final CLI block. Invoke close only after the user submits the close choice. Leaving the change open ends apply.
+In ordinary chat or any text-only client, report the implementation and checks first, then put the question and choices before the final verbatim progress block or its read diagnostic. End the turn there. Outside ordinary chat with cards available, send the report ending with that block or diagnostic as an intermediate message, then immediately offer the choices in a separate card in the same turn and wait for a submitted choice.
+
+Only an explicit close choice invokes close. Leaving the change open ends apply. Skip the offer for partial progress or failed checks. Never repeat an unanswered offer.

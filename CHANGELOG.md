@@ -37,6 +37,12 @@ migration guide and recovery of interrupted migrations.
 - Explain the affected configurations and any workarounds.
 -->
 
+## [0.8.1] · 2026-12-30
+
+- The guide, prepare, apply and close skills now present plain-text choices in ordinary chat and wait for an explicit reply before running the selected action.
+- Native and migrated BMAD 7.2.1 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1 or 0.8.0 can explicitly update to 0.8.1. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover an interrupted migration with the CLI version that started it.
+- The 0.8.1 `inspect` archive requires the 0.8.1 project pin. Earlier pins return `VERSION_MISMATCH`. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.8.1/docs/usage.md#external-inspection) for the qualified configuration, limits and response handling.
+
 ## [0.8.0] · 2026-12-26
 
 - The npm package adds read-only `inspect` for external clients on the qualified Mac configuration. It reports the saved initiative with ticket identity, progress, closure and blockers. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.8.0/docs/usage.md#external-inspection) for the runtime, project pin, limits and response handling.
@@ -96,6 +102,7 @@ migration guide and recovery of interrupted migrations.
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.8.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.1
 [0.8.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.0
 [0.7.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.7.1
 [0.7.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.7.0
