@@ -16,7 +16,8 @@ Keep `.agents/skills/mad-openspec-release/` local to this repository. Scripts pe
 
 - With no argument, `$mad-openspec-release` identifies the last reachable stable release tag, summarizes subsequent commits and user-visible changes, and explains a proposed version. Identify uncommitted changes separately. Resolve ambiguous baselines before editing.
 - Accept `patch`, `minor`, `major` or an explicit stable `X.Y.Z` as a version choice. Show the resulting version and source range. Stop on invalid, conflicting or already released targets. Version selection grants no release permissions. Reserve `resume` for reconciliation of an existing attempt.
-- Show the intended file changes. Have scripts prepare the version edits and check the resulting diff, including the release notes drafted from the change summary. Preserve unrelated staged, unstaged and untracked work. Stop on overlap or unclear ownership. Keep development CLI checks and build outputs outside the connected working copy. Never silently commit user edits or substitute a temporary snapshot for the release source.
+- Show the intended file changes. Have scripts prepare the version edits and check the resulting diff, including the release notes drafted from the change summary. Preserve unrelated staged, unstaged and untracked work. Stop on overlap or unclear ownership. Keep development CLI checks and build outputs outside the connected working copy.
+- Present the exact release diff for a separate commit decision. After explicit approval, recheck the base revision and diff, commit only the approved edits and verify the resulting commit. Any change to the reviewed inputs requires a new review. Use this commit as the qualification source.
 
 | Check | Evidence before packing |
 | --- | --- |

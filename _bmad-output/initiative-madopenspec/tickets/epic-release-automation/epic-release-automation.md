@@ -51,6 +51,15 @@ A maintainer can stop with one qualified archive, resume in a later session and 
 - C2 — Preserve user edits and bind approval to the exact source, archive and qualification report after consumer review.
 - C3 — Recheck local and remote evidence before resuming. Stop on uncertainty and preserve the original candidate for investigation.
 
+## Story Coverage Matrix
+
+| Story | Observable result | Requirements | Constraints |
+| --- | --- | --- | --- |
+| 8.1 | A release commit containing only the reviewed version edits | R23, R26, R39, R40, R48–R51, R58 | C1–C3 |
+| 8.2 | A locally saved archive and report that survive a fresh session | R19, R39, R40, R48, R50–R56, R58 | C1–C3 |
+| 8.3 | A reviewed candidate commit and verified local tag awaiting permission to push | R23, R39, R40, R51, R53, R54, R56–R59 | C1–C3 |
+| 8.4 | A verified release and repeatable project update after success or recovery | R19, R23, R26, R39, R40, R51, R54, R56, R58–R62 | C1–C3 |
+
 ## Done when
 
 - Exercise version discovery, `patch`, `minor`, `major` and an explicit stable version. Verify the proposed changes, package and lockfile, upgrade matrix, inspection pin, tests, English guides and changelog.
@@ -78,4 +87,7 @@ Use disposable projects and simulated remote outcomes for release rehearsals. Ac
 
 - Decision: 2026-12-30 — The maintainer approved the epic scope and deferred story planning. Approval covers planning only.
 - Decision: 2026-12-30 — The maintainer requested story planning. Use the approved initiative requirements verbatim and the release verification companion for acceptance cases.
+- Decision: 2026-12-30 — The maintainer declined a separate epic architecture review. Use the existing architecture and release contracts when planning the stories.
+- Decision: 2026-12-30 — The maintainer approved four stories in order. Story 8.1 supplies the source commit for 8.2. Story 8.3 uses the qualified archive and report from 8.2. Story 8.4 needs the verified local tag from 8.3 because pushing it can trigger publication.
+- Decision: 2026-12-30 — In story 8.1 the skill may commit only the exact version edits the maintainer explicitly approved. Selecting a version grants no commit permission.
 - Risk is high because pushing a version tag can publish to npm. Rehearse missing consent and stale approval with simulated remotes and verify that neither case sends the tag.
