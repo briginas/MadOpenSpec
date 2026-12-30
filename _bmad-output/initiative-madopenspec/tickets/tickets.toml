@@ -51,3 +51,11 @@ title = "Rework after task completion"
 description = "Developers can repair an approved change after all tasks are checked and decide separately whether to close it."
 covers = ["R5", "R6", "R7", "R26", "R38", "R39", "R40", "R41", "R42", "R43", "R44", "R45", "R46", "R47"]
 after = []
+
+[[epic]]
+id = 8
+slug = "epic-release-automation"
+title = "Maintainer release automation"
+description = "Maintainers can stop at a qualified candidate and resume through verified publication and project update. The local skill reuses the installed package checks and explicit chat decisions."
+covers = ["R19", "R23", "R26", "R39", "R40", "R48", "R49", "R50", "R51", "R52", "R53", "R54", "R55", "R56", "R57", "R58", "R59", "R60", "R61", "R62"]
+after = [{ epic = 5, needs = "installed archive qualification and approved candidate handoff" }, { epic = 6, needs = "explicit decisions in ordinary chat" }]

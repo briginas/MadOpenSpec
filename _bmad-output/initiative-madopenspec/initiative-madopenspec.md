@@ -2,8 +2,8 @@
 type: initiative
 title: MadOpenSpec
 sources: ["_bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md"]
-companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md"]
-status: done
+companions: ["_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md", "_bmad-output/initiative-madopenspec/solution-design-safe-initiative-report/solution-design-safe-initiative-report.md", "_bmad-output/initiative-madopenspec/release-automation.md"]
+status: in-progress
 risk: high
 ---
 
@@ -82,6 +82,24 @@ R41–R47 cover repairs after OpenSpec reports `all_done`.
 - R46: WHEN the user returns work for repair, apply shall cancel the previous closure offer.
 - R47: WHEN the repair meets all closure offer conditions, apply shall offer closure once for that repair.
 
+R48–R62 cover maintainer release automation.
+
+- R48: The npm package shall exclude the repository's maintainer release skill and its local orchestration scripts.
+- R49: WHEN preparing a release, the skill shall summarize changes since the previous stable tag to support the maintainer's version choice.
+- R50: The release scripts shall check the chosen stable version against package metadata, upgrade paths, inspection configuration, tests and English release documentation.
+- R51: The release scripts shall preserve unrelated user changes throughout preparation and recovery.
+- R52: The release scripts shall qualify one archive from a clean source commit on both macOS and Ubuntu.
+- R53: The qualification report shall identify the tested source, archive, reader, environments, results and missing evidence.
+- R54: IF required evidence is missing, inconsistent or failed, THEN the release skill shall block approval and publication.
+- R55: WHEN a candidate passes qualification, the skill shall offer a stopping point before approval or remote changes.
+- R56: WHEN resuming, the skill shall reconcile saved evidence with the current source, artifact and remote state before proposing the next unfinished action.
+- R57: The release skill shall require consumer review before requesting maintainer approval of the exact source, archive and qualification report.
+- R58: In ordinary chat, the release skill shall request explicit choices in plain text without calling `request_user_input_async`.
+- R59: The release skill shall require explicit permission for tag creation, each push and publication before triggering the corresponding action.
+- R60: WHEN publication starts, the skill shall track the matching GitHub Actions run through CI, package verification, npm publication and GitHub Release creation.
+- R61: The release skill shall verify the published npm integrity and GitHub Release against the approved candidate.
+- R62: The release skill shall verify explicit project update and inspection with the published CLI on isolated project copies.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -100,6 +118,7 @@ R41–R47 cover repairs after OpenSpec reports `all_done`.
 - A maintainer can install the approved 0.8.0 package from npm and inspect a project explicitly updated to 0.8.0 on the qualified configuration.
 - In ordinary chat, each of the four skills ends its turn after asking for a decision. Silence and suggested answers leave the corresponding action pending.
 - In a completed active checklist, a requested repair reopens exactly one task. Independent review, acceptance and close remain separate decisions.
+- A maintainer can stop at a qualified candidate, resume without changing its bytes and verify publication and update in isolation. Missing evidence or consent stops the affected action.
 
 ## Boundaries
 
@@ -111,8 +130,13 @@ The release supports repository-backed tickets within the project root. External
 
 Inspection consumes the repository ticket and archive formats delivered by epic 2. Epic 4 covers the private inspection trial. Epic 5 covers public distribution and installation of MadOpenSpec 0.8.0 with qualified inspection. Dashboard changes remain outside the initiative.
 
+Epic 8 coordinates releases from this repository. It consumes the qualification and publication checks from epic 5 and the chat decision rules from epic 6. The four distributed skills, inspection support matrix and public CLI surface stay unchanged. Planning and testing this automation require no public release or active installation.
+
 ## References
 
+- verification — _bmad-output/initiative-madopenspec/release-automation.md, Release decisions and verification
+- specification — openspec/specs/cli-distribution/spec.md, Tagged CLI releases and Gate inspection enablement on the installed package
+- specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version and Qualify inspection pins independently of workflow versions
 - brief — _bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md, Solution and Success criteria
 - prd — _bmad-output/initiative-madopenspec/prd-MadOpenSpec-2026-12-16/prd-MadOpenSpec-2026-12-16.md, BMAD 7 only in 0.6.0
 - architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, Support boundary for 0.6.0
@@ -131,3 +155,4 @@ Inspection consumes the repository ticket and archive formats delivered by epic 
 - Decision: 2026-12-26 — The maintainer approved epic 5 and story 5.1 for the 0.8.0 release and installation. The public release requires separate qualification and approval of its exact archive.
 - Decision: 2026-12-30 — Plan one story in epic 6 for explicit chat decisions. Include guide alongside prepare, apply and close. Replace the accepted card behavior in ordinary chat through the linked change.
 - Decision: 2026-12-30 — Plan epic 7 as one repair story for chat and independent review. Use the existing apply request without separate authorization or feedback tracking.
+- Decision: 2026-12-30 — Reopen the initiative for epic 8. The maintainer approved R48–R62 and the release verification scope. Reuse the completed work from epics 5 and 6. Defer story planning.
