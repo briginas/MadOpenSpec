@@ -743,6 +743,16 @@
           "remaining": 0
         }
       }
+    },
+    "6.1": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-explicit-chat-decisions/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#6.1",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-explicit-chat-decisions/tickets/story-confirm-workflow-actions-in-ordinary-chat.md",
+      "changeId": "story-6-1",
+      "inputHash": "3e1d2e98e88061f9a939759a33806cb3a3f5b61d7383bfa7780fc3e4b4f7fba0",
+      "phase": "active",
+      "archivePath": null,
+      "receipt": null
     }
   }
 }
