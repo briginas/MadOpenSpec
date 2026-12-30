@@ -8,7 +8,7 @@ invariants: [C1, C2, C3]
 sources: [_bmad-output/initiative-madopenspec/initiative-madopenspec.md]
 companions: [_bmad-output/initiative-madopenspec/release-automation.md]
 after: []
-refined: false
+refined: true
 risk: high
 ---
 
@@ -21,6 +21,29 @@ The repository-local `$mad-openspec-release` skill guides a maintainer from the 
 ## Outcome
 
 A maintainer can stop with one qualified archive, resume in a later session and verify that npm delivered the approved bytes and GitHub published the approved report.
+
+## Requirements
+
+- R19: The release pipeline shall verify the packaged BMAD 7 workflow without installing or exercising BMAD 6.
+- R23: MadOpenSpec shall ship English public documentation, examples and workflow instructions while keeping agent prompts responsive to the user's language.
+- R26: WHEN upgrading a supported BMAD 7 project from 0.6.0, MadOpenSpec shall refresh unmodified managed skills without overwriting local edits.
+- R39: WHEN Codex asks for a decision, Codex shall end its turn to await the next user message.
+- R40: IF the user has not explicitly chosen an action, THEN Codex shall keep that action pending.
+- R48: The npm package shall exclude the repository's maintainer release skill and its local orchestration scripts.
+- R49: WHEN preparing a release, the skill shall summarize changes since the previous stable tag to support the maintainer's version choice.
+- R50: The release scripts shall check the chosen stable version against package metadata, upgrade paths, inspection configuration, tests and English release documentation.
+- R51: The release scripts shall preserve unrelated user changes throughout preparation and recovery.
+- R52: The release scripts shall qualify one archive from a clean source commit on both macOS and Ubuntu.
+- R53: The qualification report shall identify the tested source, archive, reader, environments, results and missing evidence.
+- R54: IF required evidence is missing, inconsistent or failed, THEN the release skill shall block approval and publication.
+- R55: WHEN a candidate passes qualification, the skill shall offer a stopping point before approval or remote changes.
+- R56: WHEN resuming, the skill shall reconcile saved evidence with the current source, artifact and remote state before proposing the next unfinished action.
+- R57: The release skill shall require consumer review before requesting maintainer approval of the exact source, archive and qualification report.
+- R58: In ordinary chat, the release skill shall request explicit choices in plain text without calling `request_user_input_async`.
+- R59: The release skill shall require explicit permission for tag creation, each push and publication before triggering the corresponding action.
+- R60: WHEN publication starts, the skill shall track the matching GitHub Actions run through CI, package verification, npm publication and GitHub Release creation.
+- R61: The release skill shall verify the published npm integrity and GitHub Release against the approved candidate.
+- R62: The release skill shall verify explicit project update and inspection with the published CLI on isolated project copies.
 
 ## Constraints
 
@@ -54,4 +77,5 @@ Use disposable projects and simulated remote outcomes for release rehearsals. Ac
 ## Notes
 
 - Decision: 2026-12-30 — The maintainer approved the epic scope and deferred story planning. Approval covers planning only.
+- Decision: 2026-12-30 — The maintainer requested story planning. Use the approved initiative requirements verbatim and the release verification companion for acceptance cases.
 - Risk is high because pushing a version tag can publish to npm. Rehearse missing consent and stale approval with simulated remotes and verify that neither case sends the tag.
