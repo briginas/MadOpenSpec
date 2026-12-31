@@ -12,7 +12,7 @@ import {session, type Query} from '../scripts/inspection/session.ts';
 import {mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {cliVersion, setupStatePath} from '../src/version.ts';
+import {cliVersion, setupStatePath, workflowUpgradeSources} from '../src/version.ts';
 
 const examples: {exit: number; report: Report}[] = JSON.parse(
   readFileSync(new URL('./fixtures/inspection/examples.json', import.meta.url), 'utf8'),
@@ -206,7 +206,7 @@ test('inspect only the qualified tuple and live metadata', async () => {
     steps: [{id: 'mad-openspec-skills', expected: version, actual: version}],
   });
   assert.deepEqual(await inspect({...project(), [setupStatePath]: receipt(cliVersion)}), report(initiative));
-  for (const previousVersion of ['0.7.1', '0.8.0']) {
+  for (const previousVersion of workflowUpgradeSources.slice(-2)) {
     const files = {...project(), [setupStatePath]: receipt(previousVersion)};
     await assert.rejects(inspect(files), {code: 'SETUP_CONFLICT'});
     await assert.rejects(

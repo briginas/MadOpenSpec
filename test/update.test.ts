@@ -5,14 +5,13 @@ import {readFile, stat, rename, mkdir} from 'node:fs/promises';
 import {snapshot} from './helpers/project.ts';
 import {invoke, put} from './helpers/bmad7.ts';
 import {config, frozen, index, localMethod, migrated, nativeTickets, receipt, registry} from './helpers/upgrade.ts';
-import {cliVersion} from '../src/version.ts';
+import {cliVersion, workflowUpgradeSources} from '../src/version.ts';
 import {openSkillContent, openSkills} from '../src/openspec-skills.ts';
 
 // Exact managed files from the 0.6.0 package, independent of the checkout's installed skills.
 const previousSkills: Record<string,string> = JSON.parse(await readFile(new URL('./fixtures/skills-0.6.0.json',import.meta.url),'utf8'));
 // The four packaged files are byte-identical in v0.7.1 and v0.8.0.
 const cardSkills: Record<string,string> = JSON.parse(await readFile(new URL('./fixtures/skills-0.7.1.json',import.meta.url),'utf8'));
-const sourceVersions = ['0.5.0', '0.5.1', '0.6.0', '0.7.0', '0.7.1', '0.8.0'];
 const releasedSkills: Record<string, Record<string, string>> = {
   '0.6.0': previousSkills,
   '0.7.1': cardSkills,
@@ -38,7 +37,7 @@ async function files(root:string) {
     [name,[text,(await stat(path.join(root,name),{bigint:true})).mtimeNs]] as const)));
 }
 
-for (const version of sourceVersions) for (const setup of [true,false]) {
+for (const version of workflowUpgradeSources) for (const setup of [true,false]) {
   test('preserve migrated '+version+' links with setup='+setup,async t=>{
     const f = await migrated(t,version,setup);
     const skills = releasedSkills[version];
@@ -85,7 +84,7 @@ for (const version of sourceVersions) for (const setup of [true,false]) {
 const originalApply = await readFile(new URL('./fixtures/apply-0.8.1.md',import.meta.url),'utf8');
 const applyPath = '.agents/skills/mad-openspec-apply/SKILL.md';
 
-test('update recognizes the released 0.8.1 apply skill even when the pin is unchanged', async t => {
+test('update recognizes the released 0.8.1 apply skill', async t => {
   const f = await migrated(t,'0.8.1',false);
   const target = await readFile(new URL('../skills/mad-openspec-apply/SKILL.md',import.meta.url),'utf8');
   assert.notEqual(originalApply,target);
@@ -171,7 +170,7 @@ test('reject individual substitutions and missing ownership records',async t=>{
   }
 });
 
-for (const version of sourceVersions) for (const setup of [true,false]) {
+for (const version of workflowUpgradeSources) for (const setup of [true,false]) {
   test('preserve native '+version+' links and blockers with setup='+setup,async t=>{
     const f = await localMethod(t);
     await nativeTickets(f.root,true);

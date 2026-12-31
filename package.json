@@ -27,7 +27,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.ts",
-    "prepack": "npm run build",
+    "prepack": "npm run build -- --package",
     "test": "node scripts/test.ts",
     "test:smoke": "node --test test/smoke.test.ts"
   },

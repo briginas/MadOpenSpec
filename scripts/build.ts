@@ -1,10 +1,16 @@
-import {cp, mkdir, rm, chmod} from 'node:fs/promises';
+import {cp, mkdir, rm, chmod, readFile} from 'node:fs/promises';
 import {openSkills} from '../src/openspec-skills.ts';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = new URL('../dist/', import.meta.url);
+if (process.argv.includes('--package')) {
+  const {inspectionProjectPin} = await import('./inspection/selection.ts');
+  const {version} = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  if (version !== inspectionProjectPin)
+    throw Error(`Package version ${version} differs from inspection project pin ${inspectionProjectPin}.`);
+}
 await rm(dist, {recursive: true, force: true});
 const result = spawnSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json'], {cwd: root, stdio: 'inherit'});
 if (result.error) throw result.error;

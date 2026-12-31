@@ -4,23 +4,19 @@ import {createHash} from 'node:crypto';
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {
+  archiveIntegrity, publishedArchive, publicRegistry, releaseNotes, verifyRegistryIntegrity,
+} from './release-evidence.ts';
+export {archiveIntegrity, verifyRegistryIntegrity} from './release-evidence.ts';
 
 const objectId = /^[a-f0-9]{40}$/;
 const sha256 = /^[a-f0-9]{64}$/;
 const sri = /^sha512-[A-Za-z0-9+/]{86}==$/;
 const stableVersion = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
-export function archiveIntegrity(bytes: Buffer) {
-  return 'sha512-' + createHash('sha512').update(bytes).digest('base64');
-}
-
 export function verifyArchive(bytes: Buffer, integrity: string) {
   assert.match(integrity, sri, 'Missing or invalid approved SHA-512');
   assert.equal(archiveIntegrity(bytes), integrity, 'Archive differs from the approved SHA-512');
-}
-
-export function verifyRegistryIntegrity(actual: unknown, expected: string) {
-  assert.equal(actual, expected, 'Registry integrity differs from the approved archive');
 }
 
 export function candidate(cwd: string, version: string, tag: string) {
@@ -76,7 +72,8 @@ export function candidate(cwd: string, version: string, tag: string) {
   const bytes = blob(filename);
   verifyArchive(bytes, integrity);
   assert.equal(provenance.sha256, createHash('sha256').update(bytes).digest('hex'), 'Provenance archive SHA-256 mismatch');
-  return {filename, bytes, integrity, tagObject, readerSha256: provenance.reader.sha256, qualification};
+  return {filename, bytes, integrity, tagObject, artifact, readerSha256: provenance.reader.sha256, qualification,
+    reportSha256: approval.qualificationSha256 as string};
 }
 
 async function main() {
@@ -91,6 +88,8 @@ async function main() {
       `version=${version}`,
       `integrity=${checked.integrity}`,
       `tag-object=${checked.tagObject}`,
+      `candidate-commit=${checked.artifact}`,
+      `report-sha256=${checked.reportSha256}`,
       `reader-sha256=${checked.readerSha256}`,
       '',
     ].join('\n'));
@@ -119,7 +118,19 @@ async function main() {
     verifyRegistryIntegrity((await response.json()).dist?.integrity, expected);
     return;
   }
-  throw Error('Expected extract, verify or registry.');
+  if (command === 'notes') {
+    const [version, output] = args;
+    writeFileSync(output, releaseNotes(readFileSync('CHANGELOG.md', 'utf8'), version) + '\n', {flag: 'wx'});
+    return;
+  }
+  if (command === 'registry-archive') {
+    const [version, expected, archive] = args;
+    const bytes = readFileSync(archive);
+    verifyArchive(bytes, expected);
+    if (!await publishedArchive(publicRegistry, version, bytes)) process.exitCode = 3;
+    return;
+  }
+  throw Error('Expected extract, verify, registry, notes or registry-archive.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

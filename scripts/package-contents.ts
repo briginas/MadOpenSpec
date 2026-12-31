@@ -14,6 +14,10 @@ export function checkFiles(files: string[]) {
   for (const file of required) assert.ok(files.includes(file), 'Missing package file: '+file);
   for (const file of files) {
     assert.doesNotMatch(file, /^(?:dist\/)?(?:assets\/bmad-planning\.md|src\/(?:bmad-profile|bmad-migration|migrat[^/]*)\.js)$/);
+    assert.doesNotMatch(file, /(?:^|\/)(?:mad-openspec-release|release-(?:preparation|qualification|approval|publication|installed|actions|evidence|candidate)(?:-[^/]+)?)(?:[/.]|$)/,
+      'Repository-only release tooling in package: '+file);
+    if (/^(?:dist\/)?skills\/mad-openspec-[^/]+\/SKILL\.md$/.test(file))
+      assert.ok(required.includes(file), 'Unexpected managed skill: '+file);
   }
 }
 
@@ -24,6 +28,9 @@ function checkPin(dependencies: Record<string,string>) {
 
 export async function checkLockfile() {
   const lock = JSON.parse(await readFile(new URL('../package-lock.json',import.meta.url),'utf8'));
+  const {version: packageVersion} = JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+  assert.equal(lock.version, packageVersion);
+  assert.equal(lock.packages[''].version, packageVersion);
   checkPin(lock.packages[''].dependencies);
   const copies = Object.keys(lock.packages).filter(key =>
     key.endsWith('/bmad-method') || lock.packages[key].name === 'bmad-method');

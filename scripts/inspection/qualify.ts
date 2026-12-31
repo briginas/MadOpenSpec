@@ -1,6 +1,7 @@
 // Run only against an installed candidate in a new disposable consumer directory.
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {
   chmodSync,
   linkSync,
@@ -19,6 +20,7 @@ import {
 import {dirname, join, relative} from 'node:path';
 import {once} from 'node:events';
 import {createServer} from 'node:net';
+import {tmpdir} from 'node:os';
 import {digest, session} from './session.ts';
 import {configPath, limits, type Report} from './report.ts';
 import {inspectionProjectPin, selection} from './selection.ts';
@@ -28,11 +30,21 @@ const archive = realpathSync(process.argv[2]);
 const baseline = realpathSync(process.argv[3]);
 const baselineVersion = '0.8.0';
 assert.equal(execFileSync(process.execPath, [baseline, '--version'], {encoding: 'utf8'}).trim(), baselineVersion);
-const work = mkdtempSync(join('/private/tmp', 'qualify-'));
+const work = mkdtempSync(join(realpathSync(tmpdir()), 'qualify-'));
 const cwd = join(work, 'consumer');
 mkdirSync(cwd);
-console.log({work, sha256: digest(readFileSync(archive))});
-execFileSync('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', archive], {cwd});
+const [expectedSha256, expectedIntegrity] = process.argv.slice(4);
+const bytes = readFileSync(archive);
+const archiveSha256 = digest(bytes);
+const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+if (expectedSha256 || expectedIntegrity) {
+  assert.equal(archiveSha256, expectedSha256, 'Original archive SHA-256');
+  assert.equal(integrity, expectedIntegrity, 'Original archive SHA-512 SRI');
+}
+const staged = join(work, 'candidate.tgz');
+writeFileSync(staged, bytes, {flag: 'wx', mode: 0o400});
+console.log({work, sha256: archiveSha256});
+execFileSync('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', staged], {cwd});
 const dist = join(cwd, 'node_modules/mad-openspec/dist');
 const pins = {cwd, node: realpathSync(process.execPath), entry: join(dist, 'bin/mad-openspec.js')};
 const installedVersion = execFileSync(pins.node, [pins.entry, '--version'], {cwd, encoding: 'utf8'}).trim();
@@ -917,3 +929,6 @@ for (const migrated of [false, true]) {
   console.log({reference, migrated, exit: targeted.exit, states: passive.stories.map((s) => s.dependencyState)});
 }
 console.log({runs, maximumMs: Math.ceil(Math.max(...elapsed))});
+console.log('QUALIFICATION_METRICS ' + JSON.stringify({
+  runs, maximumMs: Math.ceil(Math.max(...elapsed)), limits, consumer: cwd,
+}));

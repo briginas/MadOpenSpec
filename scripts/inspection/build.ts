@@ -5,6 +5,7 @@ import {release, tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {inspectionProjectPin} from './selection.ts';
 import {digest} from './session.ts';
+import {checkFiles, checkLockfile} from '../package-contents.ts';
 
 if (process.platform !== 'darwin') throw Error('Build the release candidate on the qualification Mac.');
 const git = (...args: string[]) => execFileSync('git', args, {encoding: 'utf8'}).trim();
@@ -13,6 +14,7 @@ const source = git('rev-parse', 'HEAD');
 const info = JSON.parse(readFileSync('package.json', 'utf8'));
 if (info.version !== inspectionProjectPin)
   throw Error(`Package version ${info.version} differs from inspection project pin ${inspectionProjectPin}.`);
+await checkLockfile();
 execFileSync(process.execPath, ['scripts/build.ts'], {stdio: 'inherit'});
 const work = mkdtempSync(join(realpathSync(tmpdir()), 'inspect-'));
 const stage = join(work, 'package');
@@ -37,17 +39,20 @@ const pin = {kernel: release(), arch: process.arch, node: process.version, sha25
 writeFileSync(exe + '.json', JSON.stringify(pin));
 const bin = join(stage, 'dist/bin/mad-openspec.js');
 writeFileSync(bin, "#!/usr/bin/env node\nimport '../scripts/inspection/release-cli.js';\n");
-const archive = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', work], {
+const [packed]: {filename: string; files: {path: string}[]}[] = JSON.parse(execFileSync(
+  'npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', work], {
   cwd: stage,
   encoding: 'utf8',
-}).trim();
-const tarball = join(work, archive);
+}));
+checkFiles(packed.files.map(file => file.path));
+const tarball = join(work, packed.filename);
 const bytes = readFileSync(tarball);
 const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
 const tool = (file: string, ...args: string[]) => execFileSync(file, args, {encoding: 'utf8'}).trim();
 const provenance = {
   source,
   version: info.version,
+  inspectionPin: inspectionProjectPin,
   builtAt: new Date().toISOString(),
   integrity,
   sha256: digest(bytes),

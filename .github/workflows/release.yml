@@ -1,4 +1,5 @@
 name: Release
+run-name: Release ${{ inputs.tag || github.ref_name }}${{ inputs.request && format(' / {0}', inputs.request) || '' }}
 
 on:
   push:
@@ -9,6 +10,22 @@ on:
         description: Existing approved release tag
         type: string
         required: true
+      request:
+        description: Saved request ID for correlating a recovery run
+        type: string
+      tag-object:
+        description: Expected annotated tag object
+        type: string
+      main-source:
+        description: Expected workflow dispatch source
+        type: string
+      publish-if-missing:
+        description: Permit npm publication if the approved version is absent
+        type: boolean
+        default: true
+      draft-recovery:
+        description: Authorized draft ID, originating attempt and report asset state
+        type: string
 
 permissions:
   contents: read
@@ -22,7 +39,7 @@ concurrency:
 
 jobs:
   check:
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && (!inputs.main-source || inputs.main-source == github.sha))
     uses: ./.github/workflows/ci.yml
     with:
       source-ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', inputs.tag) }}
@@ -34,6 +51,9 @@ jobs:
       version: ${{ steps.candidate.outputs.version }}
       integrity: ${{ steps.candidate.outputs.integrity }}
       tag-object: ${{ steps.candidate.outputs.tag-object }}
+      candidate-commit: ${{ steps.candidate.outputs.candidate-commit }}
+      report-sha256: ${{ steps.candidate.outputs.report-sha256 }}
+      notes-sha256: ${{ steps.notes.outputs.sha256 }}
       source: ${{ needs.check.outputs.source }}
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
@@ -42,25 +62,34 @@ jobs:
           ref: ${{ needs.check.outputs.source }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-workflow
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/release-candidate.ts
+            /scripts/release-evidence.ts
       - uses: actions/setup-node@v6
         with:
           node-version: '22.20.0'
           package-manager-cache: false
       - name: Extract the approved archive and verify its source tag and digest
         id: candidate
-        run: node scripts/release-candidate.ts extract "$RELEASE_TAG" "$RUNNER_TEMP"
+        env:
+          EXPECTED_TAG_OBJECT: ${{ inputs.tag-object }}
+        run: |
+          if [[ -n "$EXPECTED_TAG_OBJECT" ]]; then
+            test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{tag}")" = "$EXPECTED_TAG_OBJECT"
+          fi
+          node .release-workflow/scripts/release-candidate.ts extract "$RELEASE_TAG" "$RUNNER_TEMP"
       - name: Extract release notes from the changelog
+        id: notes
         run: |
           notes="$RUNNER_TEMP/release-notes.md"
-          awk -v heading="[${RELEASE_TAG#v}]" '
-            /^##[[:space:]]/ { if (found) exit; found = ($2 == heading); next }
-            /^\[[0-9]+\.[0-9]+\.[0-9]+\]:/ { if (found) exit }
-            found { print }
-          ' CHANGELOG.md > "$notes"
-          if ! grep -q '[^[:space:]]' "$notes"; then
-            echo "Missing release notes for $RELEASE_TAG in CHANGELOG.md" >&2
-            exit 1
-          fi
+          node .release-workflow/scripts/release-candidate.ts notes "${RELEASE_TAG#v}" "$notes"
+          printf 'sha256=%s\n' "$(sha256sum "$notes" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: false
@@ -84,7 +113,7 @@ jobs:
         env:
           VERSION: ${{ steps.candidate.outputs.version }}
           INTEGRITY: ${{ steps.candidate.outputs.integrity }}
-        run: node scripts/release-candidate.ts verify "$RUNNER_TEMP/mad-openspec-$VERSION.tgz" "$INTEGRITY"
+        run: node .release-workflow/scripts/release-candidate.ts verify "$RUNNER_TEMP/mad-openspec-$VERSION.tgz" "$INTEGRITY"
       - uses: actions/upload-artifact@v4
         id: upload
         with:
@@ -107,6 +136,15 @@ jobs:
         with:
           ref: ${{ needs.package.outputs.source }}
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-workflow
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/release-candidate.ts
+            /scripts/release-evidence.ts
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -121,15 +159,22 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
           INTEGRITY: ${{ needs.package.outputs.integrity }}
           TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
+          CANDIDATE_COMMIT: ${{ needs.package.outputs.candidate-commit }}
+          PUBLISH_IF_MISSING: ${{ !inputs.draft-recovery && (github.event_name == 'push' || inputs.publish-if-missing) }}
         run: |
           archive="$RUNNER_TEMP/release/mad-openspec-$VERSION.tgz"
           test "$(git ls-remote --refs origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$TAG_OBJECT"
-          node scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
-          if node scripts/release-candidate.ts registry "$VERSION" "$INTEGRITY"; then
+          test "$(git ls-remote --refs origin "refs/heads/release-candidates/$RELEASE_TAG" | cut -f1)" = "$CANDIDATE_COMMIT"
+          node .release-workflow/scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
+          if node .release-workflow/scripts/release-candidate.ts registry-archive "$VERSION" "$INTEGRITY" "$archive"; then
             echo "The approved archive is already published."
           else
             status=$?
             if [[ "$status" != 3 ]]; then exit "$status"; fi
+            if [[ "$PUBLISH_IF_MISSING" != true ]]; then
+              echo "Recovery requires the already published approved archive" >&2
+              exit 1
+            fi
             npm publish "$archive" --ignore-scripts --access public --registry=https://registry.npmjs.org
           fi
 
@@ -138,11 +183,24 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.package.outputs.source }}
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-workflow
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/release-candidate.ts
+            /scripts/release-draft.ts
+            /scripts/release-evidence.ts
+            /scripts/release-github.ts
+            /scripts/release-jobs.ts
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -160,9 +218,9 @@ jobs:
           INTEGRITY: ${{ needs.package.outputs.integrity }}
         run: |
           archive="$RUNNER_TEMP/release/mad-openspec-$VERSION.tgz"
-          node scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
+          node .release-workflow/scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
           for attempt in {1..60}; do
-            if node scripts/release-candidate.ts registry "$VERSION" "$INTEGRITY"; then
+            if node .release-workflow/scripts/release-candidate.ts registry-archive "$VERSION" "$INTEGRITY" "$archive"; then
               exit 0
             else
               status=$?
@@ -172,13 +230,17 @@ jobs:
           done
           echo "Timed out waiting for mad-openspec@$VERSION" >&2
           exit 1
-      - name: Create the GitHub Release
+      - name: Complete the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+          INTEGRITY: ${{ needs.package.outputs.integrity }}
+          SOURCE: ${{ needs.package.outputs.source }}
           TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
-        run: |
-          test "$(git ls-remote --refs origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$TAG_OBJECT"
-          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/release/qualification.md" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$RELEASE_TAG" \
-            --notes-file "$RUNNER_TEMP/release/release-notes.md"
+          CANDIDATE_COMMIT: ${{ needs.package.outputs.candidate-commit }}
+          REPORT_SHA256: ${{ needs.package.outputs.report-sha256 }}
+          NOTES_SHA256: ${{ needs.package.outputs.notes-sha256 }}
+          EXPECTED_MAIN: ${{ inputs.main-source }}
+          DRAFT_RECOVERY: ${{ inputs.draft-recovery }}
+          PUBLISH_IF_MISSING: ${{ !inputs.draft-recovery && (github.event_name == 'push' || inputs.publish-if-missing) }}
+        run: node .release-workflow/scripts/release-github.ts "$RUNNER_TEMP/release"

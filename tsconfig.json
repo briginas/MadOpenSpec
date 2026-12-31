@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["bin/**/*.ts", "src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
+  "include": ["bin/**/*.ts", "src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", ".agents/skills/mad-openspec-release/scripts/**/*.ts"]
 }

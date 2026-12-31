@@ -31,5 +31,11 @@ test('reject missing and retired files in the packed archive',()=>{
   checkFiles(files);
   for (const extra of ['dist/assets/bmad-planning.md','dist/src/bmad-profile.js','dist/src/bmad-migration.js'])
     assert.throws(()=>checkFiles([...files,extra]),assert.AssertionError);
+  for (const extra of ['skills/mad-openspec-release/SKILL.md',
+    'dist/.agents/skills/mad-openspec-release/scripts/release-preparation.ts',
+    'dist/scripts/release-preparation-git.js', 'dist/scripts/release-candidate.js',
+    'dist/scripts/release-qualification.js', 'dist/scripts/release-qualification-evidence.js'])
+    assert.throws(()=>checkFiles([...files,extra]),/Repository-only release tooling/);
+  assert.throws(()=>checkFiles([...files,'skills/mad-openspec-extra/SKILL.md']),/Unexpected managed skill/);
   assert.throws(()=>checkFiles(files.filter(f=>!f.endsWith('bmad7-graph.py'))),/Missing package file/);
 });

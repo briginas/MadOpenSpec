@@ -196,7 +196,13 @@ previously approved installation. Preserve inspected projects.
    ```
 
 GitHub Actions verifies the tag, candidate branch, provenance and approval
-against the archive before installation. It rechecks the digest at publication
-and compares npm integrity before the GitHub Release. Keep the candidate branch
-on the approved commit for retries. If npm already holds the exact archive,
-the workflow can complete the GitHub Release after a fresh integrity match.
+against the archive before installation. Pushing the tag can publish to npm
+and create a GitHub Release automatically. Obtain both publication and exact
+tag-push permission through the [maintainer procedure](../../.agents/skills/mad-openspec-release/publication.md).
+
+Keep the candidate branch on the approved commit for retries. Reconcile the
+matching run and attempt before authorizing a dispatch from main for the
+existing tag. If npm already holds the exact archive, authorize only the
+remaining release action. Verify the npm metadata and tarball, tagged
+changelog and attached qualification report before testing the downloaded
+package in a disposable installation.
