@@ -57,3 +57,33 @@ after = [3]
 refine = true
 hitl = false
 risk = "high"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Retry a rejected tag push or Actions dispatch"
+description = "After a confirmed rejection, a maintainer can authorize one new attempt for the same approved candidate. Each attempt identifies the exact trigger and remaining publication effects so recovery can follow accepted work without repeating it."
+verify = "Rehearse both rejections with a disposable origin and simulated Actions, npm and GitHub Releases. Restart the session and count writes through the publication entry point. Only two fresh decisions permit one retry with a new attempt identity. Replay stale decisions, timeouts, delayed success and an active run with zero extra triggers."
+covers = ["R23", "R39", "R40", "R51", "R54", "R56", "R58", "R59", "R60", "R61"]
+invariants = ["C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/release-automation.md", "openspec/specs/maintainer-release-publication/spec.md", "openspec/specs/maintainer-release-approval/spec.md", "openspec/changes/archive/2026-12-31-story-8-4/verification.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-release-automation/epic-release-automation.md, Done when and Notes", "verification — _bmad-output/initiative-madopenspec/release-automation.md, Approve and hand off · R57–R60", "specification — openspec/specs/maintainer-release-publication/spec.md, Authorize the exact publication trigger and Reconcile Actions and remote writes", "specification — openspec/specs/maintainer-release-approval/spec.md, Reconcile approval and release refs on resume", "evidence — openspec/changes/archive/2026-12-31-story-8-4/verification.md, Story 8.4 verification"]
+after = [4]
+refine = true
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Complete the approved GitHub Release draft after interruption"
+description = "Using the attempt tracking from story 8.5, a maintainer can separately authorize a new dispatch and the remaining actions on the same verified draft after npm succeeds. The workflow completes only the missing steps and verifies the published release without republishing the package."
+verify = "Interrupt simulated publication after draft creation, report upload and final publication. Resume through the skill and workflow, checking one release ID, one report upload, one GitHub publication, one npm write and zero rebuilds across the full journey. Repeat with foreign, incomplete or changed evidence and confirm no further writes."
+covers = ["R19", "R23", "R39", "R40", "R51", "R54", "R56", "R58", "R59", "R60", "R61"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/release-automation.md", "openspec/specs/maintainer-release-publication/spec.md", "openspec/specs/cli-distribution/spec.md", "openspec/changes/archive/2026-12-31-story-8-4/verification.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-release-automation/epic-release-automation.md, Done when and Notes", "verification — _bmad-output/initiative-madopenspec/release-automation.md, Resume and verify · R56, R60–R62", "specification — openspec/specs/maintainer-release-publication/spec.md, Reconcile Actions and remote writes and Verify the published artifacts and isolated installation", "specification — openspec/specs/cli-distribution/spec.md, Tagged CLI releases", "evidence — openspec/changes/archive/2026-12-31-story-8-4/verification.md, Story 8.4 verification", "manual — https://cli.github.com/manual/gh_release_create, Immutable Releases", "API — https://docs.github.com/en/rest/releases/releases, List releases and Get a release by tag name", "API — https://docs.github.com/en/rest/releases/assets, Upload a release asset"]
+after = [5]
+refine = true
+hitl = false
+risk = "high"
