@@ -17,8 +17,8 @@ function replaceOnce(text: string, before: string, after: string) {
   return text.slice(0, offset) + after + text.slice(offset + before.length);
 }
 
-function list(versions: string[]) {
-  return versions.slice(0, -1).join(', ') + ' or ' + versions.at(-1);
+function upgradeRange(versions: string[]) {
+  return `MadOpenSpec ${versions[0]}–${versions.at(-1)}`;
 }
 
 export function versionEdits(selection: Selection, notes: string, date: string) {
@@ -85,8 +85,8 @@ export function versionEdits(selection: Selection, notes: string, date: string) 
   const older = baselinePin[1];
   edit('scripts/inspection/qualify.ts', text => replaceOnce(text, baselinePin[0], "const baselineVersion = '" + previous + "';"));
 
-  const upgradeFrom = list(sources);
-  const upgradeTo = list(nextSources);
+  const upgradeFrom = upgradeRange(sources);
+  const upgradeTo = upgradeRange(nextSources);
   const tarball = 'mad-openspec-' + previous + '.tgz';
   const nextTarball = 'mad-openspec-' + version + '.tgz';
   edit('README.md', text => {
@@ -98,13 +98,12 @@ export function versionEdits(selection: Selection, notes: string, date: string) 
     const currentReferences = [
       'MadOpenSpec VERSION ships', 'MadOpenSpec VERSION inspection archive',
       'MadOpenSpec VERSION inspection requires a project pin of VERSION',
-      'on MadOpenSpec ' + upgradeTo + ' can upgrade directly to VERSION.',
       'For a published VERSION release',
       'npm install -g mad-openspec@VERSION', 'MadOpenSpec VERSION refuses',
       'install VERSION, preview and run update',
     ];
-    text = replaceOnce(text, 'on MadOpenSpec ' + upgradeFrom + ' can upgrade directly to ',
-      'on MadOpenSpec ' + upgradeTo + ' can upgrade directly to ');
+    text = replaceOnce(text, 'on ' + upgradeFrom + ' can upgrade directly to ' + previous + '.',
+      'on ' + upgradeTo + ' can upgrade directly to ' + version + '.');
     for (const reference of currentReferences)
       text = replaceOnce(text, reference.replaceAll('VERSION', previous), reference.replaceAll('VERSION', version));
     return replaceOnce(text, 'a trusted ' + older + ' project or another supported starting version',

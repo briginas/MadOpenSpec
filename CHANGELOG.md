@@ -28,7 +28,7 @@ Summarize the main benefit for users in one or two sentences.
 
 ### Upgrade instructions
 
-List supported starting versions, commands and how to verify the upgrade.
+Use a range for consecutive supported releases. Include upgrade commands and verification steps.
 Cover inspect compatibility, native and migrated BMAD 7 projects, the BMAD 6
 migration guide and recovery of interrupted migrations.
 
@@ -51,7 +51,7 @@ migration guide and recovery of interrupted migrations.
 
 ### Upgrade instructions
 
-Native and migrated BMAD 7.2.1 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.8.0, 0.8.1 or 0.9.0 can update directly to 1.0.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
+Native and migrated BMAD 7.2.1 projects on MadOpenSpec 0.5.0–0.9.0 can update directly to 1.0.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
 
 The `mad-openspec inspect` command requires project pin 1.0.0. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v1.0.0/docs/usage.md#external-inspection) for configuration and limits.
 
@@ -62,14 +62,14 @@ The `mad-openspec inspect` command requires project pin 1.0.0. See the [inspecti
 
 ### Upgrade instructions
 
-Native and migrated BMAD 7.2.1 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.8.0 or 0.8.1 can update directly to 0.9.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
+Native and migrated BMAD 7.2.1 projects on MadOpenSpec 0.5.0–0.8.1 can update directly to 0.9.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
 
 The `mad-openspec inspect` command requires project pin 0.9.0. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.9.0/docs/usage.md#external-inspection) for configuration and limits.
 
 ## [0.8.1] · 2026-12-30
 
 - The guide, prepare, apply and close skills now present plain-text choices in ordinary chat and wait for an explicit reply before running the selected action.
-- Native and migrated BMAD 7.2.1 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1 or 0.8.0 can explicitly update to 0.8.1. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover an interrupted migration with the CLI version that started it.
+- Native and migrated BMAD 7.2.1 projects on MadOpenSpec 0.5.0–0.8.0 can explicitly update to 0.8.1. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover an interrupted migration with the CLI version that started it.
 - The 0.8.1 `inspect` archive requires the 0.8.1 project pin. Earlier pins return `VERSION_MISMATCH`. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.8.1/docs/usage.md#external-inspection) for the qualified configuration, limits and response handling.
 
 ## [0.8.0] · 2026-12-26
@@ -91,13 +91,13 @@ The `mad-openspec inspect` command requires project pin 0.9.0. See the [inspecti
 
 - **Breaking change for scripts that match message text.** The CLI now reports progress, diagnostics and recovery steps in English, including explanations in JSON. Use structured status fields and error codes for automation. Command syntax, JSON structure and exit codes are unchanged.
 - The packaged skills use English instructions and ask questions in your language. Ticket titles, task descriptions and existing language preferences keep their original wording or values.
-- Native and migrated BMAD 7 projects on 0.5.0, 0.5.1 or 0.6.0 can update directly. The installer still uses BMAD 7.2.1. For a new BMAD 6 migration, follow the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it.
+- Native and migrated BMAD 7 projects on MadOpenSpec 0.5.0–0.6.0 can update directly. The installer still uses BMAD 7.2.1. For a new BMAD 6 migration, follow the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). Recover an interrupted migration with the CLI version that started it.
 
 ## [0.6.0] · 2026-12-20
 
 - **Breaking change.** MadOpenSpec now supports only BMAD 7.2.1 repository tickets. Setup installs the planning profile by default. Use `--bmad-profile full` for both complete modules. Conversation and document languages still default independently to English.
 - Connect with `mad-openspec connect --initiative <path>`. Use the ticket index for change creation. The CLI resolves the story file and completes the ticket plan after it verifies the OpenSpec archive. Document and sprint flags have been removed.
-- Before upgrading a connected BMAD 6 project, follow the [MadOpenSpec 0.5.1 migration procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). The `migrate` command has been removed. Recover pending migrations with the CLI that started them. Native and migrated BMAD 7 projects on 0.5.0 or 0.5.1 can preview and run `mad-openspec update` directly.
+- Before upgrading a connected BMAD 6 project, follow the [MadOpenSpec 0.5.1 migration procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project). The `migrate` command has been removed. Recover pending migrations with the CLI that started them. Native and migrated BMAD 7 projects on MadOpenSpec 0.5.0–0.5.1 can preview and run `mad-openspec update` directly.
 
 ## [0.5.1] · 2026-12-19
 

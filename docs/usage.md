@@ -272,7 +272,7 @@ Send `$mad-openspec-guide` for help interpreting status or `$mad-openspec-guide 
 
 ## Update MadOpenSpec in an existing project
 
-Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.8.0, 0.8.1 or 0.9.0 can upgrade directly to 1.0.0. Back up the project first.
+Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0–0.9.0 can upgrade directly to 1.0.0. Back up the project first.
 
 Starting with 0.7.0, scripts that match Russian messages need to switch to structured output. For example, read `workflowState` and `dependencyState` from `mad-openspec status --json` and use `issues[].code` for diagnostics. Human-readable messages can change.
 
