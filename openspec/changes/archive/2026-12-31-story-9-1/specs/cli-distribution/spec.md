@@ -1,0 +1,159 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Distribute a single build from a stable tag
+
+GitHub Actions MUST publish the package built from the release edits for the matching stable tag. It SHALL preserve the native inspector and use the version-specific changelog for the GitHub Release.
+
+#### Scenario: Publish the tagged package
+- **WHEN** the version tag identifies the prepared source and its built archive
+- **THEN** Actions publishes that archive without rebuilding, qualification or consumer installation
+- **AND** the published GitHub Release names the same version and includes its notes
+
+#### Scenario: Missing or conflicting handoff
+- **WHEN** the archive is unavailable or does not belong to the tagged version
+- **THEN** the workflow stops before npm publication without substituting another build
+
+## MODIFIED Requirements
+
+### Requirement: Verify the packaged upgrade route
+
+Independent development tests SHALL exercise installed upgrades in isolated projects without installing BMAD 6. These exercises MUST remain outside the release. The packaged README and guide MUST distinguish new, pending and completed migrations. Current help, skills, examples and release notes SHALL describe the repository ticket workflow.
+
+#### Scenario: Packaged workflow
+- **WHEN** a developer exercises the tarball in isolation
+- **THEN** the installed CLI previews, installs and repeats default planning and explicit full setup with matching settings
+- **AND** a blocked ticket can be prepared, becomes ready after its prerequisite closes and reaches verified closure with a matching archive receipt, main spec and completed plan
+- **AND** retrying close preserves the same archive and plan
+- **AND** minimal BMAD 6 metadata triggers read-only refusal with 0.5.1 guidance
+
+#### Scenario: Upgrade instructions
+- **WHEN** a maintainer follows the guide
+- **THEN** the guide links the tagged 0.5.1 procedure for new BMAD 6 migrations, including backup, pin update, begin and finish previews, conversion and verification before updating to the current release
+- **AND** pending recovery stays with the originating CLI and completed BMAD 7 projects proceed directly to update and rechecking
+
+### Requirement: Ship a single BMAD Method installer
+
+The packaged CLI and lockfile MUST pin one direct `bmad-method` dependency at 7.2.1. Development tests SHALL cover packed files and the consumer dependency tree independently of publication.
+
+#### Scenario: Clean consumer installation
+- **WHEN** a clean consumer installs the candidate tarball
+- **THEN** the resolved tree contains a single BMAD Method installation at 7.2.1 without a version alias or BMAD 6 dependency
+- **AND** the package contains the BMAD 7 inventory, graph reader, planning template, schema and workflow skills and excludes legacy installer code, profile conversion and BMAD 6 planning assets
+
+#### Scenario: Unexpected package contents
+- **WHEN** a check finds an extra installer, a legacy asset or a missing required file
+- **THEN** the independent package test fails
+
+### Requirement: Isolate the inspection launch and native package
+
+The trusted launcher SHALL establish an external working directory, pinned absolute Node and installed package paths, private pipes and an allowlisted environment before starting Node. Inspection MUST load only trusted installed code and the packaged native macOS reader with verified digest and executable mode. The package MUST retain the native reader and its runtime configuration independently of the release procedure.
+
+#### Scenario: Unsafe launcher inputs
+- **WHEN** the launcher cannot establish these conditions
+- **THEN** it refuses to start Node and the caller treats this as a launch failure
+
+#### Scenario: Hostile project startup files
+- **WHEN** the target contains preload hooks, package overrides, Python scripts and command shims
+- **THEN** inspection loads no project modules and starts only the trusted reader as a child
+- **AND** it invokes no shell, Python, package manager, compiler, download or project tool
+
+#### Scenario: Unsupported or damaged installation
+- **WHEN** the host lacks a required protection or the helper is missing, altered or unusable
+- **THEN** the CLI reports `unavailable` with `UNSUPPORTED_PLATFORM` or `READER_UNAVAILABLE` and exit 1
+
+#### Scenario: Install the public inspection package
+- **GIVEN** the package includes its native reader and recorded runtime configuration
+- **WHEN** a maintainer installs the published npm version outside the target
+- **THEN** the package contains its launcher, decoder, examples and one executable native reader bound to the packaged digest
+- **AND** the ordinary CLI remains usable when the host cannot run the reader
+
+### Requirement: Gate inspection enablement on the installed package
+
+The installed inspector MUST enforce the packaged host, reader and project pin restrictions. New releases SHALL omit qualification and consumer approval. Historical approval scenarios apply only to their named versions. The release builder MUST reject a mismatch between the package version and explicit inspection pin.
+
+#### Scenario: Installed Mac audit
+- **GIVEN** a clean external installation uses the candidate native reader
+- **WHEN** the harness exercises populated reports, concurrent substitutions, malformed frames, timeout and cancellation
+- **THEN** the audit verifies confined reads, trusted code origins, no attempted project writes, no external disclosure or fallback and unchanged fixture manifests apart from controlled edits
+- **AND** failed or incomplete observations cannot establish audit coverage and are reported separately from release status
+
+#### Scenario: Unsupported host
+- **GIVEN** Ubuntu installs the identical tarball
+- **WHEN** the client requests inspection
+- **THEN** inspection returns `unavailable` with `UNSUPPORTED_PLATFORM`, exit 1 and no rows without starting the Mac reader or another tool
+- **AND** ordinary workflows remain usable
+
+#### Scenario: Resource exhaustion
+- **GIVEN** the installed client inspects large or densely connected projects
+- **WHEN** graph work, output or elapsed time exceeds the inspection budget
+- **THEN** the client receives `unavailable` with `LIMIT_EXCEEDED`, exit 1 and no truncated rows
+
+#### Scenario: Qualify the public 0.8.0 archive independently
+- **GIVEN** the private 0.7.1 trial was approved for its own installation
+- **WHEN** the 0.8.0 candidate is installed on the intended Mac configuration
+- **THEN** the candidate passes the installed safety, report and compatibility checks for the 0.8.0 pin before approval
+- **AND** the trial approval supplies no approval for the public archive
+
+#### Scenario: Verify the activated public installation
+- **GIVEN** the registry integrity matches the approved archive
+- **WHEN** the maintainer installs the approved version from npm in the active profile
+- **THEN** the active command resolves to 0.8.0 and its installed reader matches the approved digest and mode
+- **AND** a trusted external launch reports the saved initiative on an isolated project explicitly updated to 0.8.0
+
+#### Scenario: Qualify one 0.8.1 candidate archive
+- **GIVEN** the staged archive reports MadOpenSpec 0.8.1 and the release explicitly selects inspection pin 0.8.1
+- **WHEN** the maintainer verifies the same candidate on the qualification Mac and Ubuntu
+- **THEN** the Mac checks confirm installed reader identity, safety, report parity and the 0.8.1 pin
+- **AND** Ubuntu verifies the packaged BMAD 7 workflows and returns unavailable with UNSUPPORTED_PLATFORM, exit 1 and no rows before starting a reader
+- **AND** qualification evidence identifies the archive, reader, build provenance, resource limits and check results for review
+
+#### Scenario: Reject an out-of-sync inspection pin during packaging
+- **GIVEN** the package version differs from the explicit candidate inspection pin
+- **WHEN** the maintainer builds the inspection candidate
+- **THEN** the build stops before producing the candidate archive
+
+#### Scenario: Keep publication separate from inspection testing
+- **WHEN** a maintainer publishes a new version
+- **THEN** the release neither requires nor asserts a successful inspection audit
+- **AND** runtime restrictions continue to apply on every inspection
+
+### Requirement: Document and verify the external inspection client
+
+The English guide SHALL cover installation, trusted launch, packaged configuration, limits, versioned reports, diagnostics, recovery, inspection pins and explicit updates without relying on a qualification report. Examples MUST distinguish transport failures from responses and mark prior snapshots stale and project-specific after failure. The manifest, lockfile, CLI, guide and changelog MUST agree on the version.
+
+#### Scenario: Clean installation
+- **GIVEN** a client follows the packaged guide outside the target
+- **WHEN** it invokes `inspect --root <absolute-project-directory> --json` through the trusted launcher
+- **THEN** it validates kind, version, required fields and exit pairing for all four outcomes and tolerates additive fields
+- **AND** it replaces complete data, clears a confirmed disconnection, shows only verified partial data and treats unavailable as no current rows
+
+#### Scenario: Rejected response
+- **GIVEN** a test client receives ordinary status JSON, malformed output, an unknown kind or version, an invalid field or an exit mismatch
+- **WHEN** it validates the response or encounters launch failure, crash or timeout
+- **THEN** it accepts no current report and distinguishes transport failure from a valid diagnostic response
+- **AND** it retries only by fresh inspection after correction without filling gaps from an earlier snapshot
+
+#### Scenario: Follow the public package instructions
+- **WHEN** a maintainer uses the packaged guide for a clean 0.8.0 installation
+- **THEN** the guide identifies the qualified host, runtime, project toolchain and resource limits and describes the trusted launch
+- **AND** it explains how to update a trusted 0.7.1 project and handle unsupported hosts and pins
+
+#### Scenario: Follow the 0.8.1 candidate instructions
+- **GIVEN** a maintainer installs the 0.8.1 candidate outside a trusted 0.8.0 project
+- **WHEN** the maintainer follows the packaged English update and inspection instructions
+- **THEN** the guide identifies explicit update to 0.8.1 and the inspection configuration verified for that candidate
+- **AND** the changelog describes the ordinary chat fixes, supported update paths and inspection pin
+
+#### Scenario: Discover the packaged configuration
+- **WHEN** a maintainer reads the current inspection instructions
+- **THEN** the guide explains how to locate the packaged reader configuration without relying on a qualification attachment
+
+## REMOVED Requirements
+
+### Requirement: Tagged CLI releases
+
+**Reason**: The candidate-based workflow mandates extra tests, human approval and post-publication integrity checks.
+
+**Migration**: Publish a single build from the matching stable tag using the unattended workflow.

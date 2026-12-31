@@ -7,39 +7,32 @@ import type {AddressInfo} from 'node:net';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import type {TestContext} from 'node:test';
-import {fileURLToPath} from 'node:url';
-import {promisify} from 'node:util';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {cliVersion as original} from '../../src/version.ts';
-import {archiveIntegrity} from '../../scripts/release-evidence.ts';
-import {syntheticArchive} from './release-qualification.ts';
+import {repo} from '../../scripts/release-evidence.ts';
 
-const exec = promisify(execFile);
 const checkout = fileURLToPath(new URL('../../', import.meta.url));
 const skill = '.agents/skills/mad-openspec-release';
 const script = skill + '/scripts/release-preparation.ts';
-export const guide = 'skills/mad-openspec-guide/SKILL.md';
+const guide = 'skills/mad-openspec-guide/SKILL.md';
 const fixtureFiles = [
   'package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'docs/usage.md',
-  'src/version.ts', 'src/update.ts', 'scripts/inspection/selection.ts',
+  'src/version.ts', 'src/update.ts', 'scripts/inspection/selection.ts', 'scripts/release-evidence.ts',
   'scripts/inspection/qualify.ts', 'scripts/inspection/README.md', 'skills', skill,
 ];
-
-export function packument(published: Set<string>) {
-  const versions = Object.fromEntries([...published].map(version => [version, {
-    name: 'mad-openspec', version, dist: {integrity: archiveIntegrity(syntheticArchive)},
-  }]));
-  return {name: 'mad-openspec', versions};
-}
 
 export async function releaseCheckout(t: TestContext, extraFiles: string[] = [],
   serve?: (request: IncomingMessage, response: ServerResponse) => boolean) {
   const temp = await realpath(await mkdtemp(join(tmpdir(), 'mad-release-test-')));
   t.after(() => rm(temp, {recursive: true, force: true}));
   const root = join(temp, 'checkout');
+  const remote = join(temp, 'origin.git');
   await mkdir(root);
-  const localGitEnv = execFileSync('git', ['rev-parse', '--local-env-vars'], {encoding: 'utf8'}).trim().split('\n');
-  const env = {...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1'};
-  for (const name of localGitEnv) delete (env as NodeJS.ProcessEnv)[name];
+  const env: NodeJS.ProcessEnv = {...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1',
+    GH_TOKEN: 'synthetic', GIT_ALLOW_PROTOCOL: 'file'};
+  for (const name of execFileSync('git', ['rev-parse', '--local-env-vars'], {encoding: 'utf8'}).trim().split('\n'))
+    delete env[name];
+  delete env.NODE_TEST_CONTEXT;
   const git = (...args: string[]) => execFileSync('git', args, {cwd: root, env, encoding: 'utf8'}).trimEnd();
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 'Release Fixture');
@@ -50,6 +43,9 @@ export async function releaseCheckout(t: TestContext, extraFiles: string[] = [],
   }
   const read = (file: string) => readFile(join(root, file), 'utf8');
   const put = (file: string, value: string) => writeFile(join(root, file), value);
+  const publication = skill + '/scripts/release-publication.ts';
+  await put(publication, (await read(publication)).replace("const allowed = [", 'const allowed = [' +
+    JSON.stringify(remote.slice(0, -4)) + ', '));
   const currentGuide = await read(guide);
   const releasedGuide = currentGuide + '\nReleased fixture instructions.\n';
   const releasedHash = createHash('sha256').update(releasedGuide).digest('hex');
@@ -59,8 +55,7 @@ export async function releaseCheckout(t: TestContext, extraFiles: string[] = [],
   git('add', '.');
   git('commit', '-qm', 'Published fixture');
   git('tag', '-a', 'v' + original, '-m', 'Stable baseline');
-  const remote = join(temp, 'origin.git');
-  git('clone', '--quiet', '--bare', root, remote);
+  git('clone', '--quiet', '--no-local', '--bare', root, remote);
   git('remote', 'add', 'origin', remote);
   await put(guide, currentGuide);
   git('add', guide);
@@ -69,32 +64,45 @@ export async function releaseCheckout(t: TestContext, extraFiles: string[] = [],
   const published = new Set([original]);
   const server = createServer((request, response) => {
     if (serve?.(request, response)) return;
-    if (request.url !== '/mad-openspec') {
-      response.writeHead(404).end();
-      return;
-    }
-    response.setHeader('content-type', 'application/json');
-    response.end(JSON.stringify(packument(published)));
+    if (request.url === '/repos/' + repo)
+      return response.end(JSON.stringify({full_name: repo, private: false, permissions: {push: true}}));
+    if (request.url?.startsWith('/repos/' + repo + '/releases?')) return response.end('[]');
+    if (request.url !== '/mad-openspec') return response.writeHead(404).end();
+    const versions = Object.fromEntries([...published].map(version => [version, {version}]));
+    response.end(JSON.stringify({name: 'mad-openspec', versions}));
   });
   await new Promise<void>(ready => server.listen(0, '127.0.0.1', ready));
   t.after(() => server.close());
   const endpoint = 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
-  const run = (file: string, args: string[], overrides: NodeJS.ProcessEnv = {}, cwd = root) =>
-    exec(file, args, {
-      cwd, env: {...env, npm_config_registry: endpoint, ...overrides},
-      timeout: 30_000, maxBuffer: 2 * 1024 * 1024,
+  const shim = join(temp, 'local.mjs');
+  await writeFile(shim, `
+    import {appendFileSync} from 'node:fs';
+    for (const step of ['scripts/inspection/build.ts', 'scripts/test.ts', 'scripts/build.ts']) {
+      if (process.argv[1]?.endsWith('/source/' + step)) appendFileSync(${JSON.stringify(join(temp,'steps'))}, step + '\\n');
+    }
+    const local = globalThis.fetch;
+    globalThis.fetch = (input, options) => {
+      const url = new URL(input);
+      if (!['api.github.com','uploads.github.com','registry.npmjs.org'].includes(url.hostname))
+        throw Error('Unexpected request ' + url);
+      return local('${endpoint}' + url.pathname + url.search, options);
+    };
+  `);
+  const run = (file: string, args: string[], overrides: NodeJS.ProcessEnv = {}, cwd = root, input = '') =>
+    new Promise<string>((resolve, reject) => {
+      const child = execFile(file, args, {
+        cwd, env: {...env, NODE_OPTIONS: '--import=' + pathToFileURL(shim).href, ...overrides},
+        timeout: args[1] === 'run' ? 600_000 : 60_000, maxBuffer: 8 * 1024 * 1024,
+      }, (error, stdout, stderr) => {
+        if (error) reject(Error(stderr || error.message));
+        else resolve(stdout);
+      });
+      child.stdin!.end(input);
     });
-  const node = async (args: string[], overrides: NodeJS.ProcessEnv = {}) => {
-    const {stdout} = await run(process.execPath, args, overrides);
-    return JSON.parse(stdout);
+  const call = async (...args: string[]) => JSON.parse(await run(process.execPath, [script, ...args]));
+  const release = async (choice = 'patch', overrides = {}, notes = '- Restore workflow repairs after tasks are complete.') => {
+    const {base, baseline} = await call('inspect');
+    return JSON.parse(await run(process.execPath, [script, 'run', choice, base, baseline.object], overrides, root, notes));
   };
-  const call = (...args: string[]) => node([script, ...args]);
-  const callSkill = (file: string, ...args: string[]) => node([skill + '/scripts/' + file, ...args]);
-  const notes = join(temp, 'notes.md');
-  await writeFile(notes, '- Restore workflow repairs after tasks are complete.\n');
-  const plan = async (choice = 'patch', name = 'review.json') => {
-    const inspection = await call('inspect', choice);
-    return call('plan', choice, inspection.base, inspection.baseline.object, notes, join(temp, name));
-  };
-  return {root, git, remote, published, call, callSkill, node, run, endpoint, read, put, plan, releasedHash};
+  return {temp, root, git, remote, published, call, run, endpoint, read, put, release, releasedHash};
 }

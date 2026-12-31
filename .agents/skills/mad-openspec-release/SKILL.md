@@ -1,73 +1,42 @@
 ---
 name: mad-openspec-release
-description: Prepare, qualify, approve and publish one stable MadOpenSpec release, then verify the installed package. Use from the MadOpenSpec repository.
+description: Publish one stable MadOpenSpec version without prompts. Use only for an explicit release invocation in the briginas/MadOpenSpec repository.
 ---
 
-# Prepare, qualify and approve a stable release
+# Publish one stable release
 
-Run the scripts from the root of the MadOpenSpec repository with Node.js 22.20.0 or later. Use Git history from a complete checkout, the public release repository as Git origin and the public npm registry. Review any alternate endpoints before use. Use alternate endpoints and release writes in disposable repositories for rehearsals. Store notes, review files and any package check outputs outside the checkout.
+An explicit `$mad-openspec-release` invocation authorizes one release through npm and GitHub, including the release commit, source push, draft upload and annotated tag push. A request to develop, explain or rehearse this skill grants no publication authority. Never ask follow-up questions or start a second release.
 
-## Ask for explicit decisions
+Use a complete checkout with the public repository as origin, a trusted Mac with Xcode command line tools, Node.js 22.20.0 or later, npm, Git, and Python 3.11+ with PyYAML. Activate the project environment. Git push credentials and GitHub CLI authentication (or GH_TOKEN) must work without prompts. The account needs push access, release writes and Actions read access. Use the intended source branch. Keep local release tools identical to HEAD.
 
-Use the maintainer's language for explanations, questions and prose choices. Preserve literal commands, IDs and versions. In ordinary chat, present choices in plain text and never call request_user_input_async, including when it is available. End the turn with the choices and wait for the next message. Only an explicit reply that clearly selects an option authorizes its action. Silence, timeouts, suggestions, preselected options, questions, unrelated messages and ambiguous replies leave the action pending. Clarify ambiguity in a new text choice and end that turn again.
+## 1. Preparation
 
-Keep version selection, exact-diff commit permission, audit coverage confirmation, beginning consumer review, confirming consumer review, and candidate approval separate. Qualification ends with a local candidate for consumer review. Candidate approval covers the local approval record and candidate commit. Obtain individual decisions for privacy review, each branch push and the local tag.
-
-## Choose a version
-
-Use this read-only command with no argument to discover the baseline, or append the supplied patch, minor, major or X.Y.Z choice to resolve it.
+From the repository root, run the read-only inspection. Append the supplied override if present.
 
 ~~~sh
 node .agents/skills/mad-openspec-release/scripts/release-preparation.ts inspect
 ~~~
 
-Show the baseline tag and commit, the exact commit range, the committed user-visible changes and a separate summary of staged, unstaged and untracked work. Read the relevant committed diffs if the log alone cannot support a version recommendation. With no version, recommend a patch for compatible fixes, a minor bump for compatible features or a major bump for incompatible changes. Explain the recommendation from changes in the range. If there are no releasable changes, say so. Offer explicit text alternatives with the available resolved versions, an explicit stable version and the option to stop. Use the actual command such as **$mad-openspec-release patch** for each available bump. Wait before writing release files. For an invalid target, ambiguous baseline, conflicting evidence or unavailable release inventory, report the failure before any edit and offer only applicable choices.
+Read the reported committed range since the last reachable stable tag. Inspect committed diffs with `git diff <range>` to determine actual impact. Ignore uncommitted changes. Without an override, use the largest applicable bump, major for breaking changes, minor for compatible features, patch for compatible fixes. Check the suggested bump against the diff, including commits without conventional labels. Honor an explicit `patch`, `minor`, `major` or newer stable `X.Y.Z` even if it differs from the suggestion. Stop on ambiguous impact, no releasable changes, invalid input or conflicts.
 
-## Plan, apply and review
-
-After a version is explicitly selected, show the resolved target and summarize the committed changes since the baseline. Draft the English changelog text from those changes without a release heading. The script adds the dated heading, upgrade instructions and inspection link. Pass the selected choice, exact base commit and baseline tag object from the inspection output to the plan command.
+Draft concise English Markdown notes from those changes without a release heading. The script adds the date, upgrade instructions and inspection link. Pass the chosen increment or exact version and both full object IDs from inspection. Run this command once, feeding the notes on standard input with a quoted here-document.
 
 ~~~sh
-node .agents/skills/mad-openspec-release/scripts/release-preparation.ts plan <choice> <base> <tag-object> <notes-file> <new-review-file>
-node .agents/skills/mad-openspec-release/scripts/release-preparation.ts apply <review-file> <review-id>
+node .agents/skills/mad-openspec-release/scripts/release-preparation.ts run <choice> <base> <baseline.object> <<'NOTES'
+<English release notes>
+NOTES
 ~~~
 
-Run the commands in order. Between them present the intended file changes and their purpose before applying any version edits. Stop on overlap or unclear ownership. After applying, present the exact diff from the prepared output, inline or as a complete, unchanged patch in a linked file. Identify the source base, target, affected files and review ID. Ask separately for permission to commit this exact diff. Offer a localized approval choice that names the full review ID and alternatives to request revisions or stop. End the turn while approval is pending.
+## 2. Validation
 
-## Commit the approved diff
+The command prepares the version in a temporary snapshot, builds the full Mac package once and runs the unit suite once. It preserves unrelated staging and local files. Leave independent smoke, upgrade and inspection exercises outside the release.
 
-Use the review ID from the accepted offer only after the maintainer explicitly approves that exact diff.
+## 3. Publication
 
-~~~sh
-node .agents/skills/mad-openspec-release/scripts/release-preparation.ts commit <review-file> <review-id>
-~~~
+The same command commits only the validated edits, pushes the source, stages the archive on a new draft and pushes its annotated tag. Follow the command while it observes the matching Release run. Actions publishes those bytes through npm trusted publishing, removes the temporary asset and publishes the draft using the tagged changelog.
 
-The script checks the reviewed base, tag, patch, worktree release files and index before recording a commit. If the base, branch, diff or release evidence changes, invalidate the old offer. Inspect the new evidence and present a fresh exact diff for explicit approval. Preserve overlapping edits and any pending version work while reconciling. If a command is interrupted after committing may have begun, use the read-only **verify** command with the original review file and approved ID to reconcile the source. Never assume a commit succeeded or rerun it blindly.
+## 4. Completion
 
-Report the version and full source commit for qualification only when commit or verify returns **verified**. Include any check that could not be completed. Withhold the handoff on a mismatch.
+Report the selected version, reason and both links in the maintainer's language after the command confirms the npm version and public GitHub Release. These records make no claim of an inspection audit.
 
-## Qualify one archive
-
-For **$mad-openspec-release qualify**, use the original review file, its approved ID and the verified full commit. Run [the qualification procedure](qualification.md) in disposable environments. Keep the attempt directory and evidence local to the hosts involved. Transfer the exact archive, provenance and attempt manifest to the Ubuntu host, and verify against the attempt ID retained independently from the transfer.
-
-Report the source, paths, digests, environments, limits and check results. If a check fails or evidence is incomplete, report each gap and which stage or observation is needed. Withhold qualification. Keep any archive from an incomplete attempt local and disabled.
-
-Use the audit procedure to review separate installed CLI and reader syscall evidence for successful and refused opens, including the ordered reader requests and replies. Check attribution, code origins, child launches, attempted writes, failed opens and sampling limits. Review the volume and cancellation checks and disclose the limits of the observations. Passing automation, a historical report, matching archive bytes and a request to continue cannot establish audit coverage.
-
-Once the evidence is ready, show the findings and exact audit digest. Ask the maintainer to explicitly confirm coverage for that digest, or to request further checks or stop. End the turn. Use **confirm** only with an explicit confirmation of that audit and the maintainer's identity. If the report qualifies, preserve its SHA-256 and the attempt directory and ID in the local stop record and conversation. Present two localized text choices, **Stop with the local candidate** or **Continue to consumer review**, then end the turn. Keep consumer review pending after a stop, silence or an ambiguous reply. Neither a qualification request nor audit confirmation approves the candidate or grants authority for remote writes.
-
-## Resume a local candidate
-
-For **$mad-openspec-release resume**, use the saved attempt directory and ID. During qualification, use the qualification procedure to finish any interrupted local report save with the same verified audit confirmation. Use the [handoff procedure](handoff.md) through verification of the local annotated tag. Once the local tag is verified, use the [publication procedure](publication.md) for subsequent resumes. Show the last verified step and the next pending action. If consumer review has yet to begin, offer the stop and continue choices again and end the turn.
-
-If evidence drifted or cannot be verified, identify the files, source or remote observations that prevent reuse. A changed source, archive or report requires fresh qualification and approval. Resume reads the saved decisions and live refs. When an exact push already succeeded, skip it even if the earlier response was lost. Ask for explicit permission for any unresolved push or tag.
-
-## Approve and prepare the local tag
-
-Follow [the candidate handoff](handoff.md) after the maintainer chooses to begin consumer review. Present one localized decision at a time with the exact identity or operation and a stop choice. Retain the offered decision ID and its parameters across turns. After a clear reply, reconcile again and use the accepted ID only if the offer still matches. If it changed, show the current evidence and obtain a fresh decision.
-
-Once both branches and the annotated tag are verified, report the full source, candidate commit, archive integrity, remote branches, tag and local tag object. Keep the tag local pending explicit release authorization.
-
-## Publish and verify the release
-
-Follow the [publication procedure](publication.md) for exact publication and tag-push decisions, monitoring the matching Actions run, authorized recovery and isolated installation checks. A request to resume only reconciles evidence. An earlier publication decision leaves any new dispatch and its effects pending.
+On any failure, including a failed inspection or inability to select a version, stop. Report the stage, cause, completed writes, uncertain outcomes and available draft or run IDs. Never repeat an uncertain write, dispatch another run, change versions or request a decision. A rerun of the same Actions run can finish GitHub publication after npm succeeds.

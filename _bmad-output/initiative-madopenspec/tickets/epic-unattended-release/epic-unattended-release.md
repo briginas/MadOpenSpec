@@ -9,6 +9,7 @@ sources: [_bmad-output/initiative-madopenspec/initiative-madopenspec.md]
 companions: []
 after: []
 refined: true
+status: done
 risk: high
 ---
 
@@ -73,3 +74,4 @@ Keep the four distributed skills, project updates and inspection behavior unchan
 
 - Source conflict: The accepted release specifications and the workflow from epic 8 still require separate decisions and a qualified candidate.
 - Decision: 2026-12-31 — The maintainer approved the replacement in R63–R75. One story changes the skill and its publication workflow together after 8.8, the final step of the existing release chain. Preserve historical releases and their evidence.
+- Decision: 2026-12-31 — The maintainer approved closure after all four completion criteria passed. The [isolated rehearsal](../../../../openspec/changes/archive/2026-12-31-story-9-1/verification.md) confirmed one package build, one unit test run and zero follow-up questions. It preserved unrelated edits and exercised recovery without repeating npm publication. GitHub and npm were simulated.

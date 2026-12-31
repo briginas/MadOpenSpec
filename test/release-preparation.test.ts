@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {cliVersion as original, workflowUpgradeSources} from '../src/version.ts';
-import {guide, releaseCheckout as fixture} from './helpers/release-checkout.ts';
+import {cliVersion as original} from '../src/version.ts';
+import {releaseCheckout as fixture} from './helpers/release-checkout.ts';
 
 const [major, minor, patch] = original.split('.').map(Number);
 const patchVersion = [major, minor, patch + 1].join('.');
@@ -47,90 +47,38 @@ test('discovery separates the committed range, local work, version choices and o
   assert.equal(f.git('rev-parse', 'HEAD'), head);
 });
 
-test('release edits and verified commit preserve unrelated staging and working files', async t => {
+test('automatic selection uses the largest committed impact and honors overrides', async t => {
   const f = await fixture(t);
-  await f.put('staged.txt', 'staged content\n');
-  f.git('add', 'staged.txt');
-  await f.put('staged.txt', 'later unstaged content on the same path\n');
-  await f.put('work.txt', 'worktree content\n');
-  await f.put('new.txt', 'untracked content\n');
-  const state = f.git('status', '--porcelain');
-  const staged = f.git('diff', '--cached', '--binary');
-  const unstaged = f.git('diff', '--binary');
-  const review = await f.plan();
-  assert.equal(f.git('status', '--porcelain'), state);
-  assert.equal(review.state, 'planned');
-  assert.equal(review.version, patchVersion);
-  assert.ok(!review.diff.includes('staged.txt'));
-  assert.ok(!review.diff.includes('new.txt'));
-  assert.ok(review.diff.includes(f.releasedHash));
-  const evidence = [review.file, review.reviewId];
-  const applied = await f.call('apply', ...evidence);
-  assert.equal(applied.diff, review.diff);
-  assert.equal(f.git('rev-parse', 'HEAD'), review.base);
-  const manifest = JSON.parse(await f.read('package.json'));
-  const lock = JSON.parse(await f.read('package-lock.json'));
-  assert.deepEqual([manifest.version, lock.version, lock.packages[''].version], Array(3).fill(review.version));
-  const upgradeSources = [...workflowUpgradeSources, original].map(version => "'" + version + "'").join(', ');
-  assert.ok((await f.read('src/version.ts')).includes('[' + upgradeSources + ']'));
-  assert.ok((await f.read('scripts/inspection/selection.ts')).includes("inspectionProjectPin = '" + patchVersion + "'"));
-  assert.ok((await f.read('scripts/inspection/qualify.ts')).includes("baselineVersion = '" + original + "'"));
-  assert.ok((await f.read('docs/usage.md')).includes('mad-openspec@' + patchVersion));
-  assert.ok((await f.read('README.md')).includes('mad-openspec-' + patchVersion + '.tgz /absolute/path/to/' + original));
-  assert.ok((await f.read('scripts/inspection/README.md')).includes('updated from ' + original + ' to ' + patchVersion));
-  const changelog = await f.read('CHANGELOG.md');
-  assert.ok(changelog.includes('## [' + patchVersion + '] · ' + review.date + '\n\n- Restore workflow repairs'));
-  assert.ok(changelog.includes('migrated BMAD ' + manifest.dependencies['bmad-method'] + ' projects'));
-
-  await assert.rejects(f.call('commit', review.file, '0'.repeat(64)), /does not match the reviewed ID/);
-  assert.equal(f.git('rev-parse', 'HEAD'), review.base);
-  const verified = await f.call('commit', ...evidence);
-  assert.equal(verified.state, 'verified');
-  assert.equal(verified.source, f.git('rev-parse', 'HEAD'));
-  assert.equal(f.git('rev-parse', 'HEAD^'), review.base);
-  assert.equal(f.git('diff', '--full-index', '--binary', 'HEAD^', 'HEAD'), review.diff.trimEnd());
-  assert.equal(f.git('status', '--porcelain'), state);
-  assert.equal(f.git('diff', '--cached', '--binary'), staged);
-  assert.equal(f.git('diff', '--binary'), unstaged);
-  assert.equal(await f.read('new.txt'), 'untracked content\n');
-  assert.deepEqual(await f.call('verify', ...evidence), verified);
-  await assert.rejects(f.call('commit', ...evidence), /base commit changed/);
-
-  f.git('commit', '--amend', '--no-edit', '-q');
-  await assert.rejects(f.call('verify', ...evidence), /differs from the approved release diff/);
+  assert.equal((await f.call('inspect')).suggested, 'patch');
+  for (const [message, bump] of [['feat(cli): add an option', 'minor'], ['fix: repair option', 'minor'],
+    ['feat!: change the API', 'major']]) {
+    await f.put('work.txt', message);
+    f.git('commit', '-qam', message);
+    assert.equal((await f.call('inspect')).suggested, bump);
+  }
+  assert.equal((await f.call('inspect', 'patch')).version, patchVersion);
+  f.git('reset', '--hard', 'v' + original);
+  await assert.rejects(f.call('inspect'), /No release changes/);
 });
 
-test('overlap, changed base, changed diff and newly released targets stop before writes', async t => {
-  const f = await fixture(t);
-  const originalChangelog = await f.read('CHANGELOG.md');
-  await f.put('CHANGELOG.md', 'local edit\n' + originalChangelog);
-  await assert.rejects(f.plan(), /Overlapping working tree changes/);
-  assert.equal(await f.read('CHANGELOG.md'), 'local edit\n' + originalChangelog);
-  await f.put('CHANGELOG.md', originalChangelog);
-  const initial = await f.plan();
-  const evidence = [initial.file, initial.reviewId];
-
-  await f.put('docs/usage.md', (await f.read('docs/usage.md')) + '\nStaged edit.\n');
-  f.git('add', 'docs/usage.md');
-  const staged = f.git('diff', '--cached');
-  await assert.rejects(f.call('apply', ...evidence), /Overlapping or uncertain index entry/);
-  assert.equal(f.git('diff', '--cached'), staged);
-  assert.equal(JSON.parse(await f.read('package.json')).version, original);
-  f.git('restore', '--source=HEAD', '--staged', '--worktree', 'docs/usage.md');
-
-  await f.call('apply', ...evidence);
-  const plannedChangelog = await f.read('CHANGELOG.md');
-  await f.put('CHANGELOG.md', plannedChangelog + '\nEdited after review.\n');
-  await assert.rejects(f.call('commit', ...evidence), /Overlapping working tree changes/);
-  assert.equal(await f.read('CHANGELOG.md'), plannedChangelog + '\nEdited after review.\n');
-  await f.put('CHANGELOG.md', plannedChangelog);
-  f.published.add(initial.version);
-  await assert.rejects(f.call('commit', ...evidence), /already released or has a conflicting ref/);
-  f.published.delete(initial.version);
-
-  f.git('commit', '--allow-empty', '-qm', 'New source revision');
-  const state = f.git('status', '--porcelain');
-  await assert.rejects(f.call('commit', ...evidence), /base commit changed/);
-  assert.equal(f.git('status', '--porcelain'), state);
-  assert.equal(await f.read('CHANGELOG.md'), plannedChangelog);
+test('overlap, invalid notes and occupied drafts stop before release edits', async t => {
+  let draft = false;
+  const f = await fixture(t, [], (request, response) => {
+    if (!draft || !request.url?.includes('/releases?')) return false;
+    response.end(JSON.stringify([{tag_name: 'v' + patchVersion, draft}]));
+    return true;
+  });
+  const base = f.git('rev-parse', 'HEAD');
+  await assert.rejects(f.release('patch', {}, '## Bad notes'), /English changes/);
+  const before = await f.read('CHANGELOG.md');
+  await f.put('CHANGELOG.md', before + 'local\n');
+  await assert.rejects(f.release(), /Overlapping working tree/);
+  f.git('add', 'CHANGELOG.md');
+  await assert.rejects(f.release(), /Overlapping or uncertain index/);
+  draft = true;
+  await assert.rejects(f.release(), /Existing release or draft/);
+  assert.equal(f.git('rev-parse', 'HEAD'), base);
+  assert.equal(await f.read('CHANGELOG.md'), before + 'local\n');
+  assert.equal(f.git('diff', '--cached', '--name-only'), 'CHANGELOG.md');
+  assert.equal(f.git('diff'), '');
 });

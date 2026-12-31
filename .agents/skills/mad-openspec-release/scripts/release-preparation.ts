@@ -1,55 +1,18 @@
-import {closeSync, copyFileSync, existsSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
+import {closeSync, copyFileSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
   realpathSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {basename, dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
-import {pathToFileURL} from 'node:url';
-import {git, gitPath, head, indexPath, patch, repository, root} from './release-preparation-git.ts';
+import {join, sep} from 'node:path';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {git, head, indexPath, patch, repository, root} from './release-preparation-git.ts';
 import type {GitWorkspace} from './release-preparation-git.ts';
 import {inspect} from './release-preparation-versions.ts';
-import type {HandoffRefs} from './release-preparation-versions.ts';
-import {sha256, versionEdits} from './release-preparation-edits.ts';
+import {githubApi, githubToken} from '../../../../scripts/release-evidence.ts';
+import {checkOrigin, complete, follow, preflight, publish, type Progress} from './release-publication.ts';
+import {versionEdits} from './release-preparation-edits.ts';
 
 type Evidence = Awaited<ReturnType<typeof inspect>>;
 type Entry = {file: string; mode: string; oid: string; before: string; after: string};
-type Review = {
-  schemaVersion: 1;
-  base: string;
-  branch: string;
-  baseline: Evidence['baseline'];
-  version: string;
-  notes: string;
-  date: string;
-  files: string[];
-  tree: string;
-  diff: string;
-};
-
-function outsideCheckout(file: string) {
-  const resolved = resolve(file);
-  const target = join(realpathSync(dirname(resolved)), basename(resolved));
-  const commonGit = resolve(root, git(['rev-parse', '--git-common-dir']).stdout.trim());
-  for (const directory of [root, realpathSync(gitPath('.')), realpathSync(commonGit)]) {
-    const location = relative(directory, target);
-    if (!location || (!isAbsolute(location) && location !== '..' && !location.startsWith('..' + sep)))
-      throw Error('Keep release notes and review files outside the checkout and its Git metadata.');
-  }
-  return target;
-}
-
-function readPrivateFile(file: string) {
-  const target = outsideCheckout(file);
-  const stat = lstatSync(target);
-  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 2 * 1024 * 1024)
-    throw Error('Use a regular release input file outside the checkout.');
-  return readFileSync(target, 'utf8');
-}
-
-function withWorkspace<T>(run: (work: string) => T) {
-  const work = mkdtempSync(join(realpathSync(tmpdir()), 'mad-release-'));
-  try {return run(work);}
-  finally {rmSync(work, {recursive: true, force: true});}
-}
-
 function treeEntries(base: string, version: string, baseline: Evidence['baseline'], notes: string, date: string) {
   const edits = versionEdits({base, version, baseline}, notes, date);
   return Array.from(edits, ([file, content]): Entry => {
@@ -75,29 +38,10 @@ function writeTree(base: string, entries: Entry[], workspace: GitWorkspace) {
   return git(['write-tree'], undefined, workspace).stdout.trim();
 }
 
-function makeReview(evidence: Evidence, notes: string, date: string) {
-  const {base, branch, baseline, version} = evidence;
-  if (!version) throw Error('Select a stable version first.');
-  const entries = treeEntries(base, version, baseline, notes, date);
-  const {tree, diff} = withWorkspace(work => {
-    const workspace = {index: join(work, 'tree-index'), objects: join(work, 'objects')};
-    mkdirSync(workspace.objects);
-    const tree = writeTree(base, entries, workspace);
-    git(['diff-tree', '-r', '--check', base, tree], undefined, workspace);
-    return {tree, diff: patch(base, tree, workspace)};
-  });
-  if (!diff) throw Error('No release edits to review.');
-  const review: Review = {schemaVersion: 1, base, branch, baseline, version, notes, date,
-    files: entries.map(entry => entry.file), tree, diff};
-  return {review, entries};
-}
-
-const serial = (review: Review) => JSON.stringify(review, null, 2) + '\n';
-
 function expectedHead(expected: {base: string; branch: string}) {
   const actual = head();
   if (actual.base !== expected.base || actual.branch !== expected.branch)
-    throw Error('Source branch or base commit changed. Review the release diff again.');
+    throw Error('Source branch or base commit changed.');
 }
 
 function verifyPaths(entries: Entry[], prepared: boolean, committed = false) {
@@ -135,108 +79,122 @@ function withIndexLock<T>(run: (index: string, fd: number, install: () => void) 
   }
 }
 
-async function currentReview(file: string, id: string, verify = false, handoff?: HandoffRefs) {
-  const contents = readPrivateFile(file);
-  if (!/^[a-f0-9]{64}$/.test(id) || sha256(contents) !== id)
-    throw Error('The review file does not match the reviewed ID.');
-  const saved = JSON.parse(contents) as Review;
-  if (saved.schemaVersion !== 1 || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(saved.base) ||
-      typeof saved.version !== 'string' || typeof saved.notes !== 'string' || typeof saved.date !== 'string')
-    throw Error('Invalid release review.');
-  if (!verify) expectedHead(saved);
-  const evidence = await inspect(saved.version, {branch: saved.branch, base: saved.base}, handoff);
-  const result = makeReview(evidence, saved.notes, saved.date);
-  if (serial(result.review) !== contents)
-    throw Error('The baseline or release diff changed. Review the release diff again.');
-  return result;
+function snapshot(evidence: Evidence, notes: string, work: string) {
+  const {base, baseline, version} = evidence;
+  if (!version) throw Error('Missing target version.');
+  const entries = treeEntries(base, version, baseline, notes, new Date().toISOString().slice(0, 10));
+  expectedHead(evidence);
+  verifyPaths(entries, false);
+  const workspace = {index: join(work, 'tree-index'), objects: join(work, 'objects')};
+  const cwd = join(work, 'source');
+  mkdirSync(workspace.objects);
+  mkdirSync(cwd);
+  const tree = writeTree(base, entries, workspace);
+  git(['diff-tree', '-r', '--check', base, tree], undefined, workspace);
+  const diff = patch(base, tree, workspace);
+  git(['checkout-index', '--all', '--prefix=' + cwd + sep], undefined, workspace);
+  return {base, branch: evidence.branch, version, entries, tree, diff, cwd, workspace};
 }
 
-function verifyCommit(commit: string, review: Review, id: string) {
-  const parents = git(['rev-list', '--parents', '-n', '1', commit]).stdout.trim();
-  const tree = git(['rev-parse', commit + '^{tree}']).stdout.trim();
-  const trailer = git(['show', '-s', '--format=%(trailers:key=Release-Review,valueonly)', commit]).stdout.trim();
-  if (parents !== commit + ' ' + review.base || tree !== review.tree || trailer !== id || patch(review.base, commit) !== review.diff)
-    throw Error('The source commit differs from the approved release diff. Qualification is blocked.');
+type Snapshot = ReturnType<typeof snapshot>;
+
+async function validate(prepared: Snapshot, work: string) {
+  const {cwd, workspace, version} = prepared;
+  const env = {...process.env, OPENSPEC_TELEMETRY: '0'};
+  for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'NODE_AUTH_TOKEN', 'NPM_TOKEN']) delete (env as NodeJS.ProcessEnv)[key];
+  async function run(step: string, command: string, args: string[]) {
+    try {
+      const child = spawn(command, args, {cwd, env, stdio: ['ignore', 2, 2], timeout: 900_000});
+      const [code, signal] = await once(child, 'close');
+      if (code !== 0) throw Error(command + ' exited with ' + (signal ?? code));
+    } catch (error) {
+      throw Error(step + ' failed: ' + (error as Error).message);
+    }
+  }
+  await run('Build dependencies', 'npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--include=dev']);
+  await run('Package build', process.execPath, ['scripts/inspection/build.ts', work]);
+  const archive = readFileSync(join(work, 'mad-openspec-' + version + '.tgz'));
+  await run('Unit tests', process.execPath, ['scripts/test.ts']);
+  // Rehash tracked files only. Generated dist and dependencies are outside the commit.
+  git(['--work-tree=' + cwd, 'add', '-u', '--', '.'], undefined, workspace);
+  if (git(['write-tree'], undefined, workspace).stdout.trim() !== prepared.tree)
+    throw Error('Source changed in the validation snapshot.');
+  return archive;
 }
 
-function commitRelease(review: Review, entries: Entry[], id: string) {
-  return withIndexLock((index, fd, install) => withWorkspace(work => {
-    expectedHead(review);
-    verifyPaths(entries, true);
-    if (writeTree(review.base, entries, {index: join(work, 'tree-index')}) !== review.tree)
-      throw Error('The prepared release tree differs from the approved release diff.');
-
+function commitRelease(prepared: Snapshot, work: string) {
+  const {entries, base, tree, diff, version, branch} = prepared;
+  return withIndexLock((index, fd, install) => {
+    expectedHead(prepared);
+    verifyPaths(entries, false);
+    if (writeTree(base, entries, {index: join(work, 'commit-index')}) !== tree || patch(base, tree) !== diff)
+      throw Error('Release edits differ from the validated tree.');
     const copy = join(work, 'checkout-index');
     copyFileSync(index, copy);
     updateEntries({index: copy}, entries);
     writeFileSync(fd, readFileSync(copy));
     fsyncSync(fd);
-    const commit = git(['commit-tree', review.tree, '-p', review.base, '-m', 'chore: prepare MadOpenSpec ' + review.version,
-      '-m', 'Release-Review: ' + id]).stdout.trim();
-    verifyCommit(commit, review, id);
-    expectedHead(review);
-    verifyPaths(entries, true);
-    git(['update-ref', '--no-deref', '-m', 'prepare MadOpenSpec ' + review.version, review.branch, commit, review.base]);
-    install();
-    return commit;
-  }));
-}
-
-function verifiedSource(review: Review, entries: Entry[], commit: string, id: string) {
-  expectedHead({branch: review.branch, base: commit});
-  verifyCommit(commit, review, id);
-  verifyPaths(entries, true, true);
-  return {state: 'verified', source: commit, version: review.version, baseline: review.baseline.tag};
-}
-
-export async function verifyReviewedSource(file: string, id: string, expectedSource: string, handoff?: HandoffRefs) {
-  const {review, entries} = await currentReview(file, id, true, handoff);
-  const verified = verifiedSource(review, entries, expectedSource, id);
-  return {...verified, baseline: review.baseline, branch: review.branch, base: review.base};
-}
-
-async function run(args: string[]) {
-  repository();
-  const [command, first, second, third, fourth, fifth] = args;
-  if (command === 'inspect' && args.length <= 2) return inspect(first);
-  if (command === 'plan' && args.length === 6) {
-    const [choice, base, tagObject, notesFile, reviewFile] = [first, second, third, fourth, fifth];
-    const evidence = await inspect(choice);
-    if (evidence.base !== base || evidence.baseline.object !== tagObject)
-      throw Error('The source range changed. Inspect it again before writing release notes.');
-    const {review, entries} = makeReview(evidence, readPrivateFile(notesFile).trim(), new Date().toISOString().slice(0, 10));
-    expectedHead(review);
+    git(['apply', '--whitespace=error-all', '--check', '-'], diff);
+    expectedHead(prepared);
     verifyPaths(entries, false);
-    const contents = serial(review);
-    const target = outsideCheckout(reviewFile);
-    writeFileSync(target, contents, {mode: 0o600, flag: 'wx'});
-    return {state: 'planned', file: target, reviewId: sha256(contents), ...review};
-  }
-  if (['apply', 'commit', 'verify'].includes(command) && args.length === 3) {
-    const {review, entries} = await currentReview(first, second, command === 'verify');
-    if (command === 'apply') {
-      withIndexLock(() => {
-        expectedHead(review);
-        verifyPaths(entries, false);
-        git(['apply', '--whitespace=error-all', '--check', '-'], review.diff);
-        git(['apply', '--whitespace=error-all', '-'], review.diff);
-        verifyPaths(entries, true);
-        expectedHead(review);
-      });
-      return {state: 'prepared', reviewId: second, ...review};
-    }
-    const source = command === 'commit' ? commitRelease(review, entries, second) : head().base;
-    return verifiedSource(review, entries, source, second);
-  }
-  throw Error('Usage: release-preparation.ts inspect [patch|minor|major|X.Y.Z] | ' +
-    'plan <choice> <base> <tag-object> <notes-file> <new-review-file> | apply|commit|verify <review-file> <review-id>');
+    git(['apply', '--whitespace=error-all', '-'], diff);
+    verifyPaths(entries, true);
+    const commit = git(['commit-tree', tree, '-p', base, '-m', 'chore: prepare MadOpenSpec ' + version]).stdout.trim();
+    expectedHead(prepared);
+    git(['update-ref', '--no-deref', '-m', 'prepare MadOpenSpec ' + version, branch, commit, base]);
+    install();
+    expectedHead({branch, base: commit});
+    verifyPaths(entries, true, true);
+    return commit;
+  });
 }
 
-if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  try {
-    console.log(JSON.stringify(await run(process.argv.slice(2)), null, 2));
-  } catch (error) {
-    console.error((error as Error).message);
-    process.exitCode = 1;
+async function run(args: string[], state: Progress) {
+  repository();
+  checkOrigin();
+  const [command, choice, base, tagObject] = args;
+  if (command === 'inspect' && args.length <= 2) return inspect(choice);
+  if (command !== 'run' || args.length !== 4 || process.stdin.isTTY)
+    throw Error('Expected inspect [choice] or run <choice> <base> <tag-object> with English notes on stdin.');
+  const tools = ['.agents/skills/mad-openspec-release/scripts', 'scripts/release-evidence.ts'];
+  if (git(['diff', '--name-only', 'HEAD', '--', ...tools]).stdout)
+    throw Error('Local release scripts differ from committed source.');
+  const notes = readFileSync(0, 'utf8').trim();
+  const gh = githubApi(githubToken());
+  async function select() {
+    const evidence = await inspect(choice);
+    if (!evidence.version || evidence.base !== base || evidence.baseline.object !== tagObject)
+      throw Error('Source or stable baseline changed since inspection.');
+    state.version = evidence.version;
+    await preflight(gh, evidence.branch, base, evidence.version);
+    return evidence;
   }
+  const evidence = await select();
+  const work = mkdtempSync(join(realpathSync(tmpdir()), 'mad-release-'));
+  try {
+    const prepared = snapshot(evidence, notes, work);
+    state.stage = 'validation';
+    const archive = await validate(prepared, work);
+    await select();
+    state.stage = 'publication';
+    state.pending = 'apply validated edits and commit';
+    state.source = commitRelease(prepared, work);
+    state.writes.push('release commit');
+    delete state.pending;
+    await publish(gh, prepared.branch, state.source, prepared.version, archive, state);
+    await follow(gh, prepared.version, state.source, state);
+    state.stage = 'completion';
+    return {...state, ...await complete(prepared.version)};
+  } finally {
+    rmSync(work, {recursive: true, force: true});
+  }
+}
+
+const state: Progress = {stage: 'preparation', writes: []};
+try {
+  console.log(JSON.stringify(await run(process.argv.slice(2), state), null, 2));
+} catch (error) {
+  const failure = error as Error;
+  console.error(JSON.stringify({...state, cause: failure.message, detail: (failure.cause as Error)?.message}));
+  process.exitCode = 1;
 }

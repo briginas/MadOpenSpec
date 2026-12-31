@@ -1,6 +1,6 @@
-# Inspection qualification
+# Independent inspection tests
 
-The portable development build uses `bin/` and `src/`. On the qualification Mac,
+The portable development build uses `bin/` and `src/`. On a development Mac,
 the release builder adds the inspection entry and native reader to a staged npm
 package. Run ordinary workflow commands only on trusted reference copies.
 
@@ -14,7 +14,7 @@ It starts the pinned runtime directly with private output pipes, no inherited
 startup settings, no global module search and no add-ons. Caller validation
 failures, missing output and transport errors invalidate the refresh.
 
-## Reproduce the qualification run
+## Build and exercise an archive
 
 On a trusted Mac with Xcode, use the repository's Python environment for
 ordinary workflow tests. Run these commands from the repository root with the
@@ -27,16 +27,17 @@ npm run test:smoke
 node scripts/inspection/build.ts
 ```
 
-Commit the release source before running the builder. Keep the reported tarball
-and `provenance.json`. Pass the absolute tarball path and the absolute entry of a
+The builder needs clang and codesign from the Xcode command line tools.
+It reports the tarball and reader digest. These exercises run independently
+of publication. Pass the absolute tarball path and the absolute entry of a
 separate npm 0.8.1 installation to `node scripts/inspection/qualify.ts`.
 The harness installs
 offline with lifecycle scripts disabled, in a new private directory under
 `/private/tmp`. It prints the directory for inspection. Use only a disposable
 installation because the harness tests missing and corrupted reader files.
 
-The candidate carries a locally ad hoc signed helper. The build and harness
-run `codesign --verify --strict`. At launch the CLI checks the pinned kernel,
+The package carries an ad hoc signed helper. The harness runs
+`codesign --verify --strict`. At launch the CLI checks the pinned kernel,
 architecture and Node runtime, a regular single-link file, mode 0755 and the recorded
 SHA-256 digest. The caller must trust the package and its pins independently.
 The signature does not establish a publisher identity.
@@ -145,10 +146,10 @@ exit 1 and no rows. Never retry, fall back to another reader or emit truncated
 success. Revalidate populated initiatives, graph complexity,
 response size and elapsed time before enablement.
 
-## Admission and rollback
+## Independent platform checks
 
 The release builder stages one executable reader with the CLI assets and client
-examples. On the qualified Mac, test native and migrated projects explicitly
+examples. On the matching Mac, test native and migrated projects explicitly
 updated from 0.8.1 to 0.9.0. Confirm the installed candidate version and require
 `VERSION_MISMATCH` for the older pin before updating. Use schema 3, registry schema 1 when present,
 Method 7.2.1 repository storage and built-in OpenSpec 2.1.1. Run the installed
@@ -159,50 +160,7 @@ legacy refusal, closure and inspection refusal.
 ```sh
 consumer=$(mktemp -d)
 npm install --ignore-scripts --prefix "$consumer" /absolute/path/to/mad-openspec-0.9.0.tgz
-node scripts/check-package.ts "$consumer" "<reader SHA-256 from provenance.json>"
+node scripts/check-package.ts "$consumer" "<reader SHA-256 from build output>"
 ```
 
-Record the tarball and helper digests, toolchain, runtime, operating system,
-filesystem, audit, measured limits and fixture outcomes in the change.
-Present these to the consumer and maintainer. Only provision an exact
-approved artifact on approved configurations. Keep incomplete or failed
-candidates disabled. Repeat qualification for changed bytes. To roll back,
-remove the candidate from trusted launcher configuration or restore a
-previously approved installation. Preserve inspected projects.
-
-## Handoff to GitHub Actions
-
-1. Prepare `qualification.md` with the exact source revision, archive SHA-512,
-   reader identity, build toolchain and signing, Mac and Ubuntu results,
-   supported project pin and measured resource limits. Review the report with
-   the consumer and obtain approval of that exact archive from the maintainer.
-2. Record the approval in `approval.json`. Set `version`, `source` and
-   `integrity` to the values in `provenance.json`. Include `readerSha256`,
-   `projectPin`, `qualificationSha256` for the exact report bytes,
-   `maintainer`, and `approvedAt` as an ISO timestamp. Set
-   `consumerReviewed`, `macQualified` and `ubuntuRefusalVerified` to true
-   after confirming each result. Keep approval evidence and the approved
-   archive in the same artifact commit. Review all four files for private
-   data before pushing.
-3. Use a separate Git repository to commit the four files at its root.
-   Push that commit to `refs/heads/release-candidates/v0.9.0` on the release
-   repository. Push the release source commit through the usual source branch.
-4. Create an annotated tag `v0.9.0` on that source revision. Put the following
-   two lines in its message and push the tag to trigger `release.yml`.
-
-   ```text
-   Candidate-Commit: <full artifact commit ID>
-   Archive-Integrity: <sha512-... value from provenance.json>
-   ```
-
-GitHub Actions verifies the tag, candidate branch, provenance and approval
-against the archive before installation. Pushing the tag can publish to npm
-and create a GitHub Release automatically. Obtain both publication and exact
-tag-push permission through the [maintainer procedure](../../.agents/skills/mad-openspec-release/publication.md).
-
-Keep the candidate branch on the approved commit for retries. Reconcile the
-matching run and attempt before authorizing a dispatch from main for the
-existing tag. If npm already holds the exact archive, authorize only the
-remaining release action. Verify the npm metadata and tarball, tagged
-changelog and attached qualification report before testing the downloaded
-package in a disposable installation.
+Keep test installations disposable. To roll back a client, restore its prior trusted launcher configuration without editing inspected projects.

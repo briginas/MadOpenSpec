@@ -14,7 +14,7 @@ export function checkFiles(files: string[]) {
   for (const file of required) assert.ok(files.includes(file), 'Missing package file: '+file);
   for (const file of files) {
     assert.doesNotMatch(file, /^(?:dist\/)?(?:assets\/bmad-planning\.md|src\/(?:bmad-profile|bmad-migration|migrat[^/]*)\.js)$/);
-    assert.doesNotMatch(file, /(?:^|\/)(?:mad-openspec-release|release-(?:preparation|qualification|approval|publication|installed|actions|evidence|candidate)(?:-[^/]+)?)(?:[/.]|$)/,
+    assert.doesNotMatch(file, /(?:^|\/)(?:mad-openspec-release|release-(?!cli\.)[^/]+)(?:[/.]|$)/,
       'Repository-only release tooling in package: '+file);
     if (/^(?:dist\/)?skills\/mad-openspec-[^/]+\/SKILL\.md$/.test(file))
       assert.ok(required.includes(file), 'Unexpected managed skill: '+file);

@@ -56,7 +56,7 @@ mad-openspec connect
 mad-openspec status
 ```
 
-For read-only reports from external clients on the qualified Mac configuration, see [external inspection](docs/usage.md#external-inspection).
+For read-only reports from external clients on the packaged Mac configuration, see [external inspection](docs/usage.md#external-inspection).
 
 ## Take one story through implementation
 
@@ -91,22 +91,22 @@ npm run test:smoke
 
 The smoke suite exercises the source and packaged CLI in temporary projects. To test recovery and customization with both real BMAD profiles, run `node --test test/integration/setup7.test.ts` with network access.
 
-### Verify the release archive locally
+With the npm cache populated, run `node --test test/integration/release.test.ts` on macOS to rehearse the release against disposable Git repositories and simulated services. The rehearsal is separate from the unit suite.
 
-Build and qualify the release archive from a clean source revision on the qualified Mac. Use the same archive on Ubuntu to check installed files, both BMAD 7 profiles, safe refusal of BMAD 6 metadata, verified closure and inspection refusal. Setup needs network access.
+### Test inspection independently
+
+On a Mac with Xcode command line tools, build a disposable archive and exercise it against a separate baseline installation. The [inspection development guide](https://github.com/briginas/MadOpenSpec/blob/main/scripts/inspection/README.md) also covers Ubuntu refusal and installed workflow tests.
 
 ```sh
 node scripts/inspection/build.ts
 node scripts/inspection/qualify.ts /absolute/path/to/mad-openspec-0.9.0.tgz /absolute/path/to/0.8.1/dist/bin/mad-openspec.js
 ```
 
-The [release procedure](scripts/inspection/README.md) describes the candidate records and the installed package check.
-
 ## Publish a release
 
-Update the package manifest and lockfile. Copy the template from the opening comment in [CHANGELOG.md](https://github.com/briginas/MadOpenSpec/blob/main/CHANGELOG.md?plain=1) and fill in the new entry. GitHub Actions uses the tag (`vX.Y.Z`) as the release title and the text under `## [X.Y.Z]` as the description. Use `###` for sections within a release and omit empty sections.
+In the source repository, invoke `$mad-openspec-release` once. This authorizes publication without further prompts. The [maintainer skill](https://github.com/briginas/MadOpenSpec/blob/main/.agents/skills/mad-openspec-release/SKILL.md) infers the largest SemVer increment from committed changes. Append `patch`, `minor`, `major` or a newer stable version to override it.
 
-Commit the release source. Qualify one archive and obtain the maintainer's approval after consumer review. Follow the [candidate handoff procedure](scripts/inspection/README.md#handoff-to-github-actions) to bind its digest and evidence to the annotated version tag. GitHub Actions runs CI, verifies the archive in a clean installation, publishes the checked bytes through npm trusted publishing and compares registry integrity before creating the GitHub Release. The npm trusted publisher is `briginas/MadOpenSpec`, workflow `release.yml`, with direct publishing enabled.
+The skill prepares the version and English changelog, builds the full Mac package and runs unit tests once, then commits only release edits and pushes the source. It stages the archive on a new draft and pushes an annotated version tag. GitHub Actions publishes the same archive through npm trusted publishing for `briginas/MadOpenSpec` and `release.yml`, removes the temporary asset and publishes the GitHub Release with the tagged notes. Completion checks only the public npm version and GitHub Release. A release provides no independent inspection audit.
 
 ## License
 

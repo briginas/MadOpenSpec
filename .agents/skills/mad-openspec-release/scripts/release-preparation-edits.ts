@@ -99,7 +99,7 @@ export function versionEdits(selection: Selection, notes: string, date: string) 
       'MadOpenSpec VERSION ships', 'MadOpenSpec VERSION inspection archive',
       'MadOpenSpec VERSION inspection requires a project pin of VERSION',
       'on MadOpenSpec ' + upgradeTo + ' can upgrade directly to VERSION.',
-      'install the VERSION tarball', 'For a published VERSION release',
+      'For a published VERSION release',
       'npm install -g mad-openspec@VERSION', 'MadOpenSpec VERSION refuses',
       'install VERSION, preview and run update',
     ];
@@ -113,9 +113,7 @@ export function versionEdits(selection: Selection, notes: string, date: string) 
   edit('scripts/inspection/README.md', text => {
     text = replaceOnce(text, 'separate npm ' + older + ' installation', 'separate npm ' + previous + ' installation');
     text = replaceOnce(text, 'updated from ' + older + ' to ' + previous, 'updated from ' + previous + ' to ' + version);
-    text = replaceOnce(text, tarball, nextTarball);
-    text = replaceOnce(text, 'refs/heads/release-candidates/v' + previous, 'refs/heads/release-candidates/v' + version);
-    return replaceOnce(text, 'annotated tag ' + code('v' + previous), 'annotated tag ' + code('v' + version));
+    return replaceOnce(text, tarball, nextTarball);
   });
 
   edit('CHANGELOG.md', text => {

@@ -14,48 +14,12 @@ The npm package SHALL expose the `mad-openspec` command and the assets needed fo
 - **WHEN** a user installs a released version in a clean directory
 - **THEN** the executable reports that version and can plan project setup
 
-### Requirement: Tagged CLI releases
-
-A release SHALL publish the exact tested tarball from a matching stable tag after CI and installed checks pass. With inspection, the maintainer MUST approve the archive and source after consumer review and before tagging. The workflow SHALL verify the tag, approval, immutable artifact and SHA-512 before installed checks and publish. It MUST compare registry integrity against the approved SHA-512 before creating the GitHub Release.
-
-#### Scenario: Publish a release
-- **WHEN** a maintainer pushes a matching stable version tag and the project and tarball checks pass
-- **THEN** the release process publishes the checked archive to npm without rebuilding and creates a GitHub Release only after integrity matches
-
-#### Scenario: Invalid release candidate
-- **WHEN** the tag differs from the package version or any pre-publication check fails
-- **THEN** publication stops before writing to npm or creating a GitHub Release
-
-#### Scenario: Supported workflow fails
-- **WHEN** either supported profile or the installed ticket journey fails during release checks
-- **THEN** the package job fails and neither npm publication nor GitHub release creation runs
-
-#### Scenario: Registry integrity mismatch
-- **WHEN** the registry reports a different digest after npm publication
-- **THEN** the release process stops before creating a GitHub Release
-
-#### Scenario: Qualify and approve the release candidate before tagging
-- **GIVEN** one archive from the fixed source revision passes the installed Mac and Ubuntu checks
-- **WHEN** the maintainer approves the candidate after reviewing the archive, provenance, compatibility and limit evidence with the consumer
-- **THEN** the matching stable tag identifies the source commit and approved artifact and digest
-
-#### Scenario: Unapproved or substituted candidate
-- **GIVEN** the approval is missing or mismatched, the candidate source differs from the tag, or the bytes differ from the approved digest
-- **WHEN** the release verifies the tag, approval or archive at any handoff
-- **THEN** it refuses publication
-- **AND** it does not rebuild or select a replacement artifact
-
-#### Scenario: Verify the publication handoff
-- **GIVEN** the package job has passed both BMAD 7 profiles and the Ubuntu refusal on the approved archive
-- **WHEN** the candidate reaches the npm and GitHub release jobs
-- **THEN** each job verifies the same expected digest from the approved candidate
-
 ### Requirement: Verify the packaged upgrade route
 
-Release checks SHALL run the installed CLI in isolated projects without installing BMAD 6. The packaged README and guide MUST distinguish new, pending and completed migrations. Current help, skills, examples and release notes SHALL describe the repository ticket workflow.
+Independent development tests SHALL exercise installed upgrades in isolated projects without installing BMAD 6. These exercises MUST remain outside the release. The packaged README and guide MUST distinguish new, pending and completed migrations. Current help, skills, examples and release notes SHALL describe the repository ticket workflow.
 
 #### Scenario: Packaged workflow
-- **WHEN** release checks install the tarball in isolation
+- **WHEN** a developer exercises the tarball in isolation
 - **THEN** the installed CLI previews, installs and repeats default planning and explicit full setup with matching settings
 - **AND** a blocked ticket can be prepared, becomes ready after its prerequisite closes and reaches verified closure with a matching archive receipt, main spec and completed plan
 - **AND** retrying close preserves the same archive and plan
@@ -68,7 +32,7 @@ Release checks SHALL run the installed CLI in isolated projects without installi
 
 ### Requirement: Ship a single BMAD Method installer
 
-The packaged CLI and lockfile MUST pin one direct `bmad-method` dependency at 7.2.1. The release checks SHALL inspect the packed files and clean consumer dependency tree before accepting the archive.
+The packaged CLI and lockfile MUST pin one direct `bmad-method` dependency at 7.2.1. Development tests SHALL cover packed files and the consumer dependency tree independently of publication.
 
 #### Scenario: Clean consumer installation
 - **WHEN** a clean consumer installs the candidate tarball
@@ -77,7 +41,7 @@ The packaged CLI and lockfile MUST pin one direct `bmad-method` dependency at 7.
 
 #### Scenario: Unexpected package contents
 - **WHEN** a check finds an extra installer, a legacy asset or a missing required file
-- **THEN** the candidate fails verification before publication
+- **THEN** the independent package test fails
 
 ### Requirement: English CLI messages
 
@@ -119,7 +83,7 @@ The distributed MadOpenSpec README, usage guide, release notes, examples and wor
 
 ### Requirement: Isolate the inspection launch and native package
 
-The trusted launcher SHALL establish an external working directory, pinned absolute Node and installed package paths, private pipes and an allowlisted environment before starting Node. Inspection MUST load only trusted installed code and the packaged native macOS reader with verified digest and executable mode. It MUST remain confined to qualification builds until final approval of the release archive and supported configuration.
+The trusted launcher SHALL establish an external working directory, pinned absolute Node and installed package paths, private pipes and an allowlisted environment before starting Node. Inspection MUST load only trusted installed code and the packaged native macOS reader with verified digest and executable mode. The package MUST retain the native reader and its runtime configuration independently of the release procedure.
 
 #### Scenario: Unsafe launcher inputs
 - **WHEN** the launcher cannot establish these conditions
@@ -135,9 +99,9 @@ The trusted launcher SHALL establish an external working directory, pinned absol
 - **THEN** the CLI reports `unavailable` with `UNSUPPORTED_PLATFORM` or `READER_UNAVAILABLE` and exit 1
 
 #### Scenario: Install the public inspection package
-- **GIVEN** the archive passed installed qualification and release integrity checks
-- **WHEN** a maintainer installs the approved npm version outside the target
-- **THEN** the package contains its launcher, decoder, examples and one executable native reader bound to the approved digest
+- **GIVEN** the package includes its native reader and recorded runtime configuration
+- **WHEN** a maintainer installs the published npm version outside the target
+- **THEN** the package contains its launcher, decoder, examples and one executable native reader bound to the packaged digest
 - **AND** the ordinary CLI remains usable when the host cannot run the reader
 
 ### Requirement: Confine every inspection lookup to one read-only session
@@ -187,13 +151,13 @@ Inspection SHALL bound individual and aggregate bytes, listings, depth, parser e
 
 ### Requirement: Gate inspection enablement on the installed package
 
-Inspection MUST remain confined to qualification until the exact tarball passes installed safety, compatibility and report checks and the maintainer approves its provenance, platform matrix, limits and project pins after consumer review. The 0.8.0 and 0.8.1 archives MUST each qualify independently and receive approval before tagging. The release builder MUST reject a mismatch between the package version and explicit inspection pin.
+The installed inspector MUST enforce the packaged host, reader and project pin restrictions. New releases SHALL omit qualification and consumer approval. Historical approval scenarios apply only to their named versions. The release builder MUST reject a mismatch between the package version and explicit inspection pin.
 
 #### Scenario: Installed Mac audit
 - **GIVEN** a clean external installation uses the candidate native reader
 - **WHEN** the harness exercises populated reports, concurrent substitutions, malformed frames, timeout and cancellation
 - **THEN** the audit verifies confined reads, trusted code origins, no attempted project writes, no external disclosure or fallback and unchanged fixture manifests apart from controlled edits
-- **AND** failure, missing evidence or false readiness prevents enablement
+- **AND** failed or incomplete observations cannot establish audit coverage and are reported separately from release status
 
 #### Scenario: Unsupported host
 - **GIVEN** Ubuntu installs the identical tarball
@@ -230,9 +194,14 @@ Inspection MUST remain confined to qualification until the exact tarball passes 
 - **WHEN** the maintainer builds the inspection candidate
 - **THEN** the build stops before producing the candidate archive
 
+#### Scenario: Keep publication separate from inspection testing
+- **WHEN** a maintainer publishes a new version
+- **THEN** the release neither requires nor asserts a successful inspection audit
+- **AND** runtime restrictions continue to apply on every inspection
+
 ### Requirement: Document and verify the external inspection client
 
-The packaged English guide SHALL document installation, trusted launch, supported configurations, limits, the versioned report, diagnostics, recovery, the inspection pin and explicit updates. Its examples MUST distinguish inspection responses from transport failures and keep previous snapshots visibly stale and scoped to the same project after failed refreshes. The 0.8.1 manifest, lockfile, installed CLI, guide and changelog MUST agree on the candidate version.
+The English guide SHALL cover installation, trusted launch, packaged configuration, limits, versioned reports, diagnostics, recovery, inspection pins and explicit updates without relying on a qualification report. Examples MUST distinguish transport failures from responses and mark prior snapshots stale and project-specific after failure. The manifest, lockfile, CLI, guide and changelog MUST agree on the version.
 
 #### Scenario: Clean installation
 - **GIVEN** a client follows the packaged guide outside the target
@@ -256,3 +225,20 @@ The packaged English guide SHALL document installation, trusted launch, supporte
 - **WHEN** the maintainer follows the packaged English update and inspection instructions
 - **THEN** the guide identifies explicit update to 0.8.1 and the inspection configuration verified for that candidate
 - **AND** the changelog describes the ordinary chat fixes, supported update paths and inspection pin
+
+#### Scenario: Discover the packaged configuration
+- **WHEN** a maintainer reads the current inspection instructions
+- **THEN** the guide explains how to locate the packaged reader configuration without relying on a qualification attachment
+
+### Requirement: Distribute a single build from a stable tag
+
+GitHub Actions MUST publish the package built from the release edits for the matching stable tag. It SHALL preserve the native inspector and use the version-specific changelog for the GitHub Release.
+
+#### Scenario: Publish the tagged package
+- **WHEN** the version tag identifies the prepared source and its built archive
+- **THEN** Actions publishes that archive without rebuilding, qualification or consumer installation
+- **AND** the published GitHub Release names the same version and includes its notes
+
+#### Scenario: Missing or conflicting handoff
+- **WHEN** the archive is unavailable or does not belong to the tagged version
+- **THEN** the workflow stops before npm publication without substituting another build

@@ -1,246 +1,101 @@
 name: Release
-run-name: Release ${{ inputs.tag || github.ref_name }}${{ inputs.request && format(' / {0}', inputs.request) || '' }}
+run-name: Release ${{ github.ref_name }}
 
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing approved release tag
-        type: string
-        required: true
-      request:
-        description: Saved request ID for correlating a recovery run
-        type: string
-      tag-object:
-        description: Expected annotated tag object
-        type: string
-      main-source:
-        description: Expected workflow dispatch source
-        type: string
-      publish-if-missing:
-        description: Permit npm publication if the approved version is absent
-        type: boolean
-        default: true
-      draft-recovery:
-        description: Authorized draft ID, originating attempt and report asset state
-        type: string
 
-permissions:
-  contents: read
-
-env:
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+permissions: {}
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  check:
-    if: github.event_name == 'push' || (github.ref == 'refs/heads/main' && (!inputs.main-source || inputs.main-source == github.sha))
-    uses: ./.github/workflows/ci.yml
-    with:
-      source-ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', inputs.tag) }}
-
-  package:
-    needs: check
+  transfer:
     runs-on: ubuntu-24.04
-    outputs:
-      version: ${{ steps.candidate.outputs.version }}
-      integrity: ${{ steps.candidate.outputs.integrity }}
-      tag-object: ${{ steps.candidate.outputs.tag-object }}
-      candidate-commit: ${{ steps.candidate.outputs.candidate-commit }}
-      report-sha256: ${{ steps.candidate.outputs.report-sha256 }}
-      notes-sha256: ${{ steps.notes.outputs.sha256 }}
-      source: ${{ needs.check.outputs.source }}
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.check.outputs.source }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: .release-workflow
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /scripts/release-candidate.ts
-            /scripts/release-evidence.ts
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22.20.0'
-          package-manager-cache: false
-      - name: Extract the approved archive and verify its source tag and digest
-        id: candidate
-        env:
-          EXPECTED_TAG_OBJECT: ${{ inputs.tag-object }}
-        run: |
-          if [[ -n "$EXPECTED_TAG_OBJECT" ]]; then
-            test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{tag}")" = "$EXPECTED_TAG_OBJECT"
-          fi
-          node .release-workflow/scripts/release-candidate.ts extract "$RELEASE_TAG" "$RUNNER_TEMP"
-      - name: Extract release notes from the changelog
-        id: notes
-        run: |
-          notes="$RUNNER_TEMP/release-notes.md"
-          node .release-workflow/scripts/release-candidate.ts notes "${RELEASE_TAG#v}" "$notes"
-          printf 'sha256=%s\n' "$(sha256sum "$notes" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          enable-cache: false
-      - name: Prepare Python for BMAD 7
-        run: |
-          uv venv --python 3.12 "$RUNNER_TEMP/bmad"
-          uv pip install --python "$RUNNER_TEMP/bmad/bin/python" PyYAML==6.0.5
-          echo "$RUNNER_TEMP/bmad/bin" >> "$GITHUB_PATH"
-      - name: Install the approved release archive
-        env:
-          VERSION: ${{ steps.candidate.outputs.version }}
-        run: |
-          mkdir "$RUNNER_TEMP/consumer"
-          cd "$RUNNER_TEMP/consumer"
-          npm install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/mad-openspec-$VERSION.tgz"
-      - name: Verify installed profiles, legacy refusal, closure and inspection refusal
-        env:
-          READER_SHA256: ${{ steps.candidate.outputs.reader-sha256 }}
-        run: node scripts/check-package.ts "$RUNNER_TEMP/consumer" "$READER_SHA256"
-      - name: Recheck the approved archive before handoff
-        env:
-          VERSION: ${{ steps.candidate.outputs.version }}
-          INTEGRITY: ${{ steps.candidate.outputs.integrity }}
-        run: node .release-workflow/scripts/release-candidate.ts verify "$RUNNER_TEMP/mad-openspec-$VERSION.tgz" "$INTEGRITY"
-      - uses: actions/upload-artifact@v4
-        id: upload
-        with:
-          name: npm-package-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/mad-openspec-${{ steps.candidate.outputs.version }}.tgz
-            ${{ runner.temp }}/release-notes.md
-            ${{ runner.temp }}/qualification.md
-          if-no-files-found: error
-
-  publish:
-    needs: package
-    if: (inputs.tag || github.ref_name) != vars.NPM_BOOTSTRAP_TAG
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.package.outputs.source }}
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: .release-workflow
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /scripts/release-candidate.ts
-            /scripts/release-evidence.ts
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.package.outputs.artifact-id }}
-          path: ${{ runner.temp }}/release
-          merge-multiple: true
-      - name: Publish the checked tarball
-        env:
-          VERSION: ${{ needs.package.outputs.version }}
-          INTEGRITY: ${{ needs.package.outputs.integrity }}
-          TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
-          CANDIDATE_COMMIT: ${{ needs.package.outputs.candidate-commit }}
-          PUBLISH_IF_MISSING: ${{ !inputs.draft-recovery && (github.event_name == 'push' || inputs.publish-if-missing) }}
-        run: |
-          archive="$RUNNER_TEMP/release/mad-openspec-$VERSION.tgz"
-          test "$(git ls-remote --refs origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$TAG_OBJECT"
-          test "$(git ls-remote --refs origin "refs/heads/release-candidates/$RELEASE_TAG" | cut -f1)" = "$CANDIDATE_COMMIT"
-          node .release-workflow/scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
-          if node .release-workflow/scripts/release-candidate.ts registry-archive "$VERSION" "$INTEGRITY" "$archive"; then
-            echo "The approved archive is already published."
-          else
-            status=$?
-            if [[ "$status" != 3 ]]; then exit "$status"; fi
-            if [[ "$PUBLISH_IF_MISSING" != true ]]; then
-              echo "Recovery requires the already published approved archive" >&2
-              exit 1
-            fi
-            npm publish "$archive" --ignore-scripts --access public --registry=https://registry.npmjs.org
-          fi
-
-  release:
-    needs: [package, publish]
-    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
-      actions: read
+    outputs:
+      publish: ${{ steps.transfer.outputs.publish }}
+      integrity: ${{ steps.transfer.outputs.integrity }}
+      object: ${{ steps.transfer.outputs.object }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.package.outputs.source }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: .release-workflow
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /scripts/release-candidate.ts
-            /scripts/release-draft.ts
-            /scripts/release-evidence.ts
-            /scripts/release-github.ts
-            /scripts/release-jobs.ts
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.package.outputs.artifact-id }}
-          path: ${{ runner.temp }}/release
-          merge-multiple: true
-      - name: Verify the public npm version
-        timeout-minutes: 12
-        shell: bash
-        env:
-          VERSION: ${{ needs.package.outputs.version }}
-          INTEGRITY: ${{ needs.package.outputs.integrity }}
-        run: |
-          archive="$RUNNER_TEMP/release/mad-openspec-$VERSION.tgz"
-          node .release-workflow/scripts/release-candidate.ts verify "$archive" "$INTEGRITY"
-          for attempt in {1..60}; do
-            if node .release-workflow/scripts/release-candidate.ts registry-archive "$VERSION" "$INTEGRITY" "$archive"; then
-              exit 0
-            else
-              status=$?
-              if [[ "$status" != 3 ]]; then exit "$status"; fi
-            fi
-            sleep 10
-          done
-          echo "Timed out waiting for mad-openspec@$VERSION" >&2
-          exit 1
-      - name: Complete the GitHub Release
+      - id: transfer
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.package.outputs.version }}
-          INTEGRITY: ${{ needs.package.outputs.integrity }}
-          SOURCE: ${{ needs.package.outputs.source }}
-          TAG_OBJECT: ${{ needs.package.outputs.tag-object }}
-          CANDIDATE_COMMIT: ${{ needs.package.outputs.candidate-commit }}
-          REPORT_SHA256: ${{ needs.package.outputs.report-sha256 }}
-          NOTES_SHA256: ${{ needs.package.outputs.notes-sha256 }}
-          EXPECTED_MAIN: ${{ inputs.main-source }}
-          DRAFT_RECOVERY: ${{ inputs.draft-recovery }}
-          PUBLISH_IF_MISSING: ${{ !inputs.draft-recovery && (github.event_name == 'push' || inputs.publish-if-missing) }}
-        run: node .release-workflow/scripts/release-github.ts "$RUNNER_TEMP/release"
+        run: node scripts/release-workflow.ts transfer
+      - uses: actions/upload-artifact@v4
+        if: steps.transfer.outputs.publish == 'true'
+        id: upload
+        with:
+          name: package-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/package.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: transfer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Keep the existing npm publication on recovery
+        if: needs.transfer.outputs.publish == 'false'
+        run: test "$GITHUB_RUN_ATTEMPT" -gt 1
+      - uses: actions/setup-node@v6
+        if: needs.transfer.outputs.publish == 'true'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        if: needs.transfer.outputs.publish == 'true'
+        with:
+          artifact-ids: ${{ needs.transfer.outputs.artifact }}
+          path: ${{ runner.temp }}/release
+          merge-multiple: true
+      - name: Publish to npm
+        if: needs.transfer.outputs.publish == 'true'
+        env:
+          INTEGRITY: ${{ needs.transfer.outputs.integrity }}
+          TAG_OBJECT: ${{ needs.transfer.outputs.object }}
+        shell: bash
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          export npm_config_fetch_retries=0
+          test "$(git ls-remote --refs https://github.com/briginas/MadOpenSpec.git "$GITHUB_REF" | cut -f1)" = "$TAG_OBJECT"
+          archive="$RUNNER_TEMP/release/package.tgz"
+          test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$INTEGRITY"
+          npm publish "$archive" --ignore-scripts --access public --registry=https://registry.npmjs.org
+
+  release:
+    needs: [transfer, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Publish GitHub Release
+        env:
+          TAG_OBJECT: ${{ needs.transfer.outputs.object }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-workflow.ts finish

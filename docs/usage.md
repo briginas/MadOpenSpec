@@ -81,7 +81,7 @@ Commit `.mad-openspec/config.json` and `.mad-openspec/registry.json` with the pr
 
 ## External inspection
 
-The MadOpenSpec 0.9.0 inspection archive includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Verify an approved release archive and its supported configuration against the qualification record attached to its GitHub Release. Candidate checks use the qualification record for the exact tarball. The 0.8.0 release and private 0.7.1 trial have their own pins and approvals.
+The MadOpenSpec 0.9.0 inspection archive includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Read `dist/scripts/inspection/reader.json` in the trusted installation to find the required Darwin kernel, architecture, Node.js version and reader SHA-256. Publication does not certify an independent inspection audit.
 
 ### Launch from a trusted installation
 
@@ -94,7 +94,7 @@ The installed `launch.js` accepts trusted `{node, entry, cwd}` pins and a physic
  'inspect', '--root', root, '--json']
 ```
 
-Trust the host, installation, selected directory and local mount namespace. The native reader pins the directory at acquisition. A path cannot prove continuity across sessions. Check the qualification record for the exact macOS and Node configuration. For example, the published 0.8.1 configuration uses an arm64 Mac with macOS 27.2.1 (26B131), Darwin 27.2.0, Node.js 26.3.0 and local APFS. Match the exact kernel, architecture and runtime in the packaged `reader.json`. Verify the installed reader SHA-256, mode 0755 and strict code signature against the qualification record. The signature is ad hoc. Ubuntu returns `UNSUPPORTED_PLATFORM` before starting the reader. Ordinary commands retain their existing platform and version policy.
+Trust the host, installation, selected directory and local mount namespace. The native reader pins the directory at acquisition. A path cannot prove continuity across sessions. Use local APFS and match the exact kernel, architecture and runtime in the packaged `reader.json`. Compare the installed reader SHA-256 with its `sha256` field and verify mode 0755 and the strict code signature. The signature is ad hoc. Ubuntu returns `UNSUPPORTED_PLATFORM` before starting the reader. Ordinary commands retain their existing platform and version policy.
 
 MadOpenSpec 0.9.0 inspection requires a project pin of 0.9.0 with connection schema 3, registry schema 1 when present, local BMAD Method 7.2.1 repository tickets and local OpenSpec 2.1.1 with the built-in `spec-driven` schema. A missing or older pin returns `VERSION_MISMATCH`. Follow the [explicit update procedure](#update-madopenspec-in-an-existing-project) for a trusted 0.8.1 project or another supported starting version. Inspection reads the saved selection. Before implementing work, confirm approval and run a new targeted dependency check in the trusted project.
 
@@ -278,7 +278,7 @@ Starting with 0.7.0, scripts that match Russian messages need to switch to struc
 
 If you have a BMAD 6 installation, pending journal or profile backup, [resolve it before upgrading](#migrate-a-connected-bmad-6-project).
 
-During candidate qualification, install the 0.9.0 tarball in a disposable npm prefix and invoke that installation's executable from an isolated project copy. For a published 0.9.0 release, start with the npm installation below.
+For a published 0.9.0 release, start with the npm installation below. Installation alone leaves existing project pins unchanged.
 
 ```sh
 npm install -g mad-openspec@0.9.0

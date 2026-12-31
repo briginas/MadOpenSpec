@@ -12,7 +12,8 @@ if (process.argv.includes('--package')) {
     throw Error(`Package version ${version} differs from inspection project pin ${inspectionProjectPin}.`);
 }
 await rm(dist, {recursive: true, force: true});
-const result = spawnSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.build.json'], {cwd: root, stdio: 'inherit'});
+const config = process.argv.includes('--inspection') ? 'scripts/inspection' : 'tsconfig.build.json';
+const result = spawnSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', config], {cwd: root, stdio: 'inherit'});
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 await mkdir(dist, {recursive: true});

@@ -4,16 +4,16 @@ import {resolve} from 'node:path';
 
 export const root = realpathSync(new URL('../../../../', import.meta.url));
 
-export type GitWorkspace = {index?: string; objects?: string; alternate?: string; allowed?: number[]; locale?: 'C'};
+export type GitWorkspace = {index?: string; objects?: string; allowed?: number[]};
 
-export function git(args: string[], input?: string | Buffer, {index, objects, alternate, allowed = [0], locale}: GitWorkspace = {}) {
+export function git(args: string[], input?: string | Buffer, {index, objects, allowed = [0]}: GitWorkspace = {}) {
   const result = spawnSync('git', ['--no-replace-objects', ...args], {
     cwd: root, input, encoding: 'utf8', timeout: 30_000, maxBuffer: 16 * 1024 * 1024,
-    env: {...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1',
-      ...(locale ? {LC_ALL: locale} : {}),
+    env: {...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_ASKPASS: '/usr/bin/false', SSH_ASKPASS: '/usr/bin/false',
+      GIT_SSH_COMMAND: 'ssh -o BatchMode=yes', GCM_INTERACTIVE: 'never', GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1',
       ...(index ? {GIT_INDEX_FILE: index} : {}),
       ...(objects ? {GIT_OBJECT_DIRECTORY: objects, GIT_ALTERNATE_OBJECT_DIRECTORIES: JSON.stringify(gitPath('objects'))} : {}),
-      ...(alternate ? {GIT_ALTERNATE_OBJECT_DIRECTORIES: JSON.stringify(alternate)} : {})},
+    },
   });
   if (result.error) throw result.error;
   if (!allowed.includes(result.status ?? -1))
