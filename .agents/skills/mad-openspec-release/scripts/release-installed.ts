@@ -10,6 +10,7 @@ import {config, copyPlanningInstallation, frozen, index, nativeTickets, receipt}
 import type {Report} from '../../../../scripts/inspection/report.ts';
 import type {SavedAttempt} from './release-qualification-evidence.ts';
 import {sha256} from './release-preparation-edits.ts';
+import {archiveCheck, packageCheck, projectCheck} from './release-installation-evidence.ts';
 import {isolatedEnvironment, runner} from './release-qualification-source.ts';
 
 const sourceRoot = realpathSync(new URL('../../../../', import.meta.url));
@@ -65,7 +66,7 @@ export async function verifyInstallation(attempt: Pick<SavedAttempt, 'provenance
     const {launch}: typeof import('../../../../scripts/inspection/launch.ts') =
       await import(pathToFileURL(join(inspection, 'launch.js')).href);
 
-    const checks: string[] = ['npm archive integrity and SHA-256', 'installed CLI, BMAD profiles and signed reader'];
+    const checks: string[] = [archiveCheck, packageCheck];
     for (const migrated of [false, true]) {
       for (const setup of [false, true]) {
         const name = (migrated ? 'migrated' : 'native') + (setup ? '-with-receipt' : '-without-receipt');
@@ -172,7 +173,7 @@ export async function verifyInstallation(attempt: Pick<SavedAttempt, 'provenance
         assert.ok(dependent);
         for (const field of ['dependencyState', 'dependsOn', 'epicGates', 'blockedBy'] as const)
           assert.deepStrictEqual(dependent[field], targeted[field], name + ' ' + field);
-        checks.push(name + ': edited skills refused, preview, update, repeat and inspection parity');
+        checks.push(projectCheck(name));
       }
     }
     rmSync(work, {recursive: true, force: true});

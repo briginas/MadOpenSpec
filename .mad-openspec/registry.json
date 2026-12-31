@@ -1143,6 +1143,46 @@
           "remaining": 0
         }
       }
+    },
+    "8.8": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-release-automation/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#8.8",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-release-automation/tickets/story-require-complete-installation-evidence-on-resume.md",
+      "changeId": "story-8-8",
+      "inputHash": "0ae7429e7328ee706ba161ba44aba10089c02049853964fda73ac4f2400d341a",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2026-12-31-story-8-8",
+      "receipt": {
+        "archive": {
+          "change": "story-8-8",
+          "archivedAs": "2026-12-31-story-8-8",
+          "path": "openspec/changes/archive/2026-12-31-story-8-8",
+          "specsUpdated": true,
+          "totals": {
+            "added": 0,
+            "modified": 1,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "0d8deed9489bd9f8ec6e1856dd536bb8f008ab81cd39963eb8e122c2399a1a74",
+          ".openspec.yaml": "94128828c644492b10b3295cf8e856667a041a504dd0ab22f29870b011de3b1d",
+          "design.md": "37efae9a4f5363ccc075508ac8ebcc2c3d664bdfd34f5d5fe1c8fdf0c8734412",
+          "proposal.md": "cb98d4a1fff3fdb46d02aff72b2c3e7f02654346bf698ee03604a9032fc5712d",
+          "specs/maintainer-release-publication/spec.md": "e487c3b844a9eac90c2039ff265307c347a6b7f8eecf58aec94f6725fba4568e",
+          "tasks.md": "97496bd671dacb9beb7b224cc961a77e6f54afc8e774917e726c734625aa3da7",
+          "verification.md": "a78543193314a0db3bd3a49b9849b5d9120718b94084e88f7f36047796bf3c8a"
+        },
+        "mainSpecs": {
+          "openspec/specs/maintainer-release-publication/spec.md": "6c285b89c5e3308e2fb5a0265d94f8476d880c084bffedb78caf8f04d53593cc"
+        },
+        "tasks": {
+          "total": 4,
+          "completed": 4,
+          "remaining": 0
+        }
+      }
     }
   }
 }

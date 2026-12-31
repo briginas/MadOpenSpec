@@ -4,6 +4,7 @@ import {draftBody} from '../scripts/release-draft.ts';
 import {githubApi, sha256Bytes} from '../scripts/release-evidence.ts';
 import {publicationFixture, type JobEdit} from './helpers/release-publication.ts';
 import {releaseRunner} from './helpers/release-workflow.ts';
+import {checkInstallationRecovery} from './helpers/release-installation.ts';
 import {syntheticArchive} from './helpers/release-qualification.ts';
 
 const decisions = (offer: {effectsId: string; triggerId: string}) => [offer.effectsId, offer.triggerId];
@@ -348,6 +349,7 @@ test('rechecks the creating attempt before each recovery write and resumes with 
     {action: 'create', release: 30}, {action: 'upload', release: 30, asset: 31}, {action: 'publish', release: 30},
   ]);
   assert.equal(new Set(f.dispatchCalls.map(call => call.inputs.request)).size, 3);
+  await checkInstallationRecovery(f);
   assert.deepEqual(f.npmWrites, [syntheticArchive]);
   assert.deepEqual(f.releaseDigests(), inputs);
   assert.equal(await f.read('work.txt'), 'local edit');

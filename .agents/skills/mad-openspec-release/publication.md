@@ -52,6 +52,8 @@ A dispatch uses the existing tag and tagged source. Its unique request ID appear
 
 The publication check compares npm metadata and downloaded bytes with approval. It verifies the GitHub Release ID, stable tag, matching title and version-specific changelog, and downloads the report to check its SHA-256. Recovery follows the same draft ID through publication. A successful package job must include installed BMAD 7 checks. Publication stays recorded when isolated installation verification is pending.
 
+Resume checks the publication digest, CLI version and approved reader SHA-256 before reusing a record. Require exactly one archive result, one combined CLI, BMAD 7 profiles and signed reader result, and one result for each of the four project variants. Report the reason in `nextAction` if evidence is missing or invalid. A complete matching record skips installation. If the remote artifacts conflict with approval, stop and investigate.
+
 When resume offers `verify-install`, run the check with the same exact identities on the approved Mac.
 
 ~~~sh
@@ -59,5 +61,7 @@ node "$publication" verify-install <attempt-dir> <attempt-id> <report-sha256>
 ~~~
 
 The check installs the downloaded bytes in a temporary npm consumer with isolated configuration and cache. It verifies the CLI and reader digest, signature and mode. It exercises native and migrated BMAD 7 fixture copies with and without setup receipts, using original 0.6.0 skills and a local edit to check conflict handling. It verifies the old inspection pin refusal, update preview, explicit update, repeat and inspection parity with trusted status and targeted checks. Fixture manifests protect settings, language preferences, links, history and recovery evidence. Keep the current installation and live projects outside the check.
+
+A successful repeat retains the previous installation directory under `installation-backup-*/release-installed` in the attempt directory. Report the returned `preserved` path for investigation. Keep the publication and backups intact. An interrupted repeat cannot supply a missing result. Resume in a fresh session to check the saved evidence.
 
 On failure, report the failed step and the disposable evidence path. Resume to verify publication again and repeat only the installed check. Report completion once resume shows `complete` with the exact publication and installed verification evidence. A delayed failure on an earlier run does not override completion.

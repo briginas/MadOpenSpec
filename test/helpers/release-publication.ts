@@ -37,6 +37,14 @@ globalThis.fetch = (input, options) => {
 };
 `;
 
+// Frozen output of the original installation procedure, independent of the current validator.
+export const installedChecks = [
+  'npm archive integrity and SHA-256',
+  'installed CLI, BMAD profiles and signed reader',
+  ...['native-without-receipt', 'native-with-receipt', 'migrated-without-receipt', 'migrated-with-receipt']
+    .map(name => name + ': edited skills refused, preview, update, repeat and inspection parity'),
+];
+
 const runPublication = `
 import {appendFileSync} from 'node:fs';
 import {githubApi, publishedArchive} from './scripts/release-evidence.ts';
@@ -59,11 +67,16 @@ try {
       return refusal;
     },
     registry: publishedArchive,
-    install: async handoff => ({
-      version: handoff.summary.version,
-      readerSha256: handoff.candidate.approval.readerSha256,
-      checks: ['simulated isolated installation'],
-    }),
+    install: async (handoff, bytes) => {
+      const mode = process.env.MAD_INSTALL_MODE || 'success';
+      assert.deepEqual(bytes, Buffer.from('${syntheticArchive.toString('base64')}', 'base64'));
+      appendFileSync(process.env.MAD_INSTALL_CALLS, mode + '\\n');
+      if (mode === 'fail') throw Error('Simulated installation failure');
+      const checks = ${JSON.stringify(installedChecks)};
+      if (mode === 'partial') checks.pop();
+      if (mode === 'interrupt') process.exit(77);
+      return {version: handoff.summary.version, readerSha256: handoff.candidate.approval.readerSha256, checks};
+    },
   });
   console.log(JSON.stringify({lastVerified, ...state}));
 } catch (error) {
@@ -277,6 +290,8 @@ export async function publicationFixture(t: TestContext) {
   const object = checkout.git('rev-parse', ref);
   record(attempt.directory, 'tag-intent', {plan, object});
   const pushCallsPath = join(attempt.directory, 'push-calls.jsonl');
+  const installCallsPath = join(attempt.directory, 'install-calls');
+  writeFileSync(installCallsPath, '');
   const preReceive = join(attempt.directory, 'received-tags');
   const postReceive = join(attempt.directory, 'written-tags');
   for (const file of [pushCallsPath, preReceive, postReceive]) writeFileSync(file, '');
@@ -292,11 +307,12 @@ export async function publicationFixture(t: TestContext) {
   writeFileSync(driver, runPublication);
   const call = (action = 'resume', decisions: string[] = [], env: NodeJS.ProcessEnv = {}) =>
     checkout.node([driver, action, ...handoff, ...decisions], {
-      MAD_PUBLICATION_ORIGIN: checkout.remote, MAD_PUBLICATION_CALLS: pushCallsPath, ...env,
+      MAD_PUBLICATION_ORIGIN: checkout.remote, MAD_PUBLICATION_CALLS: pushCallsPath, MAD_INSTALL_CALLS: installCallsPath, ...env,
     });
   const log = (path: string) => readFileSync(path, 'utf8').trim().split('\n').filter(Boolean);
   return {...checkout, attempt, reportPath, ref, tag, object, source, version, remoteGit, call, addRun, runs, hidden,
     releases, npmWrites, notes, report, repository: repository.full_name,
+    installCalls: () => log(installCallsPath),
     pushCalls: () => log(pushCallsPath).map(line => JSON.parse(line)),
     pushRequests: () => log(preReceive),
     pushWrites: () => log(postReceive),

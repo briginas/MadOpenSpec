@@ -12,6 +12,7 @@ import {publicationHandoff, pushReleaseTag} from './release-approval.ts';
 import {readRecord, record} from './release-approval-records.ts';
 import {activeWorkflow, listRuns, observeRun, positiveId, recoveryMain} from './release-actions.ts';
 import {attemptHistory, claimAttempt, digest, recordRefusal, triggerOffer} from './release-publication-attempts.ts';
+import {inspectInstallation, preserveInstallation, validateInstallation, type Installed} from './release-installation-evidence.ts';
 import {blob} from './release-preparation-git.ts';
 import {archiveBytes} from './release-qualification-evidence.ts';
 import {json} from './release-qualification-source.ts';
@@ -20,7 +21,6 @@ type Handoff = Awaited<ReturnType<typeof publicationHandoff>>;
 type Operation = ReturnType<typeof operation>;
 type Retry = Operation & {failedRun: number; failedAttempt: number; failure: string; main: string;
   publishIfMissing: boolean; effects: string[]; draft?: Draft};
-type Installed = {version: string; readerSha256: string; checks: string[]};
 
 function operation(handoff: Handoff, github: Github, workflow: number) {
   const {tag, summary, candidate, observed} = handoff;
@@ -252,25 +252,25 @@ async function reconcilePublication(path: string, id: string, report: string, ac
   const state = {...result, run, triggerAttemptId, release, draft};
   if (release && npm) {
     assert.ok(run.releaseVerified, 'Exact artifacts exist but the matching run lacks verified installed checks and release handoff.');
-    verifyRecord(directory, 'release-published', {run: run.id, attempt: run.attempt, tag: tag.object,
-      integrity: npm.integrity, release});
+    const published = {run: run.id, attempt: run.attempt, tag: tag.object, integrity: npm.integrity, release};
+    verifyRecord(directory, 'release-published', published);
     checked('npm and GitHub Release verified');
-    const installed = readRecord<{publication: string; checks: Installed}>(directory, 'release-installed');
-    const publicationId = digest(readRecord(directory, 'release-published'));
-    if (installed) {
-      assert.equal(installed.publication, publicationId, 'Installed checks refer to different publication evidence.');
-      assert.ok(installed.checks?.version === summary.version &&
-        installed.checks.readerSha256 === handoff.candidate.approval.readerSha256 &&
-        Array.isArray(installed.checks.checks) && installed.checks.checks.length > 0,
-      'Installed verification record does not identify the approved CLI and reader.');
-      return pending(action, {...state, installed: installed.checks}, 'complete', 'Release and isolated installation verified.');
+    const expected = {publication: digest(published), version: summary.version,
+      readerSha256: handoff.candidate.approval.readerSha256};
+    const evidence = inspectInstallation(directory, expected);
+    if (evidence.installed) {
+      return pending(action, {...state, installed: evidence.installed}, 'complete', 'Release and isolated installation verified.');
     }
-    if (action === 'verify-install') {
-      const checks = await services.install(handoff, npm.bytes);
-      verifyRecord(directory, 'release-installed', {publication: publicationId, checks});
-      return {state: {...state, installed: checks, next: 'complete'}};
+    if (action === 'resume') {
+      return pending(action, state, 'verify-install',
+        evidence.issue + ' Verify the exact downloaded archive in a disposable installation.');
     }
-    return pending(action, state, 'verify-install', 'Verify the exact downloaded archive in a disposable installation.');
+    const fresh = {publication: expected.publication, checks: await services.install(handoff, npm.bytes)};
+    validateInstallation(fresh, expected);
+    assert.deepStrictEqual(readRecord(directory, 'release-published'), published, 'Publication changed during installation.');
+    const preserved = preserveInstallation(directory, evidence.prior);
+    verifyRecord(directory, 'release-installed', fresh);
+    return {state: {...state, installed: fresh.checks, preserved, next: 'complete'}};
   }
 
   assert.ok(action !== 'verify-install', 'Remote publication has not been verified.');
