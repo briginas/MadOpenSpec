@@ -67,3 +67,11 @@ title = "Unattended releases"
 description = "A maintainer starts one release and receives either a published version on npm and GitHub or the failed stage and reason. This replaces the release procedure delivered in epic 8."
 covers = ["R23", "R48", "R51", "R63", "R64", "R65", "R66", "R67", "R68", "R69", "R70", "R71", "R72", "R73", "R74", "R75"]
 after = [{ epic = 8, needs = "existing version preparation, local edit protection and publication workflow to replace" }]
+
+[[epic]]
+id = 10
+slug = "epic-numbered-chat-choices"
+title = "Numbered choices in ordinary chat"
+description = "Developers can answer a workflow question or repair clarification by number. The selection applies only to the current question."
+covers = ["R23", "R38", "R39", "R40", "R76", "R77", "R78"]
+after = [{ epic = 6, needs = "explicit workflow decisions in ordinary chat" }, { epic = 7, needs = "repair clarification and cancellation of closure offers" }]

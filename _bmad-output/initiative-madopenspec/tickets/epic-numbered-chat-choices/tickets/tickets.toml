@@ -1,0 +1,14 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Answer workflow questions by number"
+description = "Developers can reply to a workflow question or repair clarification with the number beside their choice. Each number applies only to the current question."
+verify = "Follow one ordinary chat from story selection through closure. Compare number and text replies, then try an invalid number and a cancelled offer."
+covers = ["R23", "R38", "R39", "R40", "R76", "R77", "R78"]
+invariants = ["C1", "C2", "C3"]
+context = ["openspec/specs/agent-workflow/spec.md", "docs/usage.md", "_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md"]
+references = ["specification — openspec/specs/agent-workflow/spec.md, Select the next workflow step in chat", "guide — docs/usage.md, Choosing the next step in chat", "architecture — _bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md, AD-1 and AD-4"]
+after = ["6.1", "7.1"]
+hitl = false
+risk = "medium"
+refine = true

@@ -116,6 +116,12 @@ R63–R75 govern new releases. They supersede the release gates in R19, R49–R5
 - R74: IF a stage fails, THEN the skill shall report the failed stage and cause without asking for input.
 - R75: The release process shall preserve packaged CLI functionality, including the native inspection reader.
 
+R76–R78 extend ordinary chat decisions in R38–R40.
+
+- R76: In ordinary chat, guide, prepare, apply and close shall list each choice on its own line with consecutive numbers starting at 1.
+- R77: WHEN a developer replies with one listed number, Codex shall select only the corresponding option of the current unanswered question.
+- R78: IF a numeric reply does not identify one current option, THEN Codex shall leave all offered actions pending.
+
 ## Constraints
 
 - C1 (NFR-1): Compatibility. A project with an incompatible CLI version receives an explicit update instruction before story work proceeds.
@@ -135,6 +141,7 @@ R63–R75 govern new releases. They supersede the release gates in R19, R49–R5
 - In ordinary chat, each of the four skills ends its turn after asking for a decision. Silence and suggested answers leave the corresponding action pending.
 - In a completed active checklist, a requested repair reopens exactly one task. Independent review, acceptance and close remain separate decisions.
 - A single release invocation completes with zero questions, one package build, one unit test run and both public version records. A failed stage reports its cause without proceeding.
+- In each of the four skills, answer by number and by text. Verify the same choice takes effect. An invalid number triggers clarification without action.
 
 ### Unattended release acceptance
 
@@ -152,6 +159,8 @@ Exclude syscall and privacy audits, consumer review, two-host qualification, sep
 
 ## Boundaries
 
+Numbered replies reuse ordinary chat decisions from epic 6 and repair clarifications from epic 7. Preserve other modes, exact commands, identifiers and final CLI reports.
+
 Epic 6 changes how the four skills ask for decisions in ordinary chat. Other interaction modes and existing approval, readiness and recovery rules remain unchanged.
 
 Epic 7 reuses the ticket workflow from epic 2 and the chat choices from epic 6. Exclude new review records, feedback tracking and changes to CLI closure.
@@ -164,6 +173,7 @@ Epic 8 records the previous release procedure. Its verification companion applie
 
 ## References
 
+- guide — docs/usage.md, Choosing the next step in chat
 - historical verification — _bmad-output/initiative-madopenspec/release-automation.md, Release decisions and verification
 - specification — openspec/specs/cli-distribution/spec.md, Tagged CLI releases and Gate inspection enablement on the installed package
 - specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version and Qualify inspection pins independently of workflow versions
@@ -190,3 +200,5 @@ Epic 8 records the previous release procedure. Its verification companion applie
 - Source conflict: The accepted maintainer release and CLI distribution specifications require candidate approval, qualification and installation checks. The new release replaces those obligations.
 - Decision: 2026-12-31 — The maintainer approved a four-stage, single-invocation release. Replace the approval and qualification flow for future releases. Keep the completed work in epics 2, 5 and 8 as historical evidence.
 - Decision: 2026-12-31 — The maintainer approved epic 9 as one story covering the skill and GitHub Actions together. Story 9.1 replaces the completed release workflow without reopening its tickets.
+- Decision: 2026-12-31 — Require numbered choices in ordinary chat so developers can select an option by number. Keep explicit text replies valid.
+- Decision: 2026-12-31 — Use one story in epic 10 for all four skills. Preserve the completed work in epics 6 and 7.
