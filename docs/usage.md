@@ -32,7 +32,7 @@ For Russian documents as well, add `--document-output-language Russian` to both 
 
 To verify the selection, run `mad-openspec setup --dry-run --json` with the same flags and find the entry with `id` equal to `bmad` in `steps`. Check `expected`, `profile`, `communicationLanguage` and `documentOutputLanguage`. After `setup --json`, confirm that `actual` matches `expected` and `toolchain` is `ready`. A repeat preview should show `action` equal to `skip`.
 
-MadOpenSpec 0.8.1 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
+MadOpenSpec 0.9.0 ships a single installer, `bmad-method@7.2.1`. It refuses BMAD 6 projects and rejects `--bmad-version 6.12.4` before installation. Check the [migration and recovery procedure](#migrate-a-connected-bmad-6-project) before changing CLI versions.
 
 Fresh OpenSpec artifacts use English. Setup preserves compatible installations and their settings. It reports conflicts for incompatible versions, modified skills, conflicting explicit settings, or unsafe paths. Keep the OpenSpec store inside the project and use the built-in schema without overrides.
 
@@ -81,7 +81,7 @@ Commit `.mad-openspec/config.json` and `.mad-openspec/registry.json` with the pr
 
 ## External inspection
 
-The MadOpenSpec 0.8.1 inspection archive includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Verify an approved release archive and its supported configuration against the qualification record attached to its GitHub Release. Candidate checks use the qualification record for the exact tarball. The 0.8.0 release and private 0.7.1 trial have their own pins and approvals.
+The MadOpenSpec 0.9.0 inspection archive includes a macOS reader, launcher, response decoder and ten example responses under `dist/scripts/inspection/`. Verify an approved release archive and its supported configuration against the qualification record attached to its GitHub Release. Candidate checks use the qualification record for the exact tarball. The 0.8.0 release and private 0.7.1 trial have their own pins and approvals.
 
 ### Launch from a trusted installation
 
@@ -96,7 +96,7 @@ The installed `launch.js` accepts trusted `{node, entry, cwd}` pins and a physic
 
 Trust the host, installation, selected directory and local mount namespace. The native reader pins the directory at acquisition. A path cannot prove continuity across sessions. Check the qualification record for the exact macOS and Node configuration. For example, the published 0.8.1 configuration uses an arm64 Mac with macOS 27.2.1 (26B131), Darwin 27.2.0, Node.js 26.3.0 and local APFS. Match the exact kernel, architecture and runtime in the packaged `reader.json`. Verify the installed reader SHA-256, mode 0755 and strict code signature against the qualification record. The signature is ad hoc. Ubuntu returns `UNSUPPORTED_PLATFORM` before starting the reader. Ordinary commands retain their existing platform and version policy.
 
-MadOpenSpec 0.8.1 inspection requires a project pin of 0.8.1 with connection schema 3, registry schema 1 when present, local BMAD Method 7.2.1 repository tickets and local OpenSpec 2.1.1 with the built-in `spec-driven` schema. A missing or older pin returns `VERSION_MISMATCH`. Follow the [explicit update procedure](#update-madopenspec-in-an-existing-project) for a trusted 0.8.0 project or another supported starting version. Inspection reads the saved selection. Before implementing work, confirm approval and run a new targeted dependency check in the trusted project.
+MadOpenSpec 0.9.0 inspection requires a project pin of 0.9.0 with connection schema 3, registry schema 1 when present, local BMAD Method 7.2.1 repository tickets and local OpenSpec 2.1.1 with the built-in `spec-driven` schema. A missing or older pin returns `VERSION_MISMATCH`. Follow the [explicit update procedure](#update-madopenspec-in-an-existing-project) for a trusted 0.8.1 project or another supported starting version. Inspection reads the saved selection. Before implementing work, confirm approval and run a new targeted dependency check in the trusted project.
 
 ### Interpret a refresh
 
@@ -272,16 +272,16 @@ Send `$mad-openspec-guide` for help interpreting status or `$mad-openspec-guide 
 
 ## Update MadOpenSpec in an existing project
 
-Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1 or 0.8.0 can upgrade directly to 0.8.1. Back up the project first.
+Native and previously migrated BMAD 7 projects on MadOpenSpec 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.8.0 or 0.8.1 can upgrade directly to 0.9.0. Back up the project first.
 
 Starting with 0.7.0, scripts that match Russian messages need to switch to structured output. For example, read `workflowState` and `dependencyState` from `mad-openspec status --json` and use `issues[].code` for diagnostics. Human-readable messages can change.
 
 If you have a BMAD 6 installation, pending journal or profile backup, [resolve it before upgrading](#migrate-a-connected-bmad-6-project).
 
-During candidate qualification, install the 0.8.1 tarball in a disposable npm prefix and invoke that installation's executable from an isolated project copy. For a published 0.8.1 release, start with the npm installation below.
+During candidate qualification, install the 0.9.0 tarball in a disposable npm prefix and invoke that installation's executable from an isolated project copy. For a published 0.9.0 release, start with the npm installation below.
 
 ```sh
-npm install -g mad-openspec@0.8.1
+npm install -g mad-openspec@0.9.0
 mad-openspec --version
 mad-openspec update --dry-run
 mad-openspec update
@@ -314,7 +314,7 @@ JS
 
 ## Migrate a connected BMAD 6 project
 
-MadOpenSpec 0.8.1 refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
+MadOpenSpec 0.9.0 refuses BMAD 6 evidence in the connection, setup record or installation manifest. Keep a complete backup of the installation, skills, settings, local metadata, OpenSpec changes, archives, planning output and any custom or external source folders. Keep backups private.
 
 ### Recover an interrupted operation first
 
@@ -352,4 +352,4 @@ mad-openspec change check --story 1.2 --json
 mad-openspec change progress --story 1.2
 ```
 
-With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. After successful verification, [install 0.8.1, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).
+With 0.5.1 still installed, compare identities, task counts, plans, blockers and archive receipts to the saved evidence. After successful verification, [install 0.9.0, preview and run update, then repeat the checks](#update-madopenspec-in-an-existing-project).

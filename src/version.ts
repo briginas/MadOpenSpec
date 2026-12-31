@@ -44,7 +44,7 @@ export function checkVersion(projectVersion: string | null) {
 }
 
 // Add a source release here when its project files have an upgrade path.
-export const workflowUpgradeSources: readonly string[] = ['0.5.0', '0.5.1', '0.6.0', '0.7.0', '0.7.1', '0.8.0'];
+export const workflowUpgradeSources: readonly string[] = ['0.5.0', '0.5.1', '0.6.0', '0.7.0', '0.7.1', '0.8.0', '0.8.1'];
 
 export function canUpdate(version: string) {
   return version === cliVersion || workflowUpgradeSources.includes(version);

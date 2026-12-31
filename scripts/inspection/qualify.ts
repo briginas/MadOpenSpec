@@ -28,7 +28,7 @@ import {cliVersion} from '../../src/version.ts';
 
 const archive = realpathSync(process.argv[2]);
 const baseline = realpathSync(process.argv[3]);
-const baselineVersion = '0.8.0';
+const baselineVersion = '0.8.1';
 assert.equal(execFileSync(process.execPath, [baseline, '--version'], {encoding: 'utf8'}).trim(), baselineVersion);
 const work = mkdtempSync(join(realpathSync(tmpdir()), 'qualify-'));
 const cwd = join(work, 'consumer');

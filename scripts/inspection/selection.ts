@@ -117,7 +117,7 @@ function relative(value: unknown): string {
 const method = '.agents/skills/bmod-method/bmod.toml';
 const version = '7.2.1';
 // Each new inspection pin requires qualification of the matching release archive.
-export const inspectionProjectPin = '0.8.1';
+export const inspectionProjectPin = '0.9.0';
 
 function setupSettings(setup: Table) {
   const settings = table(setup.settings, 'SETUP_CONFLICT');

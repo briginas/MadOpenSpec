@@ -37,6 +37,17 @@ migration guide and recovery of interrupted migrations.
 - Explain the affected configurations and any workarounds.
 -->
 
+## [0.9.0] · 2026-12-31
+
+- Resume an open OpenSpec change after all tasks were checked off. When a defect matches one task under an unchanged acceptance criterion, the apply workflow reopens that task and reruns the failing check before offering closure. Projects that require independent review also require a passing recheck and fresh acceptance.
+- Maintainers can prepare, qualify and publish one approved npm archive. If publication is interrupted, the workflow can resume from verified evidence, recheck the original GitHub Actions run before each draft recovery write, and require complete installation checks before marking the release verified.
+
+### Upgrade instructions
+
+Native and migrated BMAD 7.2.1 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.8.0 or 0.8.1 can update directly to 0.9.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
+
+The `mad-openspec inspect` command requires project pin 0.9.0. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v0.9.0/docs/usage.md#external-inspection) for configuration and limits.
+
 ## [0.8.1] · 2026-12-30
 
 - The guide, prepare, apply and close skills now present plain-text choices in ordinary chat and wait for an explicit reply before running the selected action.
@@ -102,6 +113,7 @@ migration guide and recovery of interrupted migrations.
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[0.9.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.9.0
 [0.8.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.1
 [0.8.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.0
 [0.7.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.7.1
