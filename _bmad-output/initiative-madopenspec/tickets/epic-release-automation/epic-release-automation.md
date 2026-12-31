@@ -9,6 +9,7 @@ sources: [_bmad-output/initiative-madopenspec/initiative-madopenspec.md]
 companions: [_bmad-output/initiative-madopenspec/release-automation.md]
 after: []
 refined: true
+status: done
 risk: high
 ---
 
@@ -106,6 +107,7 @@ Use disposable projects and simulated remote outcomes for release rehearsals. Ac
 - Source conflict: R56, R62 — The [installation rehearsal](../../../../openspec/changes/archive/2026-12-31-story-8-4/verification.md) covered four project variants. During closure review, resume reported completion with only the archive check or a single null value in the saved results.
 - Decision: 2026-12-31 — The maintainer requested two follow-up stories for these findings. Keep the existing requirements, stories 8.1–8.6 and their archives intact.
 - Decision: 2026-12-31 — The maintainer approved the order, acceptance criteria and verification cases for stories 8.7 and 8.8. Story 8.7 extends draft recovery from 8.6 by checking the originating attempt before each write. Story 8.8 uses the verified publication from 8.7 to check installation evidence on resume. Implementation requires a separate decision.
+- Decision: 2026-12-31 — The maintainer approved epic closure after review of all six completion criteria. BMAD confirmed requirement and constraint coverage. The [qualification rehearsal](../../../../openspec/changes/archive/2026-12-31-story-8-2/verification.md) exercised the same archive on macOS and Ubuntu, with synthetic confirmation for the audit completion path. The [final recovery rehearsal](../../../../openspec/changes/archive/2026-12-31-story-8-8/verification.md) verified installation on four isolated project copies and preserved the verified publication through retries. The closure review passed 19 release tests, 54 update and inspection tests, type checking and strict validation of 12 OpenSpec specifications.
 
 ### Recovery checks
 
