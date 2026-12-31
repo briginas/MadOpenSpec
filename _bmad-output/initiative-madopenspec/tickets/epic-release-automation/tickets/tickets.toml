@@ -87,3 +87,33 @@ after = [5]
 refine = true
 hitl = false
 risk = "high"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Recheck the originating run before each draft recovery write"
+description = "A maintainer can recover the draft from story 8.6 only while the original Actions attempt still proves the package checks passed. Successful recovery leaves the same verified publication ready for installation checks."
+verify = "Remove the originating package check after dispatch and between report upload and publication. Confirm the next write stops. Restore the evidence and authorize recovery again. Verify one report and one publication on the original draft with no npm writes during recovery."
+covers = ["R19", "R54", "R56", "R59", "R60", "R61"]
+invariants = ["C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/release-automation.md", "openspec/specs/maintainer-release-publication/spec.md", "openspec/changes/archive/2026-12-31-story-8-6/design.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-release-automation/epic-release-automation.md, Recovery checks", "verification — _bmad-output/initiative-madopenspec/release-automation.md, Resume and verify · R56, R60–R62", "specification — openspec/specs/maintainer-release-publication/spec.md, Recover the exact approved GitHub Release draft", "specification — openspec/specs/maintainer-release-publication/spec.md, Authorize and complete only remaining draft actions", "design — openspec/changes/archive/2026-12-31-story-8-6/design.md, Decisions"]
+after = [6]
+refine = true
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Require complete installation evidence on resume"
+description = "A maintainer can resume from the verified publication in story 8.7 and confirm all isolated installation results. Incomplete evidence leaves installation verification pending without repeating publication."
+verify = "Resume with missing, malformed, partial, duplicated and mismatched results. Check that none reports completion. Repeat isolated verification on the same approved archive, then resume with complete results. Count zero remote writes and no redundant installation."
+covers = ["R19", "R26", "R51", "R56", "R61", "R62"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/release-automation.md", "openspec/specs/maintainer-release-publication/spec.md", "openspec/changes/archive/2026-12-31-story-8-4/verification.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-release-automation/epic-release-automation.md, Recovery checks", "verification — _bmad-output/initiative-madopenspec/release-automation.md, Resume and verify · R56, R60–R62", "specification — openspec/specs/maintainer-release-publication/spec.md, Verify the published artifacts and isolated installation", "evidence — openspec/changes/archive/2026-12-31-story-8-4/verification.md, Story 8.4 verification"]
+after = [7]
+refine = true
+hitl = false
+risk = "high"

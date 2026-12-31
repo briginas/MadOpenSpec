@@ -61,6 +61,8 @@ A maintainer can stop with one qualified archive, resume in a later session and 
 | 8.4 | A verified release and repeatable project update after success or recovery | R19, R23, R26, R39, R40, R51, R54, R56, R58–R62 | C1–C3 |
 | 8.5 | A fresh decision after a rejected trigger without duplicating an accepted one | R23, R39, R40, R51, R54, R56, R58–R61 | C2, C3 |
 | 8.6 | Completion of the same approved GitHub Release draft after npm succeeds | R19, R23, R39, R40, R51, R54, R56, R58–R61 | C1–C3 |
+| 8.7 | Draft recovery stops before the next write if the originating attempt loses its package evidence | R19, R54, R56, R59–R61 | C2, C3 |
+| 8.8 | A verified publication stays recorded until complete installation results support completion | R19, R26, R51, R56, R61, R62 | C1–C3 |
 
 ## Done when
 
@@ -100,6 +102,10 @@ Use disposable projects and simulated remote outcomes for release rehearsals. Ac
 - Source conflict: R56, R61 — The workflow treats a missing published release as permission to create one during recovery. [GitHub CLI](https://cli.github.com/manual/gh_release_create) can leave a draft between requests. [Lookup by tag](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name) only covers published releases.
 - Decision: 2026-12-31 — The maintainer approved stories 8.5 and 8.6 in order to restore R56, R59, R60 and R61 without changing the requirements. Story 8.5 extends the publication checks from 8.4. Story 8.6 uses the attempt tracking from 8.5 to bind fresh decisions to the remaining draft actions. Detailed acceptance criteria and implementation require separate approval.
 - Decision: 2026-12-31 — The maintainer approved the acceptance criteria and verification cases for stories 8.5 and 8.6. Implementation requires a separate decision.
+- Source conflict: R19, R54, R56, R60 — The [draft recovery design](../../../../openspec/changes/archive/2026-12-31-story-8-6/design.md) ties the draft to the originating attempt and its package checks. During closure review, removing the original installed-package step after dispatch still allowed the workflow to upload the report and publish the draft.
+- Source conflict: R56, R62 — The [installation rehearsal](../../../../openspec/changes/archive/2026-12-31-story-8-4/verification.md) covered four project variants. During closure review, resume reported completion with only the archive check or a single null value in the saved results.
+- Decision: 2026-12-31 — The maintainer requested two follow-up stories for these findings. Keep the existing requirements, stories 8.1–8.6 and their archives intact.
+- Decision: 2026-12-31 — The maintainer approved the order, acceptance criteria and verification cases for stories 8.7 and 8.8. Story 8.7 extends draft recovery from 8.6 by checking the originating attempt before each write. Story 8.8 uses the verified publication from 8.7 to check installation evidence on resume. Implementation requires a separate decision.
 
 ### Recovery checks
 
@@ -111,3 +117,5 @@ These checks apply the [publication requirements](../../../../openspec/specs/mai
 - **8.6 — Draft identity.** The skill and workflow must agree on absence, a recoverable draft, a verified publication or a conflict. Check access to drafts and all result pages. Require one release ID with trusted evidence linking creation to the authorized workflow attempt and approved candidate, even if the create response was lost. Verify repository, annotated tag, source, candidate commit, stable release title and tagged notes. A matching tag or author alone cannot prove ownership.
 - **8.6 — Remaining effects.** Bind the dispatch to that draft ID and the remaining actions. Recheck before each write. Stop if the npm version disappears or its integrity or downloaded bytes differ. Upload a missing `qualification.md` once. Reuse a single completed upload after checking its downloaded SHA-256. Block incomplete, duplicate, unexpected or mismatched assets, changed identity, insufficient access and ambiguous ownership without deleting or replacing anything.
 - **8.6 — Completion.** Interrupt the actual workflow steps against simulated endpoints after creation, upload and publication. Verify the same published ID, notes, report and successful package checks before installed verification. Retry after a lost success response with zero duplicate writes. Rehearse an absent release and an already verified one. Combine a refused recovery dispatch with draft completion to check that old consent cannot authorize changed effects.
+- **8.7 — Originating attempt.** Remove its package evidence after dispatch and again between upload and publication. Expect no further writes in either case. Restore evidence and use fresh authorization to complete the same draft once. Retain the verified publication for the installation rehearsal.
+- **8.8 — Saved installation results.** Resume from the publication verified in 8.7. Damage the saved installation results while keeping the publication, version and reader digest unchanged. Require all installation checks before completion. Repeat only isolated verification after recovery and confirm zero remote writes.
