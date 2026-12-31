@@ -1,0 +1,14 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Release MadOpenSpec in one invocation"
+description = "A maintainer starts one release with an optional version and gets a result without answering questions. The release preserves local edits and retains the packaged inspector."
+verify = "Rehearse the four stages with disposable Git and simulated publication services. Count one build, one unit test run and zero prompts. Fail each stage and inspect the resulting writes and diagnostics."
+covers = ["R23", "R48", "R51", "R63", "R64", "R65", "R66", "R67", "R68", "R69", "R70", "R71", "R72", "R73", "R74", "R75"]
+invariants = ["C1", "C2", "C3"]
+context = ["_bmad-output/initiative-madopenspec/initiative-madopenspec.md", "openspec/specs/maintainer-release-preparation/spec.md", "openspec/specs/maintainer-release-qualification/spec.md", "openspec/specs/maintainer-release-approval/spec.md", "openspec/specs/maintainer-release-publication/spec.md", "openspec/specs/cli-distribution/spec.md", "openspec/specs/project-integration/spec.md"]
+references = ["parent — _bmad-output/initiative-madopenspec/tickets/epic-unattended-release/epic-unattended-release.md, Requirements", "verification — _bmad-output/initiative-madopenspec/initiative-madopenspec.md, Unattended release acceptance"]
+after = ["8.8"]
+refine = true
+hitl = false
+risk = "high"

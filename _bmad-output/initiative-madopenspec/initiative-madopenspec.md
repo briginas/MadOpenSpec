@@ -82,7 +82,7 @@ R41–R47 cover repairs after OpenSpec reports `all_done`.
 - R46: WHEN the user returns work for repair, apply shall cancel the previous closure offer.
 - R47: WHEN the repair meets all closure offer conditions, apply shall offer closure once for that repair.
 
-R48–R62 cover maintainer release automation.
+R48–R62 record the release process delivered in epic 8.
 
 - R48: The npm package shall exclude the repository's maintainer release skill and its local orchestration scripts.
 - R49: WHEN preparing a release, the skill shall summarize changes since the previous stable tag to support the maintainer's version choice.
@@ -99,6 +99,22 @@ R48–R62 cover maintainer release automation.
 - R60: WHEN publication starts, the skill shall track the matching GitHub Actions run through CI, package verification, npm publication and GitHub Release creation.
 - R61: The release skill shall verify the published npm integrity and GitHub Release against the approved candidate.
 - R62: The release skill shall verify explicit project update and inspection with the published CLI on isolated project copies.
+
+R63–R75 govern new releases. They supersede the release gates in R19, R49–R50 and R52–R62. R23, R48 and R51 still apply.
+
+- R63: WHEN a maintainer invokes the release skill, the skill shall run preparation, validation, publication and completion without requesting further decisions.
+- R64: WHEN no version is supplied, the skill shall choose the SemVer increment from committed changes since the last reachable stable tag.
+- R65: WHEN given patch, minor, major or an explicit stable version, the skill shall use the requested target.
+- R66: The skill shall prepare matching version references and an English changelog entry for the release.
+- R67: IF the target is invalid, ambiguous or already published, THEN preparation shall stop before changing release files.
+- R68: The release process shall limit validation to one package build and one unit test run.
+- R69: IF either validation fails, THEN the skill shall stop before committing release edits.
+- R70: WHEN validation succeeds, the skill shall push the release commit and its version tag without a separate candidate.
+- R71: WHEN the release tag reaches the repository, GitHub Actions shall publish the built package to npm.
+- R72: WHEN npm publication succeeds, GitHub Actions shall create the corresponding GitHub Release.
+- R73: The skill shall limit final verification to the presence of the target npm version and the published GitHub Release for its tag.
+- R74: IF a stage fails, THEN the skill shall report the failed stage and cause without asking for input.
+- R75: The release process shall preserve packaged CLI functionality, including the native inspection reader.
 
 ## Constraints
 
@@ -118,7 +134,21 @@ R48–R62 cover maintainer release automation.
 - A maintainer can install the approved 0.8.0 package from npm and inspect a project explicitly updated to 0.8.0 on the qualified configuration.
 - In ordinary chat, each of the four skills ends its turn after asking for a decision. Silence and suggested answers leave the corresponding action pending.
 - In a completed active checklist, a requested repair reopens exactly one task. Independent review, acceptance and close remain separate decisions.
-- A maintainer can stop at a qualified candidate, resume without changing its bytes and verify publication and update in isolation. Missing evidence or consent stops the affected action.
+- A single release invocation completes with zero questions, one package build, one unit test run and both public version records. A failed stage reports its cause without proceeding.
+
+### Unattended release acceptance
+
+Run the following checks during development against disposable Git repositories and simulated npm and GitHub services. Keep the rehearsals outside the release itself.
+
+| Stage | Rehearsal | Expected result |
+| --- | --- | --- |
+| Preparation | Invoke `$mad-openspec-release` with fixes, compatible features or breaking changes since the stable tag. Repeat with `patch`, `minor`, `major` and `X.Y.Z`. | Choose the corresponding SemVer bump or honor the override. Update version references and English release notes. No prompt or approval record appears. |
+| Preparation | Use an ambiguous baseline, existing version, conflicting tag or overlapping user edit. | Report the cause without overwriting local work, moving a tag or publishing. Preserve unrelated staged, unstaged and untracked work on success too. |
+| Validation | Count builds and unit runs across the entire release. Fail each in turn. | Success requires exactly one build and one unit run. A failure prevents a release commit, push and publication. Keep the packaged inspector and exclude the maintainer skill. |
+| Publication | Follow one successful run from the release commit through the pushed version tag. | Only release edits enter the commit. Actions publishes the built package once and creates the matching GitHub Release. No candidate commit, branch, report or manual review is required. |
+| Completion | Simulate either missing public record, a draft, the wrong version and both correct records. | Report success only when the target version exists on npm and its GitHub Release is public. Otherwise report the failed stage and cause. Never ask for a decision. |
+
+Exclude syscall and privacy audits, consumer review, two-host qualification, separate reader verification, installed package tests and project upgrade exercises from all four stages. Publishing a package makes no claim that an independent inspection audit took place.
 
 ## Boundaries
 
@@ -130,11 +160,11 @@ The release supports repository-backed tickets within the project root. External
 
 Inspection consumes the repository ticket and archive formats delivered by epic 2. Epic 4 covers the private inspection trial. Epic 5 covers public distribution and installation of MadOpenSpec 0.8.0 with qualified inspection. Dashboard changes remain outside the initiative.
 
-Epic 8 coordinates releases from this repository. It consumes the qualification and publication checks from epic 5 and the chat decision rules from epic 6. The four distributed skills, inspection support matrix and public CLI surface stay unchanged. Planning and testing this automation require no public release or active installation.
+Epic 8 records the previous release procedure. Its verification companion applies to that workflow only. Epic 9 replaces release gates without changing the four distributed skills, inspection runtime safeguards or public CLI. Keep independent inspection testing outside publication. Exercise release automation with disposable repositories and simulated services.
 
 ## References
 
-- verification — _bmad-output/initiative-madopenspec/release-automation.md, Release decisions and verification
+- historical verification — _bmad-output/initiative-madopenspec/release-automation.md, Release decisions and verification
 - specification — openspec/specs/cli-distribution/spec.md, Tagged CLI releases and Gate inspection enablement on the installed package
 - specification — openspec/specs/project-integration/spec.md, Pin and explicitly update the project CLI version and Qualify inspection pins independently of workflow versions
 - brief — _bmad-output/initiative-madopenspec/brief-rework-after-all-done/brief-rework-after-all-done.md, Solution and Success criteria
@@ -156,3 +186,7 @@ Epic 8 coordinates releases from this repository. It consumes the qualification 
 - Decision: 2026-12-30 — Plan one story in epic 6 for explicit chat decisions. Include guide alongside prepare, apply and close. Replace the accepted card behavior in ordinary chat through the linked change.
 - Decision: 2026-12-30 — Plan epic 7 as one repair story for chat and independent review. Use the existing apply request without separate authorization or feedback tracking.
 - Decision: 2026-12-30 — Reopen the initiative for epic 8. The maintainer approved R48–R62 and the release verification scope. Reuse the completed work from epics 5 and 6. Defer story planning.
+
+- Source conflict: The accepted maintainer release and CLI distribution specifications require candidate approval, qualification and installation checks. The new release replaces those obligations.
+- Decision: 2026-12-31 — The maintainer approved a four-stage, single-invocation release. Replace the approval and qualification flow for future releases. Keep the completed work in epics 2, 5 and 8 as historical evidence.
+- Decision: 2026-12-31 — The maintainer approved epic 9 as one story covering the skill and GitHub Actions together. Story 9.1 replaces the completed release workflow without reopening its tickets.
