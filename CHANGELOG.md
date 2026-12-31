@@ -37,6 +37,24 @@ migration guide and recovery of interrupted migrations.
 - Explain the affected configurations and any workarounds.
 -->
 
+## [1.0.0] · 2026-12-31
+
+### Breaking changes
+
+- An explicit invocation of `$mad-openspec-release` now authorizes one complete stable release. It replaces the staged preparation, qualification, approval, and publication commands.
+- New GitHub releases no longer carry a per-release inspection qualification report. Use the packaged `reader.json` to check the required macOS kernel, architecture, and Node.js version. Independent inspection tests remain available.
+
+### Release workflow
+
+- The maintainer command builds the full macOS package and runs the unit suite in an isolated snapshot before committing and pushing the release edits.
+- GitHub Actions publishes the same archive to npm through trusted publishing, removes the temporary draft asset, and publishes the GitHub release with the tagged changelog.
+
+### Upgrade instructions
+
+Native and migrated BMAD 7.2.1 projects on 0.5.0, 0.5.1, 0.6.0, 0.7.0, 0.7.1, 0.8.0, 0.8.1 or 0.9.0 can update directly to 1.0.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
+
+The `mad-openspec inspect` command requires project pin 1.0.0. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v1.0.0/docs/usage.md#external-inspection) for configuration and limits.
+
 ## [0.9.0] · 2026-12-31
 
 - Resume an open OpenSpec change after all tasks were checked off. When a defect matches one task under an unchanged acceptance criterion, the apply workflow reopens that task and reruns the failing check before offering closure. Projects that require independent review also require a passing recheck and fresh acceptance.
@@ -113,6 +131,7 @@ The `mad-openspec inspect` command requires project pin 0.9.0. See the [inspecti
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[1.0.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v1.0.0
 [0.9.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.9.0
 [0.8.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.1
 [0.8.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.0

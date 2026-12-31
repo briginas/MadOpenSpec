@@ -30,7 +30,7 @@ node scripts/inspection/build.ts
 The builder needs clang and codesign from the Xcode command line tools.
 It reports the tarball and reader digest. These exercises run independently
 of publication. Pass the absolute tarball path and the absolute entry of a
-separate npm 0.8.1 installation to `node scripts/inspection/qualify.ts`.
+separate npm 0.9.0 installation to `node scripts/inspection/qualify.ts`.
 The harness installs
 offline with lifecycle scripts disabled, in a new private directory under
 `/private/tmp`. It prints the directory for inspection. Use only a disposable
@@ -150,7 +150,7 @@ response size and elapsed time before enablement.
 
 The release builder stages one executable reader with the CLI assets and client
 examples. On the matching Mac, test native and migrated projects explicitly
-updated from 0.8.1 to 0.9.0. Confirm the installed candidate version and require
+updated from 0.9.0 to 1.0.0. Confirm the installed candidate version and require
 `VERSION_MISMATCH` for the older pin before updating. Use schema 3, registry schema 1 when present,
 Method 7.2.1 repository storage and built-in OpenSpec 2.1.1. Run the installed
 Mac audit on local APFS and the pinned kernel, architecture and runtime.
@@ -159,7 +159,7 @@ legacy refusal, closure and inspection refusal.
 
 ```sh
 consumer=$(mktemp -d)
-npm install --ignore-scripts --prefix "$consumer" /absolute/path/to/mad-openspec-0.9.0.tgz
+npm install --ignore-scripts --prefix "$consumer" /absolute/path/to/mad-openspec-1.0.0.tgz
 node scripts/check-package.ts "$consumer" "<reader SHA-256 from build output>"
 ```
 
