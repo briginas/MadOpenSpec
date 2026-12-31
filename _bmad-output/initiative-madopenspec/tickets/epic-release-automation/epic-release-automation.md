@@ -99,6 +99,7 @@ Use disposable projects and simulated remote outcomes for release rehearsals. Ac
 - Source conflict: R56, R59, R60 — The [previous rehearsal](../../../../openspec/changes/archive/2026-12-31-story-8-4/verification.md) recovered lost responses after accepted writes. Review reproduced indefinite waiting after a rejected tag push and a rejected dispatch that created no run.
 - Source conflict: R56, R61 — The workflow treats a missing published release as permission to create one during recovery. [GitHub CLI](https://cli.github.com/manual/gh_release_create) can leave a draft between requests. [Lookup by tag](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name) only covers published releases.
 - Decision: 2026-12-31 — The maintainer approved stories 8.5 and 8.6 in order to restore R56, R59, R60 and R61 without changing the requirements. Story 8.5 extends the publication checks from 8.4. Story 8.6 uses the attempt tracking from 8.5 to bind fresh decisions to the remaining draft actions. Detailed acceptance criteria and implementation require separate approval.
+- Decision: 2026-12-31 — The maintainer approved the acceptance criteria and verification cases for stories 8.5 and 8.6. Implementation requires a separate decision.
 
 ### Recovery checks
 
