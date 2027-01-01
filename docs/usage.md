@@ -158,7 +158,23 @@ A targeted check exits with 1 for any state other than `ready`. Extraction exits
 
 ## Choosing the next step in chat
 
-In ordinary chat, all four skills ask a text question in your language and list the choices, even when the client supports cards. The turn ends after the question and any required report output. Reply with an option number, the exact command or an unambiguous choice in your own words. Silence, elapsed time and suggested or preselected answers leave the action pending. You can ask a follow-up question without starting the action. If your choice is unclear, the agent asks for clarification and waits again.
+In ordinary chat, all four skills ask in your language and list one choice per line, numbered from 1 for each question. They wait for your next message even when the client supports cards. Reply with one listed number, the exact command or an unambiguous choice in your own words.
+
+For example, guide might ask:
+
+> Which story should we focus on?
+>
+> 1. Story 3.2 — List teams
+> 2. Story 5.1 — Invite a team member
+
+Replying `2` selects story `5.1`. Guide then asks separately:
+
+> Prepare the change for story 5.1?
+>
+> 1. `$mad-openspec-prepare story 5.1`
+> 2. Stop here
+
+Now `1` starts preparation and `2` stops. Each number applies only to the current question. If you reply `3` or `1 or 2` here, the agent repeats the numbered choices and waits. Asking what option 1 means leaves the action pending. Silence, elapsed time and suggested or preselected answers never count as consent. A bare number cannot reactivate an answered or cancelled offer.
 
 | Skill | Your choices |
 | --- | --- |

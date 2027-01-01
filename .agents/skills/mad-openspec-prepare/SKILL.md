@@ -11,10 +11,12 @@ Prepare one linked change for user approval. The agent interprets the story and 
 
 Use the user's language for questions and prose choices. Keep commands and identifiers exact.
 
-- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
-- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Put one choice per line, numbered consecutively from 1 for each question. Keep the numbers separate from commands, identifiers and CLI output. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply. If the reply is ambiguous, ask for clarification with explicit choices and end the turn again.
 
-Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. A separate direct request retains its scope and prerequisites.
+
+In ordinary chat, a reply consisting of one listed number selects that option once for the current pending question. Accept exact commands and unambiguous text replies too. Never infer a selection from a number in a question or reuse an answered or cancelled offer. With no pending question, a bare number authorizes nothing. If a selection is ambiguous or out of range, take no action, ask for clarification with the numbered choices and end the turn again.
 
 ## Prepare the change
 
@@ -40,6 +42,6 @@ For a local installation, use `export PATH="$PWD/node_modules/.bin:$PATH"` and v
 
    The CLI resolves the ticket leaf automatically. On `STORY_ALREADY_LINKED`, refine the linked change. Preserve the registry when resolving ownership conflicts.
 5. **Refine and validate the plan.** Use native OpenSpec status and instructions for the exact change ID to find outstanding artifacts. Complete the specs, design and technical tasks. If a decision depends on missing context, explain what remains and ask specific questions. Verify readiness with native status and strict validation. A scaffold or MadOpenSpec's `active` phase alone cannot establish readiness.
-6. **Request approval.** Present the validated plan, key decisions, open questions and check results. Ask “Do you approve the plan and want to start implementing story N.M?” Offer `$mad-openspec-apply story N.M` or “Request revisions”. Replace both occurrences of `N.M` with the selected `storyId`.
+6. **Request approval.** Present the validated plan, key decisions, open questions and check results. Ask “Do you approve the plan and want to start implementing story N.M?” Offer `$mad-openspec-apply story N.M` or “Request revisions”. Replace both occurrences of `N.M` with the selected `storyId`. In ordinary chat, list apply first and revisions second each time you present a validated plan.
 
    Choosing apply approves the presented plan and invokes apply for that story, including its fresh targeted dependency check. For revisions, clarify the requested changes as needed, refine the same linked change, run strict validation again and present the revised plan for fresh approval. Earlier approval does not cover the revised plan.

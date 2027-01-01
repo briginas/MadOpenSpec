@@ -12,10 +12,14 @@ import {openSkillContent, openSkills} from '../src/openspec-skills.ts';
 const previousSkills: Record<string,string> = JSON.parse(await readFile(new URL('./fixtures/skills-0.6.0.json',import.meta.url),'utf8'));
 // The four packaged files are byte-identical in v0.7.1 and v0.8.0.
 const cardSkills: Record<string,string> = JSON.parse(await readFile(new URL('./fixtures/skills-0.7.1.json',import.meta.url),'utf8'));
+// v0.9.0 and v1.0.0 shipped the same four skills before numbered choices.
+const chatSkills: Record<string,string> = JSON.parse(await readFile(new URL('./fixtures/skills-0.9.0.json',import.meta.url),'utf8'));
 const releasedSkills: Record<string, Record<string, string>> = {
   '0.6.0': previousSkills,
   '0.7.1': cardSkills,
   '0.8.0': cardSkills,
+  '0.9.0': chatSkills,
+  '1.0.0': chatSkills,
 };
 async function installPreviousSkills(root: string, skills = previousSkills) {
   for (const [file, text] of Object.entries(skills)) await put(root,'.agents/'+file,text);

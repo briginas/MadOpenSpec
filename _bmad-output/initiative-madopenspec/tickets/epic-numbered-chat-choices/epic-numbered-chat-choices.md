@@ -8,6 +8,7 @@ sources: [_bmad-output/initiative-madopenspec/initiative-madopenspec.md]
 companions: [_bmad-output/initiative-madopenspec/architecture-MadOpenSpec-2026-12-16/architecture-MadOpenSpec-2026-12-16.md]
 after: []
 refined: true
+status: done
 risk: medium
 ---
 
@@ -65,3 +66,4 @@ Keep existing action eligibility, localization, exact commands and identifiers. 
 
 - Decision: 2026-12-31 — Keep the four skills together because a single conversation tests the full sequence. Reuse 6.1 for chat decisions and 7.1 for repair clarification.
 - Risk is medium because a misread number could authorize implementation or closure.
+- Decision: 2027-01-01 — The maintainer approved closure of epic 10. The [verification record](../../../../openspec/changes/archive/2027-01-01-story-10-1/verification.md) covers all four completion criteria through scripted conversations, an isolated readiness check and installation and update tests.

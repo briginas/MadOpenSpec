@@ -9,10 +9,12 @@ description: Use when implementation of a linked MadOpenSpec change is finished 
 
 Use the user's language for questions and prose choices. Keep commands and identifiers exact.
 
-- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
-- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Put one choice per line, numbered consecutively from 1 for each question. Keep the numbers separate from commands, identifiers and CLI output. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply. If the reply is ambiguous, ask for clarification with explicit choices and end the turn again.
 
-Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. A separate direct request retains its scope and prerequisites.
+
+In ordinary chat, a reply consisting of one listed number selects that option once for the current pending question. Accept exact commands and unambiguous text replies too. Never infer a selection from a number in a question or reuse an answered or cancelled offer. With no pending question, a bare number authorizes nothing. If a selection is ambiguous or out of range, take no action, ask for clarification with the numbered choices and end the turn again.
 
 ## Verify and close the change
 
@@ -38,7 +40,7 @@ After success, run `mad-openspec status --epic N --just-closed N.M` with the sav
 
 After successful closure, run a fresh project-wide `mad-openspec status --json` across all epics. Offer guide only if this confirms an unfinished story. If all stories are done or none can be confirmed unfinished, end with the report. Include any project status diagnostic before the epic block.
 
-When work remains, ask “Choose the next story?” Offer `$mad-openspec-guide` or “Stop here”. Only an explicit guide choice starts a fresh project-wide story selection. Stopping ends the workflow.
+When work remains, ask “Choose the next story?” Offer `$mad-openspec-guide` or “Stop here”. Only an explicit guide choice starts a fresh project-wide story selection. Stopping ends the workflow. In ordinary chat, list guide first and stop second.
 
 In ordinary chat or any text-only client, report the archive and BMAD outcome first, then put any eligible question and choices before the final verbatim epic block or its read diagnostic. End the turn there. Outside ordinary chat with cards available, send the report ending with that block or diagnostic as an intermediate message, then immediately offer any eligible choices in a separate card in the same turn and wait for a submitted choice.
 

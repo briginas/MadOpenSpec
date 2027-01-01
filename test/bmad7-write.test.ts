@@ -135,7 +135,7 @@ test('a newly unfinished prerequisite blocks resume without changing progress or
 const skill = (name:string) => readFile(new URL('../skills/mad-openspec-'+name+'/SKILL.md',import.meta.url),'utf8');
 
 for (const name of ['guide', 'prepare', 'apply', 'close']) {
-  test(name+' uses text in ordinary chat and reserves cards for other modes', async () => {
+  test(name+' numbers ordinary chat choices and reserves cards for other modes', async () => {
     const text = await skill(name);
     assert.equal(await readFile(new URL('../.agents/skills/mad-openspec-'+name+'/SKILL.md',import.meta.url),'utf8'),text);
     assert.match(text, /user's language for questions and prose choices.*commands and identifiers exact/);
@@ -143,7 +143,12 @@ for (const name of ['guide', 'prepare', 'apply', 'close']) {
     assert.match(text, /End the turn.*Wait for the next user message without polling, setting a timeout or starting the offered action/);
     assert.match(text, /Only an explicit reply.*authorizes the offered action/);
     assert.match(text, /Silence, elapsed time, suggested or preselected options.*unrelated replies leave it pending/);
-    assert.match(text, /ambiguous.*ask for clarification.*end the turn again/);
+    assert.match(text, /Ordinary chat:.*one choice per line, numbered consecutively from 1 for each question/);
+    assert.match(text, /one listed number selects that option once for the current pending question/);
+    assert.match(text, /Accept exact commands and unambiguous text replies/);
+    assert.match(text, /Never infer a selection from a number in a question.*answered or cancelled offer/);
+    assert.match(text, /no pending question, a bare number authorizes nothing/);
+    assert.match(text, /ambiguous or out of range.*take no action.*ask for clarification with the numbered choices.*end the turn again/);
     assert.match(text, /Other modes:.*Use `request_user_input_async` when available.*submitted choice.*same choices in text/);
     assert.equal(text.match(/request_user_input_async/g)?.length,2);
   });
@@ -155,9 +160,11 @@ test('guide separates story selection from a command and prepare renews approval
   assert.match(guide, /each story by its actual `storyId` and title/);
   assert.match(guide, /Selecting a story alone.*never authorizes a command/);
   assert.match(guide, /exact command.*`storyId` or linked `changeId`.*Stop here.*separate action choice/);
-  assert.match(guide, /\$mad-openspec-prepare story 1\.4/);
+  assert.match(guide, /> 1\. Story 1\.2 .*\n> 2\. Story 1\.4 .*\n\nA reply of `2` selects story 1\.4/);
+  assert.match(guide, /> 1\. `\$mad-openspec-prepare story 1\.4`\n> 2\. Stop here/);
   const prepare = await skill('prepare');
   assert.match(prepare, /validated plan.*approve the plan.*\$mad-openspec-apply story N\.M.*Request revisions.*selected `storyId`/);
+  assert.match(prepare, /ordinary chat, list apply first and revisions second.*validated plan/);
   assert.match(prepare, /Choosing apply approves the presented plan.*fresh targeted dependency check/);
   assert.match(prepare, /refine the same linked change.*strict validation.*fresh approval/);
 });
@@ -174,7 +181,8 @@ test('repair uses the current approval and targeted check before the first write
 test('repair distinguishes a unique task, ambiguity and a changed criterion', async () => {
   const apply = await skill('apply');
   assert.match(apply, /one clear match under an unchanged criterion.*without asking for a task number or extra permission/);
-  assert.match(apply, /criterion is unclear or zero or several tasks match.*ask.*before editing.*ordinary chat.*text choices and end the turn.*Repeat the checks on resume/);
+  assert.match(apply, /criterion is unclear or zero or several tasks match.*ask.*before editing.*ordinary chat.*numbered text choices and end the turn.*Repeat the checks on resume/);
+  assert.match(apply, /number selects only the listed criterion or task.*cannot confirm closure/);
   assert.match(apply, /criterion changes, pause and follow the BMAD and prepare handoff/);
   assert.match(apply, /\$mad-openspec-prepare story N\.M.*same story ID, existing change ID[\s\S]*openspec validate <changeId> --strict.*Wait for approval.*fresh `mad-openspec change check --story N\.M --json`/);
 });
@@ -209,6 +217,7 @@ test('apply and close gate follow-up actions and preserve the final report outpu
   const apply = await skill('apply');
   assert.match(apply, /Offer closure once, only when all tasks are complete and all applicable checks have passed/);
   assert.match(apply, /Close change `<changeId>`.*Leave the change open.*\$mad-openspec-close <changeId>.*actual linked `changeId`/);
+  assert.match(apply, /ordinary chat, list close first and leave open second/);
   assert.match(apply, /Only an explicit close choice.*partial progress or failed checks.*Never repeat an unanswered offer/);
   assert.match(apply, /report the implementation and checks first.*question and choices before the final verbatim progress block or its read diagnostic/);
   const close = await skill('close');
@@ -216,6 +225,7 @@ test('apply and close gate follow-up actions and preserve the final report outpu
   assert.match(close, /all stories are done or none can be confirmed unfinished, end with the report/);
   assert.match(close, /\$mad-openspec-guide.*Stop here.*explicit guide choice.*fresh project-wide story selection/);
   assert.match(close, /report the archive and BMAD outcome first.*question and choices before the final verbatim epic block or its read diagnostic/);
+  assert.match(close, /ordinary chat, list guide first and stop second/);
   assert.match(close, /If close fails.*end with the closure diagnostic without offering guide/);
   for (const text of [apply, close]) {
     assert.match(text, /In ordinary chat or any text-only client.*End the turn there/);

@@ -1233,6 +1233,46 @@
           "remaining": 0
         }
       }
+    },
+    "10.1": {
+      "source": "_bmad-output/initiative-madopenspec/tickets/epic-numbered-chat-choices/tickets/tickets.toml",
+      "statusKey": "_bmad-output/initiative-madopenspec#10.1",
+      "storyFile": "_bmad-output/initiative-madopenspec/tickets/epic-numbered-chat-choices/tickets/story-answer-workflow-questions-by-number.md",
+      "changeId": "story-10-1",
+      "inputHash": "c03ac09050ec9ac8707885aaaa697f10f177105951d1071bfd8b054deb9b029f",
+      "phase": "closed",
+      "archivePath": "openspec/changes/archive/2027-01-01-story-10-1",
+      "receipt": {
+        "archive": {
+          "change": "story-10-1",
+          "archivedAs": "2027-01-01-story-10-1",
+          "path": "openspec/changes/archive/2027-01-01-story-10-1",
+          "specsUpdated": true,
+          "totals": {
+            "added": 1,
+            "modified": 1,
+            "removed": 0,
+            "renamed": 0
+          }
+        },
+        "deltaHashes": {
+          ".mad-openspec-link.json": "ddb922556c14194ade17386b4aa695fed2439fa8f86de2dbd99113c021f3f2db",
+          ".openspec.yaml": "94128828c644492b10b3295cf8e856667a041a504dd0ab22f29870b011de3b1d",
+          "design.md": "b0f56838f9dca62978aca7d2eca53b9daf09fa83655efbb2fd50feb79d795de0",
+          "proposal.md": "ee68a078a78a9c142b2a44747df79beec81d2385a3069841c6f397d96b1ff568",
+          "specs/agent-workflow/spec.md": "5c1e67169d1326e3ad0e35bcf53046f1d13d8dbc492c25e8127735455a90fa0d",
+          "tasks.md": "b084434a11a2a35deb5b7f8dc26e349d1925774747aeb23a66b04dabdd611477",
+          "verification.md": "639fc44c39d4d2a6814126951ad80f4c8ec58cd4a32d7f555b09dc9072c852b1"
+        },
+        "mainSpecs": {
+          "openspec/specs/agent-workflow/spec.md": "ba94eb3d34a62c057e10a0d9ee4d2e22df0379f24f03a44dea7908f6c195ddd8"
+        },
+        "tasks": {
+          "total": 6,
+          "completed": 6,
+          "remaining": 0
+        }
+      }
     }
   }
 }

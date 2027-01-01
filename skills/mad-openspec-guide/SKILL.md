@@ -11,10 +11,12 @@ Explain where the project or selected story stands and recommend one next step. 
 
 Use the user's language for questions and prose choices. Keep commands and identifiers exact.
 
-- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
-- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Put one choice per line, numbered consecutively from 1 for each question. Keep the numbers separate from commands, identifiers and CLI output. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply. If the reply is ambiguous, ask for clarification with explicit choices and end the turn again.
 
-Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. A separate direct request retains its scope and prerequisites.
+
+In ordinary chat, a reply consisting of one listed number selects that option once for the current pending question. Accept exact commands and unambiguous text replies too. Never infer a selection from a number in a question or reuse an answered or cancelled offer. With no pending question, a bare number authorizes nothing. If a selection is ambiguous or out of range, take no action, ask for clarification with the numbered choices and end the turn again.
 
 ## Read status and select a focus
 
@@ -66,7 +68,14 @@ If several stories qualify, ask “Which story should we focus on?” Offer each
 
 When the recommendation has a command, offer that exact command as a ready reply using the selected `storyId` or linked `changeId`. In ordinary chat, include “Stop here”. Wait for a separate action choice before handing off to the requested workflow.
 
-For example, after the user picks story 1.4 with no linked change:
+For example, in ordinary chat, first ask:
+
+> Which story should we focus on?
+>
+> 1. Story 1.2 — List teams
+> 2. Story 1.4 — Invite a team member
+
+A reply of `2` selects story 1.4. If it has no linked change, ask a new question:
 
 > Story 1.4 has no OpenSpec change. Prepare it now?
 >

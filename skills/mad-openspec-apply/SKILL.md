@@ -9,10 +9,12 @@ description: Use when a user requests implementation of an agreed OpenSpec chang
 
 Use the user's language for questions and prose choices. Keep commands and identifiers exact.
 
-- **Ordinary chat:** Ask a plain-text question with explicit choices. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
-- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply.
+- **Ordinary chat:** Ask a plain-text question with explicit choices. Put one choice per line, numbered consecutively from 1 for each question. Keep the numbers separate from commands, identifiers and CLI output. Never call `request_user_input_async`, even when available. End the turn after the choices and any required report output. Wait for the next user message without polling, setting a timeout or starting the offered action.
+- **Other modes:** Use `request_user_input_async` when available and wait for a submitted choice. Otherwise show the same choices in text and wait for a reply. If the reply is ambiguous, ask for clarification with explicit choices and end the turn again.
 
-Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. If a reply is ambiguous, ask for clarification with explicit choices and end the turn again. A separate direct request retains its scope and prerequisites.
+Only an explicit reply selecting an option or clearly stating the same choice authorizes the offered action. Silence, elapsed time, suggested or preselected options, questions and unrelated replies leave it pending. A separate direct request retains its scope and prerequisites.
+
+In ordinary chat, a reply consisting of one listed number selects that option once for the current pending question. Accept exact commands and unambiguous text replies too. Never infer a selection from a number in a question or reuse an answered or cancelled offer. With no pending question, a bare number authorizes nothing. If a selection is ambiguous or out of range, take no action, ask for clarification with the numbered choices and end the turn again.
 
 ## Run the skill
 
@@ -81,7 +83,7 @@ A failed check alone leaves every task mark intact. A normal apply request descr
 On every repair resume, repeat the active link, ticket ownership, current plan approval and fresh targeted readiness checks above before editing code or checkboxes or invoking upstream apply. Stop on any failed prerequisite. Use the same verified change ID throughout.
 
 1. Run `openspec instructions apply --change <changeId> --json` and confirm the change ID. Stop on missing or invalid evidence. For `blocked`, report the blocker and pause. For `ready`, follow normal apply for pending work. Only reopen a task at `all_done`.
-2. Compare the defect with the approved acceptance scenarios and completed tasks. If the criterion changes, pause and follow the BMAD and prepare handoff above. If the criterion is unclear or zero or several tasks match, ask which criterion or task applies before editing. In ordinary chat, give explicit text choices and end the turn even when cards are available. Repeat the checks on resume.
+2. Compare the defect with the approved acceptance scenarios and completed tasks. If the criterion changes, pause and follow the BMAD and prepare handoff above. If the criterion is unclear or zero or several tasks match, ask which criterion or task applies before editing. In ordinary chat, give numbered text choices and end the turn even when cards are available. A number selects only the listed criterion or task. It cannot confirm closure. Repeat the checks on resume.
 3. For one clear match under an unchanged criterion, identify the task and explain why it covers the defect. Proceed without asking for a task number or extra permission. Immediately before writing, verify the task's `sourcePath`, `line`, description and checked mark against the latest instructions and current file. Stop before writing on any conflict. Clear only that checkbox, preserving formatting, other marks and unrelated edits.
 4. Immediately rerun `openspec instructions apply --change <changeId> --json`. Require the same change, `ready` and exactly one pending task matching the original path, line and description. On any discrepancy or read failure, report it and stop without further edits or upstream implementation. Only then invoke `openspec-apply-change` with the verified change ID as described below.
 
@@ -99,7 +101,7 @@ For a repair, rerun the original failing example against the approved criterion.
 
 Where independent review applies, wait for a passing independent recheck of the repair and then explicit user acceptance before offering closure. Earlier acceptance does not count. Acceptance leaves the change open. Only a separate explicit decision to close the repaired change invokes close.
 
-Offer closure once, only when all tasks are complete and all applicable checks have passed. A successful repair permits one new offer once the conditions above hold. Repeating a completion report never renews an offer. Localize the question “Close change `<changeId>`?” and the prose choice “Leave the change open” to the user's language. Offer `$mad-openspec-close <changeId>` as the exact closure action. Use the actual linked `changeId` in both places.
+Offer closure once, only when all tasks are complete and all applicable checks have passed. A successful repair permits one new offer once the conditions above hold. Repeating a completion report never renews an offer. Localize the question “Close change `<changeId>`?” and the prose choice “Leave the change open” to the user's language. Offer `$mad-openspec-close <changeId>` as the exact closure action. Use the actual linked `changeId` in both places. In ordinary chat, list close first and leave open second.
 
 In ordinary chat or any text-only client, report the implementation and checks first, then put the question and choices before the final verbatim progress block or its read diagnostic. End the turn there. Outside ordinary chat with cards available, send the report ending with that block or diagnostic as an intermediate message, then immediately offer the choices in a separate card in the same turn and wait for a submitted choice.
 

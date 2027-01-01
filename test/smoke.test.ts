@@ -234,13 +234,12 @@ test('packed CLI runs inside node_modules and includes runtime assets', async t 
   assert.equal(report.stories.find((story: {storyId: string}) => story.storyId === '1.2').phase, 'closed');
   assert.equal(JSON.parse((await success(f.root, bin, ['dependencies', 'extract', '--json'])).stdout).stories.length, 2);
   assert.equal(JSON.parse((await success(f.root, bin, ['change', 'check', '--story', '1.2', '--json'])).stdout).dependencyState, 'ready');
-  for (const name of ['mad-openspec-apply', 'mad-openspec-prepare']) {
+  for (const name of ['mad-openspec-guide', 'mad-openspec-prepare', 'mad-openspec-apply', 'mad-openspec-close']) {
     const skill = await readFile(path.join(installed, 'skills', name, 'SKILL.md'), 'utf8');
-    assert.match(skill, /change check --story/);
+    assert.match(skill, /numbered consecutively from 1/);
+    if (name === 'mad-openspec-apply' || name === 'mad-openspec-prepare') assert.match(skill, /change check --story/);
     assert.equal(await readFile(path.join(empty, '.agents/skills', name, 'SKILL.md'), 'utf8'), skill);
   }
-  assert.equal(await readFile(path.join(empty, '.agents/skills/mad-openspec-guide/SKILL.md'), 'utf8'),
-    await readFile(path.join(installed, 'skills/mad-openspec-guide/SKILL.md'), 'utf8'));
   assert.deepEqual((await readdir(path.join(installed, 'schemas'))).sort(), ['change-input.schema.json']);
 });
 
