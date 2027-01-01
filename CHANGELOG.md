@@ -37,6 +37,23 @@ migration guide and recovery of interrupted migrations.
 - Explain the affected configurations and any workarounds.
 -->
 
+## [1.1.0] · 2027-01-01
+
+### What's new
+
+- Guide, prepare, apply and close now number every set of choices in ordinary chat, including clarifications. Each question starts at 1. Reply `2` to select the second story, for example. Starting work on that story takes a separate reply.
+- A number selects an option once, only for the current question. If your choice is unclear or out of range, the agent repeats the numbered options and waits. Exact commands and clear text replies still work.
+
+### Improvements
+
+- The guides and release notes now show consecutive versions that support a direct upgrade as a range.
+
+### Upgrade instructions
+
+Native and migrated BMAD 7.2.1 projects on MadOpenSpec 0.5.0–1.0.0 can update directly to 1.1.0. Preview with `mad-openspec update --dry-run`, apply with `mad-openspec update`, and confirm a repeat lists no pending writes. Use the [0.5.1 procedure](https://github.com/briginas/MadOpenSpec/blob/v0.5.1/docs/usage.md#migrate-a-connected-bmad-6-project) for new BMAD 6 migrations. Recover interrupted migrations with the CLI that started them.
+
+The `mad-openspec inspect` command requires project pin 1.1.0. See the [inspection guide](https://github.com/briginas/MadOpenSpec/blob/v1.1.0/docs/usage.md#external-inspection) for configuration and limits.
+
 ## [1.0.0] · 2026-12-31
 
 ### Breaking changes
@@ -131,6 +148,7 @@ The `mad-openspec inspect` command requires project pin 0.9.0. See the [inspecti
 - First public npm release. Install the CLI with `npm install -g mad-openspec`.
 - Connect a BMAD backlog, prepare an OpenSpec change for a selected story, and mark the story done when the change is archived.
 
+[1.1.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v1.1.0
 [1.0.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v1.0.0
 [0.9.0]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.9.0
 [0.8.1]: https://github.com/briginas/MadOpenSpec/releases/tag/v0.8.1
